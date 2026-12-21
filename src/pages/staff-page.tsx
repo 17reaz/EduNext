@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, School, Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, MailPlus, Plus, School, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
+import { createSchoolStaff, inviteSchoolStaff, listSchoolStaff, type StaffMember } from "@/features/staff/staff-api";
 
 interface SchoolMembership {
   school_id: string;
@@ -9,39 +12,33 @@ interface SchoolMembership {
   role_name: string | null;
 }
 
-interface StaffMember {
-  id: string;
-  employee_code: string;
-  full_name: string;
-  designation: string | null;
-  phone: string | null;
-  joining_date: string | null;
-  status: string | null;
-}
-
 export default function StaffPage() {
-  const navigate = useNavigate();
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [schoolId, setSchoolId] = useState("");
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [showInviteForm, setShowInviteForm] = useState(false);
   const [employeeCode, setEmployeeCode] = useState("");
   const [fullName, setFullName] = useState("");
   const [designation, setDesignation] = useState("");
   const [phone, setPhone] = useState("");
   const [joiningDate, setJoiningDate] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
 
   const selectedSchool = schools.find((school) => school.school_id === schoolId);
-  const canCreate = ["Owner", "Admin"].includes(selectedSchool?.role_name ?? "");
+  const access = useSchoolPermissions(schoolId);
+  const canCreate = access.can(SCHOOL_PERMISSIONS.staffCreate);
+  const canInvite = access.can(SCHOOL_PERMISSIONS.staffInvite);
 
   const loadStaff = useCallback(async (id: string) => {
     if (!id) return;
-    const { data, error: rpcError } = await supabase.rpc("get_school_staff", { p_school_id: id });
-    if (rpcError) throw rpcError;
-    setStaff((data ?? []) as StaffMember[]);
+    setStaff(await listSchoolStaff(id));
   }, []);
 
   useEffect(() => {
@@ -60,9 +57,8 @@ export default function StaffPage() {
       setSchoolId(firstId);
       if (firstId) {
         try {
-          const { data: rows, error: staffError } = await supabase.rpc("get_school_staff", { p_school_id: firstId });
-          if (staffError) throw staffError;
-          if (active) setStaff((rows ?? []) as StaffMember[]);
+          const rows = await listSchoolStaff(firstId);
+          if (active) setStaff(rows);
         } catch (err) {
           if (active) setError(err instanceof Error ? err.message : "Unable to load staff.");
         }
@@ -76,6 +72,7 @@ export default function StaffPage() {
   async function changeSchool(id: string) {
     setSchoolId(id);
     setError("");
+    setNotice("");
     try {
       await loadStaff(id);
     } catch (err) {
@@ -87,27 +84,46 @@ export default function StaffPage() {
     event.preventDefault();
     setSaving(true);
     setError("");
+    setNotice("");
     try {
-      const { error: rpcError } = await supabase.rpc("create_school_staff", {
-        p_school_id: schoolId,
-        p_employee_code: employeeCode.trim(),
-        p_full_name: fullName.trim(),
-        p_designation: designation.trim() || null,
-        p_phone: phone.trim() || null,
-        p_joining_date: joiningDate || null,
+      await createSchoolStaff({
+        schoolId,
+        employeeCode,
+        fullName,
+        designation,
+        phone,
+        joiningDate,
       });
-      if (rpcError) throw rpcError;
       setEmployeeCode("");
       setFullName("");
       setDesignation("");
       setPhone("");
       setJoiningDate("");
       setShowForm(false);
+      setNotice("Staff record created.");
       await loadStaff(schoolId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to create staff record.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setInviting(true);
+    setError("");
+    setNotice("");
+    try {
+      await inviteSchoolStaff({ schoolId, email: inviteEmail, fullName: inviteName });
+      setInviteEmail("");
+      setInviteName("");
+      setShowInviteForm(false);
+      setNotice("Invitation sent. The invited user will join this school with the Staff role.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to invite staff member.");
+    } finally {
+      setInviting(false);
     }
   }
 
@@ -129,19 +145,31 @@ export default function StaffPage() {
       <section className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-sm text-muted-foreground">{selectedSchool?.school_name}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Staff directory</h2><p className="mt-1 text-sm text-muted-foreground">Manage teachers and employees in this school.</p></div>
-          {canCreate && <button onClick={() => setShowForm((value) => !value)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Plus className="size-4" />Add staff</button>}
+          <div className="flex flex-wrap gap-2">
+            {canInvite && <button onClick={() => setShowInviteForm((value) => !value)} className="inline-flex items-center gap-2 rounded-md border bg-background px-4 py-2.5 text-sm font-medium hover:bg-muted"><MailPlus className="size-4" />Invite staff login</button>}
+            {canCreate && <button onClick={() => setShowForm((value) => !value)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Plus className="size-4" />Add staff record</button>}
+          </div>
         </div>
 
         {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+        {notice && <p role="status" className="rounded-md border border-emerald-600/20 bg-emerald-600/5 p-3 text-sm text-emerald-700">{notice}</p>}
+        {access.error && <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">Permission check failed: {access.error}</p>}
+
+        {showInviteForm && canInvite && <form onSubmit={handleInvite} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
+          <div className="sm:col-span-2"><h3 className="font-semibold">Invite a staff member</h3><p className="mt-1 text-xs text-muted-foreground">An email invitation will be sent. The new account receives the Staff role in this school.</p></div>
+          <label className="space-y-1.5 text-sm font-medium">Full name *<input required maxLength={150} value={inviteName} onChange={(e) => setInviteName(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="Staff full name" /></label>
+          <label className="space-y-1.5 text-sm font-medium">Email address *<input required type="email" maxLength={254} value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="staff@example.com" /></label>
+          <div className="flex gap-2 sm:col-span-2"><button disabled={inviting} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{inviting ? "Sending..." : "Send invitation"}</button><button type="button" onClick={() => setShowInviteForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
+        </form>}
 
         {showForm && canCreate && <form onSubmit={handleCreate} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
-          <h3 className="font-semibold sm:col-span-2">New staff member</h3>
+          <h3 className="font-semibold sm:col-span-2">New staff record</h3>
           <label className="space-y-1.5 text-sm font-medium">Employee ID *<input required maxLength={40} value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} placeholder="e.g. EMP-001" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
           <label className="space-y-1.5 text-sm font-medium">Full name *<input required maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Staff full name" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
           <label className="space-y-1.5 text-sm font-medium">Designation<input maxLength={100} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="e.g. Mathematics Teacher" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
           <label className="space-y-1.5 text-sm font-medium">Phone<input type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+880..." className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
           <label className="space-y-1.5 text-sm font-medium">Joining date<input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
-          <div className="flex items-center gap-2 sm:col-span-2"><button disabled={saving} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving ? "Saving..." : "Save staff"}</button><button type="button" onClick={() => setShowForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
+          <div className="flex items-center gap-2 sm:col-span-2"><button disabled={saving} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving ? "Saving..." : "Save staff record"}</button><button type="button" onClick={() => setShowForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
         </form>}
 
         <div className="overflow-hidden rounded-lg border bg-card">
