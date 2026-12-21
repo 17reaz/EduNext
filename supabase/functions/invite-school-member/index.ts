@@ -41,7 +41,8 @@ Deno.serve(async (request: Request) => {
     const email = String(body.email ?? "").trim().toLowerCase();
     const fullName = String(body.full_name ?? "").trim();
     const employeeCode = String(body.employee_code ?? "").trim();
-    if (!schoolId || !email || !fullName || !employeeCode || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const roleName = String(body.role_name ?? "Staff").trim();
+    if (!schoolId || !email || !fullName || !employeeCode || !["Admin", "Staff"].includes(roleName) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return jsonResponse({ error: "A valid email, full name and school are required" }, 400);
     }
 
@@ -50,6 +51,15 @@ Deno.serve(async (request: Request) => {
     );
     if (permissionError || allowed !== true) {
       return jsonResponse({ error: "You do not have permission to invite staff to this school" }, 403);
+    }
+
+    if (roleName === "Admin") {
+      const { data: canAssign, error: assignError } = await callerClient.rpc(
+        "can_assign_school_roles", { p_school_id: schoolId },
+      );
+      if (assignError || canAssign !== true) {
+        return jsonResponse({ error: "Only the school owner can invite an Admin" }, 403);
+      }
     }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -67,6 +77,7 @@ Deno.serve(async (request: Request) => {
       p_user_id: inviteData.user.id,
       p_full_name: fullName,
       p_employee_code: employeeCode,
+      p_role_name: roleName,
     });
     if (provisionError) {
       return jsonResponse({
