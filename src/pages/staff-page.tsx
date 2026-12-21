@@ -26,11 +26,13 @@ export default function StaffPage() {
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteEmployeeCode, setInviteEmployeeCode] = useState("");
+  const [inviteRole, setInviteRole] = useState<"Admin" | "Staff">("Staff");
 
   const selectedSchool = schools.find((school) => school.school_id === schoolId);
   const access = useSchoolPermissions(schoolId);
   const canCreate = access.can(SCHOOL_PERMISSIONS.staffCreate);
   const canInvite = access.can(SCHOOL_PERMISSIONS.staffInvite);
+  const canAssignRoles = access.can(SCHOOL_PERMISSIONS.rolesAssign);
 
   const loadStaff = useCallback(async (id: string) => {
     if (!id) return;
@@ -112,10 +114,11 @@ export default function StaffPage() {
     setError("");
     setNotice("");
     try {
-      await inviteSchoolStaff({ schoolId, email: inviteEmail, fullName: inviteName, employeeCode: inviteEmployeeCode });
+      await inviteSchoolStaff({ schoolId, email: inviteEmail, fullName: inviteName, employeeCode: inviteEmployeeCode, roleName: inviteRole });
       setInviteEmail("");
       setInviteName("");
       setInviteEmployeeCode("");
+      setInviteRole("Staff");
       setShowInviteForm(false);
       setNotice("Invitation sent. The invited user will join this school with the Staff role.");
     } catch (err) {
@@ -154,10 +157,11 @@ export default function StaffPage() {
         {access.error && <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">Permission check failed: {access.error}</p>}
 
         {showInviteForm && canInvite && <form onSubmit={handleInvite} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
-          <div className="sm:col-span-2"><h3 className="font-semibold">Invite a staff member</h3><p className="mt-1 text-xs text-muted-foreground">An email invitation will be sent. The new account receives the Staff role in this school.</p></div>
+          <div className="sm:col-span-2"><h3 className="font-semibold">Invite a staff member</h3><p className="mt-1 text-xs text-muted-foreground">An email invitation will be sent. The new account receives the selected workspace role in this school.</p></div>
           <label className="space-y-1.5 text-sm font-medium">Full name *<input required maxLength={150} value={inviteName} onChange={(e) => setInviteName(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="Staff full name" /></label>
           <label className="space-y-1.5 text-sm font-medium">Email address *<input required type="email" maxLength={254} value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="staff@example.com" /></label>
           <label className="space-y-1.5 text-sm font-medium">Employee ID *<input required maxLength={40} value={inviteEmployeeCode} onChange={(e) => setInviteEmployeeCode(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="e.g. EMP-002" /></label>
+          {canAssignRoles && <label className="space-y-1.5 text-sm font-medium">Workspace role<select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "Admin" | "Staff")} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal"><option value="Staff">Staff</option><option value="Admin">Admin</option></select></label>}
           <div className="flex gap-2 sm:col-span-2"><button disabled={inviting} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{inviting ? "Sending..." : "Send invitation"}</button><button type="button" onClick={() => setShowInviteForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
         </form>}
 
