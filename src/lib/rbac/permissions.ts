@@ -1,0 +1,15 @@
+export const SCHOOL_PERMISSIONS = {
+  staffView: "staff.view",
+  staffCreate: "staff.create",
+  staffInvite: "staff.invite",
+} as const;
+
+export type SchoolPermission =
+  (typeof SCHOOL_PERMISSIONS)[keyof typeof SCHOOL_PERMISSIONS];
+
+export function hasPermission(
+  grantedPermissions: readonly string[],
+  requiredPermission: SchoolPermission,
+): boolean {
+  return grantedPermissions.includes(requiredPermission);
+}
