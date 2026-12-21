@@ -1,17 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  BookOpen,
-  CalendarCheck,
-  ChevronDown,
-  ClipboardList,
-  GraduationCap,
-  LayoutDashboard,
-  LogOut,
-  School,
-  Settings,
-  Users,
-  Wallet,
+  BookOpen, CalendarDays, CalendarCheck, ChevronDown, ChevronRight,
+  ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
+  Settings, Users, Wallet, UserRound, UserRoundPlus, LockKeyhole,
+  GraduationCap as AcademicsIcon, Landmark, Boxes, BriefcaseBusiness,
+  LibraryBig, Bus, Package, FileText, FolderOpen, MessagesSquare,
+  Megaphone, CircleHelp, Network,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
@@ -37,15 +32,37 @@ const emptyStats: DashboardStats = {
   present_today: 0,
 };
 
-const navigation: { label: string; icon: typeof LayoutDashboard; active?: boolean; path?: string }[] = [
-  { label: "Overview", icon: LayoutDashboard, active: true, path: "/app" },
-  { label: "Students", icon: GraduationCap, path: "/app/students" },
-  { label: "Teachers & Staff", icon: Users, path: "/app/staff" },
-  { label: "Classes & Sections", icon: BookOpen },
-  { label: "Attendance", icon: CalendarCheck },
-  { label: "Fees & Payments", icon: Wallet },
-  { label: "Examinations", icon: ClipboardList },
-  { label: "School Settings", icon: Settings },
+type MenuItem = { label: string; icon: typeof LayoutDashboard; path?: string };
+type MenuGroup = { items: MenuItem[] };
+
+const menuGroups: MenuGroup[] = [
+  { items: [
+    { label: "Dashboard", icon: LayoutDashboard, path: "/app" },
+    { label: "Self Care", icon: UserRound },
+    { label: "Calendar", icon: CalendarDays },
+  ] },
+  { items: [
+    { label: "Admissions", icon: UserRoundPlus },
+    { label: "Students", icon: LockKeyhole, path: "/app/students" },
+    { label: "Academics", icon: BookOpen },
+    { label: "Exams", icon: ClipboardList },
+    { label: "Alumni", icon: GraduationCap },
+  ] },
+  { items: [
+    { label: "Accounts", icon: Landmark },
+    { label: "Inventory & assets", icon: Boxes },
+    { label: "Human resources", icon: BriefcaseBusiness, path: "/app/staff" },
+  ] },
+  { items: [
+    { label: "Library", icon: LibraryBig },
+    { label: "Transport", icon: Bus },
+    { label: "School materials", icon: Package },
+    { label: "Admin services", icon: FileText },
+    { label: "Resources", icon: FolderOpen },
+    { label: "Communications", icon: MessagesSquare },
+    { label: "Notice", icon: Megaphone },
+  ] },
+  { items: [{ label: "Help", icon: CircleHelp }] },
 ];
 
 function StatCard({
@@ -83,6 +100,7 @@ export default function DashboardPage() {
   const [statsLoading, setStatsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
 
   const selectedSchool = schools.find((school) => school.school_id === selectedSchoolId);
   const access = useSchoolPermissions(selectedSchoolId);
@@ -158,8 +176,11 @@ export default function DashboardPage() {
     return <main className="p-6 text-sm text-muted-foreground">Opening school setup...</main>;
   }
 
-  const navLinkClass = "flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
-  const activeNavClass = "flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground";
+  const toggleMenu = (label: string) => {
+    setExpandedMenus((current) => current.includes(label)
+      ? current.filter((item) => item !== label)
+      : [...current, label]);
+  };
 
   return (
     <div className="min-h-screen bg-muted/30 lg:flex">
@@ -182,17 +203,36 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3" aria-label="School administration">
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            const classes = item.active
-              ? "flex items-center gap-3 rounded-md bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground"
-              : "flex items-center justify-between rounded-md px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
-            const content = <><span className="flex items-center gap-3"><Icon className="size-[17px]" />{item.label}</span>{!item.active && !item.path && <span className="text-[10px]">Soon</span>}</>;
-            return item.path
-              ? <Link key={item.label} to={item.path} className={classes}>{content}</Link>
-              : <div key={item.label} title="Coming soon" className={classes}>{content}</div>;
-          })}
+        <nav className="flex-1 overflow-y-auto py-2" aria-label="School administration">
+          {menuGroups.map((group, groupIndex) => (
+            <div key={groupIndex} className={groupIndex === 0 ? "px-2 pb-2" : "border-t px-2 py-2"}>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = item.label === "Dashboard";
+                const hasSubmenu = !item.path && item.label !== "Help";
+                const expanded = expandedMenus.includes(item.label);
+                const classes = active
+                  ? "flex w-full items-center justify-between border border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground"
+                  : "flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
+                const inner = <><span className="flex min-w-0 items-center gap-3"><Icon className="size-[16px] shrink-0" />{item.label}</span>{(hasSubmenu || item.label === "Help") && <ChevronRight className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} />}</>;
+                return (
+                  <div key={item.label}>
+                    {item.path
+                      ? <Link to={item.path} className={classes}>{inner}</Link>
+                      : <button type="button" onClick={() => toggleMenu(item.label)} className={classes}>{inner}</button>}
+                    {expanded && hasSubmenu && (
+                      <div className="ml-8 border-l py-1 pl-3">
+                        <p className="py-1 text-xs text-muted-foreground">Module setup coming soon</p>
+                      </div>
+                    )}
+                    {expanded && item.label === "Help" && (
+                      <div className="ml-8 border-l py-1 pl-3"><p className="py-1 text-xs text-muted-foreground">Help center coming soon</p></div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="border-t p-4">
@@ -256,15 +296,9 @@ export default function DashboardPage() {
         </header>
 
         <nav className="flex gap-1 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden" aria-label="School modules">
-          {navigation.filter((item) => item.path).map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link key={item.label} to={item.path!} className={item.active ? activeNavClass : navLinkClass}>
-                <Icon className="size-4" />
-                {item.label}
-              </Link>
-            );
-          })}
+          <Link to="/app" className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><LayoutDashboard className="size-4" />Dashboard</Link>
+          <Link to="/app/students" className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><GraduationCap className="size-4" />Students</Link>
+          <Link to="/app/staff" className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><Users className="size-4" />Human resources</Link>
         </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
