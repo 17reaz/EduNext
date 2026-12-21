@@ -31,6 +31,14 @@ EduNex is a multi-tenant School Management SaaS. Multiple schools share one Supa
 - Do not implement permission filtering until the RBAC design is ready, and do not mistake visible menu items for authorization.
 - Backend RPC/API checks and database RLS must enforce permissions independently of frontend navigation.
 
+## Dynamic RBAC direction
+- Read `docs/RBAC_ARCHITECTURE.md` before changing roles, permissions, invitations or membership provisioning.
+- Role names are configurable school data, not a frontend enum. Suggested starter templates: Super Admin, Principal, Teacher, Student, Parent/Guardian, Accountant and HR Manager; schools may add, rename, deactivate or omit roles.
+- Keep users, school memberships, roles, permissions and their two junction relationships separate. A membership may have multiple roles; effective permissions are the union of active assigned roles.
+- Never authorize using role display names such as `Owner`, `Admin` or `Staff`. Use stable role metadata/IDs and trusted permission checks. Current SQL and invitation UI still contain legacy hardcoded assumptions; remove them in a reviewed migration before enabling custom roles.
+- A school membership is not an employee record. Student and Parent/Guardian accounts need explicit links to student/guardian records; generic invitations must not create `people.staff` for every role.
+- Treat role templates as optional starting points, and enforce privilege boundaries, last-Super-Admin protection, tenant scoping and audit logs in backend code.
+
 ## Architecture
 - Feature-first APIs live in `src/features/<feature>/`.
 - Pages live in `src/pages/` for now.
