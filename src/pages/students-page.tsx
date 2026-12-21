@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, GraduationCap, Plus, School } from "lucide-react";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
 import { createSchoolStudent, listSchoolStudents, type StudentRecord } from "@/features/students/student-api";
@@ -7,6 +7,7 @@ import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 
 export default function StudentsPage() {
+  const navigate = useNavigate();
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [schoolId, setSchoolId] = useState("");
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -29,46 +30,60 @@ export default function StudentsPage() {
 
   const loadStudents = useCallback(async (id: string) => {
     if (!id) return;
-    setStudents(await listSchoolStudents(id));
+    const rows = await listSchoolStudents(id);
+    setStudents(rows);
   }, []);
 
   useEffect(() => {
     let active = true;
-    async function load() {
+    async function loadSchools() {
       try {
         const memberships = await getMySchools();
         if (!active) return;
         setSchools(memberships);
-        const firstId = memberships[0]?.school_id ?? "";
-        setSchoolId(firstId);
-        if (firstId) {
-          const rows = await listSchoolStudents(firstId);
-          if (active) setStudents(rows);
+        if (memberships.length === 0) {
+          navigate("/onboarding", { replace: true });
+          return;
         }
+        setSchoolId(memberships[0].school_id);
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : "Unable to load students.");
+        if (active) setError(err instanceof Error ? err.message : "Unable to load schools.");
       } finally {
         if (active) setLoading(false);
       }
     }
-    void load();
+    void loadSchools();
     return () => { active = false; };
-  }, []);
+  }, [navigate]);
 
-  async function changeSchool(id: string) {
+  useEffect(() => {
+    if (!schoolId || access.loading || access.error || !canView) {
+      setStudents([]);
+      return;
+    }
+
+    let active = true;
+    setError("");
+    listSchoolStudents(schoolId)
+      .then((rows) => { if (active) setStudents(rows); })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load students.");
+      });
+
+    return () => { active = false; };
+  }, [schoolId, access.loading, access.error, canView]);
+
+  function changeSchool(id: string) {
     setSchoolId(id);
+    setStudents([]);
     setError("");
     setNotice("");
-    setStudents([]);
-    try {
-      await loadStudents(id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load students.");
-    }
+    setShowForm(false);
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!schoolId || !canCreate) return;
     setSaving(true);
     setError("");
     setNotice("");
@@ -100,7 +115,7 @@ export default function StudentsPage() {
           <div><p className="text-xs text-muted-foreground">EduNex · School workspace</p><h1 className="font-semibold">Student Management</h1></div>
         </div>
         <div className="flex items-center gap-2">
-          {schools.length > 1 && <select aria-label="School" value={schoolId} onChange={(e) => void changeSchool(e.target.value)} className="max-w-48 rounded-md border bg-background px-3 py-2 text-sm">{schools.map((school) => <option key={school.school_id} value={school.school_id}>{school.school_name}</option>)}</select>}
+          {schools.length > 1 && <select aria-label="School" value={schoolId} onChange={(e) => changeSchool(e.target.value)} className="max-w-48 rounded-md border bg-background px-3 py-2 text-sm">{schools.map((school) => <option key={school.school_id} value={school.school_id}>{school.school_name}</option>)}</select>}
           <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
         </div>
       </header>
@@ -114,7 +129,7 @@ export default function StudentsPage() {
         {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="rounded-md border border-emerald-600/20 bg-emerald-600/5 p-3 text-sm text-emerald-700">{notice}</p>}
         {access.error && <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">Permission check failed: {access.error}</p>}
-        {!access.loading && !canView && <p className="rounded-md border bg-card p-5 text-sm text-muted-foreground">You do not have permission to view student records. Contact your school administrator.</p>}
+        {!access.loading && !access.error && schoolId && !canView && <p className="rounded-md border bg-card p-5 text-sm text-muted-foreground">You do not have permission to view student records. Contact your school administrator.</p>}
 
         {showForm && canCreate && <form onSubmit={handleCreate} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
           <h3 className="font-semibold sm:col-span-2">New student admission</h3>
