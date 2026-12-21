@@ -277,8 +277,11 @@ export default function DashboardPage() {
 
         <nav className="flex gap-1 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden" aria-label="School modules">
           <Link to="/app" className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><LayoutDashboard className="size-4" />Dashboard</Link>
-          <Link to="/app/students" className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><GraduationCap className="size-4" />Students</Link>
-          <Link to="/app/staff" className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><Users className="size-4" />Human resources</Link>
+          {SCHOOL_MODULES.map((module) => {
+            const Icon = moduleIconMap[module.iconKey] ?? LayoutDashboard;
+            const landingPage = module.pages.find((page) => page.kind === "overview") ?? module.pages[0];
+            return <Link key={module.slug} to={landingPage.route} className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><Icon className="size-4" />{module.title}</Link>;
+          })}
         </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
