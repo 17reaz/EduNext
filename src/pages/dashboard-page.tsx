@@ -133,10 +133,6 @@ export default function DashboardPage() {
       setError(`Unable to verify workspace permissions: ${access.error}`);
       return;
     }
-    if (!access.can(SCHOOL_PERMISSIONS.dashboardView)) {
-      navigate("/app/staff", { replace: true });
-      return;
-    }
     let active = true;
 
     async function loadStats() {
