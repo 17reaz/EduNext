@@ -282,7 +282,8 @@ export default function DashboardPage() {
         </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-          {modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} /> : <>\n          <section className="flex flex-wrap items-end justify-between gap-3">
+          {modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} /> : <>
+          <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>
               <h2 className="mt-1 text-2xl font-semibold tracking-tight">{selectedSchool?.school_name ?? (loading ? "Loading your school..." : "Your school")}</h2>
@@ -374,7 +375,8 @@ export default function DashboardPage() {
               })}
             </div>
           </section>
-          </>}\n        </main>
+          </>}
+        </main>
       </div>
     </div>
   );
