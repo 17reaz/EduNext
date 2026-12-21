@@ -15,14 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
-
-interface SchoolMembership {
-  school_id: string;
-  school_name: string;
-  slug: string;
-  school_status: string;
-  role_name: string | null;
-}
+import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
 
 interface DashboardStats {
   students: number;
