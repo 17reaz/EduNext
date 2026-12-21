@@ -7,6 +7,7 @@ import AuthPage from "@/pages/auth-page";
 import DashboardPage from "@/pages/dashboard-page";
 import SchoolOnboardingPage from "@/pages/school-onboarding-page";
 import StaffPage from "@/pages/staff-page";
+import StudentsPage from "@/pages/students-page";
 
 interface School {
   id: string;
@@ -86,6 +87,7 @@ function AppRoutes() {
         <Route path="/onboarding" element={<SchoolOnboardingPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/staff" element={<StaffPage />} />
+        <Route path="/students" element={<StudentsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
