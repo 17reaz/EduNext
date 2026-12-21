@@ -154,14 +154,6 @@ export default function DashboardPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-muted/30 text-sm text-muted-foreground">
-        Loading your school dashboard...
-      </main>
-    );
-  }
-
   if (schools.length === 0 && !error) {
     return <main className="p-6 text-sm text-muted-foreground">Opening school setup...</main>;
   }
@@ -226,6 +218,7 @@ export default function DashboardPage() {
             <div>
               <p className="text-xs text-muted-foreground">School administration</p>
               <h1 className="text-base font-semibold">Dashboard overview</h1>
+              {loading && <p className="text-[11px] text-muted-foreground">Loading workspace...</p>}
             </div>
           </div>
 
@@ -278,7 +271,7 @@ export default function DashboardPage() {
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-tight">{selectedSchool?.school_name ?? "Your school"}</h2>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight">{selectedSchool?.school_name ?? (loading ? "Loading your school..." : "Your school")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">Here is an overview of your school at a glance.</p>
             </div>
             {selectedSchool && (
@@ -295,10 +288,10 @@ export default function DashboardPage() {
           )}
 
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="School statistics">
-            <StatCard label="Total students" value={stats.students} description="Registered student profiles" icon={GraduationCap} />
-            <StatCard label="Teachers & staff" value={stats.staff} description="School staff records" icon={Users} />
-            <StatCard label="Classes" value={stats.classes} description="Configured class levels" icon={BookOpen} />
-            <StatCard label="Sections" value={stats.sections} description="Class sections" icon={ClipboardList} />
+            <StatCard label="Total students" value={stats.students} description={loading ? "Loading school data..." : "Registered student profiles"} icon={GraduationCap} />
+            <StatCard label="Teachers & staff" value={stats.staff} description={loading ? "Loading school data..." : "School staff records"} icon={Users} />
+            <StatCard label="Classes" value={stats.classes} description={loading ? "Loading school data..." : "Configured class levels"} icon={BookOpen} />
+            <StatCard label="Sections" value={stats.sections} description={loading ? "Loading school data..." : "Class sections"} icon={ClipboardList} />
           </section>
 
           <section className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
