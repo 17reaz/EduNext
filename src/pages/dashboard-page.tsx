@@ -31,37 +31,33 @@ const emptyStats: DashboardStats = {
   present_today: 0,
 };
 
-type MenuItem = { label: string; icon: typeof LayoutDashboard; path?: string };
+type MenuItem = { label: string; icon: typeof LayoutDashboard; path?: string; children?: string[] };
 type MenuGroup = { items: MenuItem[] };
 
+// Future institute-wide menu reference. Submenu entries are intentionally view-only
+// until their EduNex routes and RBAC permissions are implemented.
 const menuGroups: MenuGroup[] = [
+  { items: [{ label: "Dashboard", icon: LayoutDashboard, path: "/app" }] },
   { items: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/app" },
-    { label: "Self Care", icon: UserRound },
-    { label: "Calendar", icon: CalendarDays },
+    { label: "Teaching & Self-Care", icon: UserRound, children: ["My teaching day", "My profile", "Attendance & leave", "Salary & payslips", "Inbox", "Employee directory"] },
+    { label: "Admission", icon: UserRoundPlus, children: ["Overview", "Applicants", "Assessments", "Question papers", "Collections", "Settings"] },
+    { label: "Students", icon: GraduationCap, path: "/app/students", children: ["Records", "Prefects", "Take attendance", "Diary", "Applications", "Enrollment", "Sibling verification", "ID & access cards", "Profile update requests", "Reports", "Data checks", "Settings"] },
+    { label: "Discipline", icon: LockKeyhole, children: ["Overview", "Incident reports", "Weekly bag & uniform check", "Parent communications"] },
+    { label: "Academic", icon: BookOpen, children: ["Overview", "Routines", "Substitutions", "Teacher assignments", "Lesson plans", "Teacher studio", "Syllabus", "Curriculum plan", "Curriculum frameworks", "Book list", "Session migration", "Reports", "Data checks", "Settings"] },
+    { label: "Exam", icon: ClipboardList, children: ["Overview", "Exam management", "Marks & evaluation", "Junior assessments", "Remarks & comments", "Reports", "Exam documents", "Data checks", "Settings"] },
+    { label: "Alumni", icon: GraduationCap, children: ["Applications", "Records"] },
+    { label: "Accounts", icon: Landmark, children: ["Overview", "Payment collections", "Fee concessions", "Group invoices", "Expenses & disbursements", "Vouchers", "Reports", "Settings"] },
+    { label: "Inventory", icon: Boxes, children: ["Items & stock", "Purchases", "Stock operations", "Fixed assets", "Depreciation", "Reports", "Settings"] },
+    { label: "HR", icon: BriefcaseBusiness, path: "/app/staff", children: ["Employees", "Attendance", "Applications", "Payroll", "Schedule override", "Profile update requests", "Data checks", "Reports", "Settings"] },
+    { label: "Library", icon: LibraryBig, children: ["Browse books", "Circulation", "Catalogue", "Patrons", "Overdue", "Reports", "Settings"] },
+    { label: "Transport", icon: Bus, children: ["Transport requests", "Passenger assignments", "Fuel", "Maintenance", "Reports", "Settings"] },
+    { label: "Material Distribution", icon: Package, children: ["Distribution", "Reports", "Settings"] },
+    { label: "Admin Service", icon: FileText, children: ["Service requests", "Collections", "Settings"] },
+    { label: "Resources", icon: FolderOpen, children: ["Documents", "Settings"] },
+    { label: "Communications", icon: MessagesSquare, children: ["New message", "Messages", "Templates", "Delivery logs", "Newsletters", "Settings"] },
+    { label: "ACL & System", icon: LockKeyhole, children: ["Users", "Roles", "Permission catalog", "Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
+    { label: "Help & Support", icon: CircleHelp, children: ["Knowledge base", "Support tickets"] },
   ] },
-  { items: [
-    { label: "Admissions", icon: UserRoundPlus },
-    { label: "Students", icon: LockKeyhole, path: "/app/students" },
-    { label: "Academics", icon: BookOpen },
-    { label: "Exams", icon: ClipboardList },
-    { label: "Alumni", icon: GraduationCap },
-  ] },
-  { items: [
-    { label: "Accounts", icon: Landmark },
-    { label: "Inventory & assets", icon: Boxes },
-    { label: "Human resources", icon: BriefcaseBusiness, path: "/app/staff" },
-  ] },
-  { items: [
-    { label: "Library", icon: LibraryBig },
-    { label: "Transport", icon: Bus },
-    { label: "School materials", icon: Package },
-    { label: "Admin services", icon: FileText },
-    { label: "Resources", icon: FolderOpen },
-    { label: "Communications", icon: MessagesSquare },
-    { label: "Notice", icon: Megaphone },
-  ] },
-  { items: [{ label: "Help", icon: CircleHelp }] },
 ];
 
 function StatCard({
@@ -215,13 +211,13 @@ export default function DashboardPage() {
                     {item.path
                       ? <Link to={item.path} className={classes}>{inner}</Link>
                       : <button type="button" onClick={() => toggleMenu(item.label)} className={classes}>{inner}</button>}
-                    {expanded && hasSubmenu && (
+                    {expanded && item.children && (
                       <div className="ml-8 border-l py-1 pl-3">
-                        <p className="py-1 text-xs text-muted-foreground">Module setup coming soon</p>
+                        {item.children.map((child) => (
+                          <p key={child} className="py-1.5 text-xs text-muted-foreground">{child}</p>
+                        ))}
+                        <p className="pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70">Preview only · RBAC later</p>
                       </div>
-                    )}
-                    {expanded && item.label === "Help" && (
-                      <div className="ml-8 border-l py-1 pl-3"><p className="py-1 text-xs text-muted-foreground">Help center coming soon</p></div>
                     )}
                   </div>
                 );
