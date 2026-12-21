@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Plus, School, Users } from "lucide-react";
+import { supabase } from "@/lib/supabase/client";
+
+interface SchoolMembership {
+  school_id: string;
+  school_name: string;
+  role_name: string | null;
+}
+
+interface StaffMember {
+  id: string;
+  employee_code: string;
+  full_name: string;
+  designation: string | null;
+  phone: string | null;
+  joining_date: string | null;
+  status: string | null;
+}
+
+export default function StaffPage() {
+  const navigate = useNavigate();
+  const [schools, setSchools] = useState<SchoolMembership[]>([]);
+  const [schoolId, setSchoolId] = useState("");
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [employeeCode, setEmployeeCode] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [designation, setDesignation] = useState("");
+  const [phone, setPhone] = useState("");
+  const [joiningDate, setJoiningDate] = useState("");
+
+  const selectedSchool = schools.find((school) => school.school_id === schoolId);
+  const canCreate = ["Owner", "Admin"].includes(selectedSchool?.role_name ?? "");
+
+  const loadStaff = useCallback(async (id: string) => {
+    if (!id) return;
+    const { data, error: rpcError } = await supabase.rpc("get_school_staff", { p_school_id: id });
+    if (rpcError) throw rpcError;
+    setStaff((data ?? []) as StaffMember[]);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const { data, error: rpcError } = await supabase.rpc("get_my_schools");
+      if (!active) return;
+      if (rpcError) {
+        setError(rpcError.message);
+        setLoading(false);
+        return;
+      }
+      const memberships = (data ?? []) as SchoolMembership[];
+      setSchools(memberships);
+      const firstId = memberships[0]?.school_id ?? "";
+      setSchoolId(firstId);
+      if (firstId) {
+        try {
+          const { data: rows, error: staffError } = await supabase.rpc("get_school_staff", { p_school_id: firstId });
+          if (staffError) throw staffError;
+          if (active) setStaff((rows ?? []) as StaffMember[]);
+        } catch (err) {
+          if (active) setError(err instanceof Error ? err.message : "Unable to load staff.");
+        }
+      }
+      if (active) setLoading(false);
+    }
+    void load();
+    return () => { active = false; };
+  }, []);
+
+  async function changeSchool(id: string) {
+    setSchoolId(id);
+    setError("");
+    try {
+      await loadStaff(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load staff.");
+    }
+  }
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const { error: rpcError } = await supabase.rpc("create_school_staff", {
+        p_school_id: schoolId,
+        p_employee_code: employeeCode.trim(),
+        p_full_name: fullName.trim(),
+        p_designation: designation.trim() || null,
+        p_phone: phone.trim() || null,
+        p_joining_date: joiningDate || null,
+      });
+      if (rpcError) throw rpcError;
+      setEmployeeCode("");
+      setFullName("");
+      setDesignation("");
+      setPhone("");
+      setJoiningDate("");
+      setShowForm(false);
+      await loadStaff(schoolId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create staff record.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <main className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading staff...</main>;
+
+  return (
+    <main className="min-h-screen bg-muted/30">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 place-items-center rounded-md bg-primary text-primary-foreground"><School className="size-5" /></span>
+          <div><p className="text-xs text-muted-foreground">EduNex · School workspace</p><h1 className="font-semibold">Teachers & Staff</h1></div>
+        </div>
+        <div className="flex items-center gap-2">
+          {schools.length > 1 && <select aria-label="School" value={schoolId} onChange={(e) => void changeSchool(e.target.value)} className="max-w-48 rounded-md border bg-background px-3 py-2 text-sm">{schools.map((s) => <option key={s.school_id} value={s.school_id}>{s.school_name}</option>)}</select>}
+          <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><p className="text-sm text-muted-foreground">{selectedSchool?.school_name}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Staff directory</h2><p className="mt-1 text-sm text-muted-foreground">Manage teachers and employees in this school.</p></div>
+          {canCreate && <button onClick={() => setShowForm((value) => !value)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Plus className="size-4" />Add staff</button>}
+        </div>
+
+        {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+
+        {showForm && canCreate && <form onSubmit={handleCreate} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
+          <h3 className="font-semibold sm:col-span-2">New staff member</h3>
+          <label className="space-y-1.5 text-sm font-medium">Employee ID *<input required maxLength={40} value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} placeholder="e.g. EMP-001" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
+          <label className="space-y-1.5 text-sm font-medium">Full name *<input required maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Staff full name" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
+          <label className="space-y-1.5 text-sm font-medium">Designation<input maxLength={100} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="e.g. Mathematics Teacher" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
+          <label className="space-y-1.5 text-sm font-medium">Phone<input type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+880..." className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
+          <label className="space-y-1.5 text-sm font-medium">Joining date<input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
+          <div className="flex items-center gap-2 sm:col-span-2"><button disabled={saving} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving ? "Saving..." : "Save staff"}</button><button type="button" onClick={() => setShowForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
+        </form>}
+
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <div className="flex items-center justify-between border-b px-5 py-4"><div className="flex items-center gap-2"><Users className="size-4 text-muted-foreground" /><h3 className="font-semibold">All staff</h3></div><span className="text-sm text-muted-foreground">{staff.length} members</span></div>
+          {staff.length === 0 ? <div className="p-10 text-center"><Users className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 text-sm font-medium">No staff records yet</p><p className="mt-1 text-xs text-muted-foreground">{canCreate ? "Add your first teacher or employee to get started." : "Staff records will appear here when added by an administrator."}</p></div> :
+            <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-5 py-3 font-medium">Employee ID</th><th className="px-5 py-3 font-medium">Name</th><th className="px-5 py-3 font-medium">Designation</th><th className="px-5 py-3 font-medium">Phone</th><th className="px-5 py-3 font-medium">Joining date</th><th className="px-5 py-3 font-medium">Status</th></tr></thead><tbody className="divide-y">{staff.map((member) => <tr key={member.id}><td className="px-5 py-3 font-medium">{member.employee_code}</td><td className="px-5 py-3">{member.full_name}</td><td className="px-5 py-3 text-muted-foreground">{member.designation || "—"}</td><td className="px-5 py-3 text-muted-foreground">{member.phone || "—"}</td><td className="px-5 py-3 text-muted-foreground">{member.joining_date || "—"}</td><td className="px-5 py-3"><span className="rounded-full bg-muted px-2.5 py-1 text-xs capitalize">{member.status || "active"}</span></td></tr>)}</tbody></table></div>}
+        </div>
+      </section>
+    </main>
+  );
+}
