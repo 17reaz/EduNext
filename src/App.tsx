@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from "@/contexts/auth-context";
 import ProtectedRoute from "@/components/auth/protected-route";
 import AuthPage from "@/pages/auth-page";
 import DashboardPage from "@/pages/dashboard-page";
+import SchoolOnboardingPage from "@/pages/school-onboarding-page";
 
 interface School {
   id: string;
@@ -81,6 +82,7 @@ function AppRoutes() {
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route element={<ProtectedRoute />}>
+        <Route path="/onboarding" element={<SchoolOnboardingPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
