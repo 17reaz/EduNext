@@ -11,7 +11,6 @@ import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
-import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 import { SCHOOL_MODULES, findModulePage } from "@/config/school-modules";
 import ModulePageView from "@/components/modules/module-page-view";
 
@@ -89,10 +88,6 @@ export default function DashboardPage() {
 
   const selectedSchool = schools.find((school) => school.school_id === selectedSchoolId);
   const access = useSchoolPermissions(selectedSchoolId);
-
-  useEffect(() => {
-    if (modulePage) setExpandedMenus((current) => current.includes(modulePage.module.title) ? current : [...current, modulePage.module.title]);
-  }, [modulePage?.module.slug]);
 
   useEffect(() => {
     let active = true;
