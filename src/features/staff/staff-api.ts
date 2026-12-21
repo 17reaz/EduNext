@@ -40,12 +40,14 @@ export async function inviteSchoolStaff(input: {
   schoolId: string;
   email: string;
   fullName: string;
-}) {
+  employeeCode: string;
+}): Promise<{ invited: boolean; email: string }> {
   const { data, error } = await supabase.functions.invoke("invite-school-member", {
     body: {
       school_id: input.schoolId,
       email: input.email.trim().toLowerCase(),
-      full_name: input.fullName.trim(),\n      employee_code: input.employeeCode.trim(),
+      full_name: input.fullName.trim(),
+      employee_code: input.employeeCode.trim(),
     },
   });
   if (error) throw error;
