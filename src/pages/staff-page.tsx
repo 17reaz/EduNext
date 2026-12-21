@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, MailPlus, Plus, School, Users } from "lucide-react";
-import { supabase } from "@/lib/supabase/client";
+import { getMySchools } from "@/features/schools/school-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 import { createSchoolStaff, inviteSchoolStaff, listSchoolStaff, type StaffMember } from "@/features/staff/staff-api";
-
-interface SchoolMembership {
-  school_id: string;
-  school_name: string;
-  role_name: string | null;
-}
+import type { SchoolMembership } from "@/features/schools/school-api";
 
 export default function StaffPage() {
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
