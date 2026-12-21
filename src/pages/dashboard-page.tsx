@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabase/client";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_MODULES, findModulePage } from "@/config/school-modules";
-import { ACCESS_CONTROL_CONFIG } from "@/config/access-control";
+import { getVisibleSchoolModules } from "@/config/access-control";
 import ModulePageView from "@/components/modules/module-page-view";
 
 interface DashboardStats {
