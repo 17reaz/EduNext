@@ -39,7 +39,7 @@ const emptyStats: DashboardStats = {
 
 const navigation: { label: string; icon: typeof LayoutDashboard; active?: boolean; path?: string }[] = [
   { label: "Overview", icon: LayoutDashboard, active: true },
-  { label: "Students", icon: GraduationCap },
+  { label: "Students", icon: GraduationCap, path: "/students" },
   { label: "Teachers & Staff", icon: Users, path: "/staff" },
   { label: "Classes & Sections", icon: BookOpen },
   { label: "Attendance", icon: CalendarCheck },
@@ -331,18 +331,18 @@ export default function DashboardPage() {
             <p className="mt-1 text-sm text-muted-foreground">Your school management workspace is ready. Module screens will be enabled as each workflow is implemented.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { name: "Student management", detail: "Admissions and student records", icon: GraduationCap },
-                { name: "Staff management", detail: "Teachers and employee records", icon: Users },
+                { name: "Student management", detail: "Admissions and student records", icon: GraduationCap, path: "/students" },
+                { name: "Staff management", detail: "Teachers and employee records", icon: Users, path: "/staff" },
                 { name: "Academic setup", detail: "Classes, sections and sessions", icon: BookOpen },
                 { name: "Finance", detail: "Fees, invoices and payments", icon: Wallet },
               ].map((module) => {
                 const Icon = module.icon;
                 return (
-                  <div key={module.name} className="rounded-md border p-4">
+                  <Link key={module.name} to={module.path ?? "/dashboard"} className="rounded-md border p-4">
                     <Icon className="size-5 text-muted-foreground" />
                     <p className="mt-3 text-sm font-medium">{module.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{module.detail}</p>
-                    <span className="mt-3 inline-block text-[11px] text-muted-foreground">Coming soon</span>
+                    <span className="mt-3 inline-block text-[11px] text-muted-foreground">{module.path ? "Open module →" : "Coming soon"}</span>
                   </div>
                 );
               })}
