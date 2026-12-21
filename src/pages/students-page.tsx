@@ -42,7 +42,7 @@ export default function StudentsPage() {
         if (!active) return;
         setSchools(memberships);
         if (memberships.length === 0) {
-          navigate("/onboarding", { replace: true });
+          navigate("/app/onboarding", { replace: true });
           return;
         }
         setSchoolId(memberships[0].school_id);
@@ -116,7 +116,7 @@ export default function StudentsPage() {
         </div>
         <div className="flex items-center gap-2">
           {schools.length > 1 && <select aria-label="School" value={schoolId} onChange={(e) => changeSchool(e.target.value)} className="max-w-48 rounded-md border bg-background px-3 py-2 text-sm">{schools.map((school) => <option key={school.school_id} value={school.school_id}>{school.school_name}</option>)}</select>}
-          <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
+          <Link to="/app" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
         </div>
       </header>
 
