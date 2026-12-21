@@ -45,7 +45,7 @@ const emptyStats: DashboardStats = {
 const navigation = [
   { label: "Overview", icon: LayoutDashboard, active: true },
   { label: "Students", icon: GraduationCap },
-  { label: "Teachers & Staff", icon: Users },
+  { label: "Teachers & Staff", icon: Users, path: "/staff" },
   { label: "Classes & Sections", icon: BookOpen },
   { label: "Attendance", icon: CalendarCheck },
   { label: "Fees & Payments", icon: Wallet },
@@ -187,21 +187,13 @@ export default function DashboardPage() {
         <nav className="flex-1 space-y-1 p-3" aria-label="School administration">
           {navigation.map((item) => {
             const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                title={item.active ? "Dashboard overview" : "Coming soon"}
-                className={item.active
-                  ? "flex items-center gap-3 rounded-md bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground"
-                  : "flex items-center justify-between rounded-md px-3 py-2.5 text-sm text-muted-foreground"}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="size-[17px]" />
-                  {item.label}
-                </span>
-                {!item.active && <span className="text-[10px]">Soon</span>}
-              </div>
-            );
+            const classes = item.active
+              ? "flex items-center gap-3 rounded-md bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground"
+              : "flex items-center justify-between rounded-md px-3 py-2.5 text-sm text-muted-foreground";
+            const content = <><span className="flex items-center gap-3"><Icon className="size-[17px]" />{item.label}</span>{!item.active && !item.path && <span className="text-[10px]">Soon</span>}</>;
+            return item.path
+              ? <Link key={item.label} to={item.path} className={classes}>{content}</Link>
+              : <div key={item.label} title={item.active ? "Dashboard overview" : "Coming soon"} className={classes}>{content}</div>;
           })}
         </nav>
 
