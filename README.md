@@ -49,6 +49,37 @@ The product should grow module by module. A feature is not considered complete m
 
 ---
 
+## Application entry points and portal strategy
+
+The application is currently path-based so the product can later be separated across subdomains without changing the business modules.
+
+| Current path | Purpose | Future host mapping |
+|---|---|---|
+| `/` | Public EduNex marketing website | `edunex.com` |
+| `/schools` | Public published-school directory | `edunex.com/schools` |
+| `/app` | School ERP dashboard and workspace | `app.edunex.com` |
+| `/app/staff`, `/app/students` | ERP modules | `app.edunex.com/*` |
+| `/admin` | Platform Super Admin placeholder | `admin.edunex.com` |
+| `/school` | Parent / Student Portal placeholder | `school.edunex.com` |
+
+The `/admin` and `/school` routes are placeholders only; their authentication, authorization and workflows have not been implemented. The old `/dashboard`, `/onboarding`, `/staff` and `/students` paths redirect to their new `/app/*` equivalents.
+
+When subdomains are introduced, map each hostname to the appropriate application entry point at the hosting/reverse-proxy layer. Do not assume that changing the hostname alone provides authorization or tenant isolation.
+
+---
+
+## AI coding-agent instructions
+
+Repository-specific, token-efficient instructions are available for both Claude Code and Codex / ChatGPT coding agents:
+
+- `CLAUDE.md` and `.claude/skills/edunex/SKILL.md`
+- `AGENTS.md` and `.agents/skills/edunex/SKILL.md`
+- Shared compact project context: `docs/AI_CONTEXT.md`
+
+Agents should read the compact context first, inspect only relevant files, make targeted changes and avoid repeatedly loading the entire README or unrelated source files. The shared context documents architecture, routes, security rules, development workflow and commands.
+
+---
+
 ## Technology stack
 
 ### Frontend
