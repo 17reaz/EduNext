@@ -1,5 +1,3 @@
-import type { LucideIcon } from "lucide-react";
-
 export type ModulePageKind = "overview" | "list" | "form" | "report" | "settings" | "workspace";
 export interface ModulePageConfig { title: string; slug: string; kind: ModulePageKind; permissionKey: string; route: string; }
 export interface ModuleConfig { key: string; title: string; slug: string; iconKey: string; description: string; pages: ModulePageConfig[]; }
@@ -15,7 +13,8 @@ const kindFor = (title: string): ModulePageKind => {
 };
 const makePages = (moduleKey: string, moduleSlug: string, titles: string[]): ModulePageConfig[] => titles.map((title) => {
   const slug = title.toLowerCase().normalize("NFKD").replace(/[^\\w\\s-]/g, "").trim().replace(/[\\s_]+/g, "-").replace(/-+/g, "-");
-  return { title, slug, kind: kindFor(title), permissionKey: moduleKey + "." + slug.replace(/-/g, "_") + ".view", route: "/app?module=" + moduleSlug + "&page=" + slug };
+  const route = moduleKey === "students" && slug === "records" ? "/app/students" : moduleKey === "hr" && slug === "employees" ? "/app/staff" : "/app?module=" + moduleSlug + "&page=" + slug;
+  return { title, slug, kind: kindFor(title), permissionKey: moduleKey + "." + slug.replace(/-/g, "_") + ".view", route };
 });
 
 export const SCHOOL_MODULES: ModuleConfig[] = [
