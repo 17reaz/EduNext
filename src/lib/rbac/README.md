@@ -1,6 +1,6 @@
 # Role-based access control
 
-- Permission keys are stable strings, for example `staff.view`, `staff.create`, and `staff.invite`.
+- Permission keys are stable strings, for example `staff.view`, `staff.create`, and `staff.invite`, and `roles.assign`.
 - Roles are scoped to a school through `identity.roles.school_id`.
 - Membership-to-role assignment is stored in `identity.membership_roles`.
 - Permission grants are stored in `identity.role_permissions`.
