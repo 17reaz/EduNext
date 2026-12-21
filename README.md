@@ -260,7 +260,7 @@ The invitation flow still needs end-to-end testing with real invitation emails. 
 
 ### Public directory and authentication
 
-- Public landing page for published school profiles.
+- Public marketing landing page at `/` and published-school directory at `/schools`.
 - Login and sign-up routes.
 - Supabase Auth context.
 - Protected application routes.
@@ -324,6 +324,7 @@ EduNext/
 │   │   ├── rbac/
 │   │   └── supabase/
 │   ├── pages/
+│   │   ├── landing-page.tsx
 │   │   ├── auth-page.tsx
 │   │   ├── school-onboarding-page.tsx
 │   │   ├── dashboard-page.tsx
@@ -332,6 +333,12 @@ EduNext/
 │   ├── App.tsx
 │   ├── main.tsx
 │   └── index.css
+├── docs/
+│   └── AI_CONTEXT.md
+├── .agents/skills/edunex/SKILL.md
+├── .claude/skills/edunex/SKILL.md
+├── AGENTS.md
+├── CLAUDE.md
 ├── supabase/
 │   ├── functions/
 │   │   └── invite-school-member/
