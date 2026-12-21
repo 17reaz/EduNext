@@ -40,6 +40,7 @@ Deno.serve(async (request: Request) => {
     const schoolId = String(body.school_id ?? "");
     const email = String(body.email ?? "").trim().toLowerCase();
     const fullName = String(body.full_name ?? "").trim();
+    const employeeCode = String(body.employee_code ?? "").trim();
     if (!schoolId || !email || !fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return jsonResponse({ error: "A valid email, full name and school are required" }, 400);
     }
