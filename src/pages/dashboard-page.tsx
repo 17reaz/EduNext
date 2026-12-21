@@ -40,7 +40,8 @@ const moduleIconMap: Record<string, typeof LayoutDashboard> = {
   Landmark, Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
   FolderOpen, MessagesSquare, LockKeyhole, CircleHelp,
 };
-const visibleModules = ACCESS_CONTROL_CONFIG.navigationMode === "preview"\n  ? SCHOOL_MODULES\n  : SCHOOL_MODULES; // Permission filtering is intentionally deferred until RBAC is enabled.\nconst menuGroups: MenuGroup[] = [
+const visibleModules = getVisibleSchoolModules(SCHOOL_MODULES);
+const menuGroups: MenuGroup[] = [
   { items: [{ label: "Dashboard", icon: LayoutDashboard, path: "/app" }] },
   { items: visibleModules.map((module) => ({
     label: module.title, icon: moduleIconMap[module.iconKey] ?? LayoutDashboard,
