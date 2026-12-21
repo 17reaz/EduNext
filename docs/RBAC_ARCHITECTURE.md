@@ -117,3 +117,12 @@ Build a future **Settings → Access Control** area with:
 - The existing junction-table model supports multiple roles per school membership.
 - Current code and SQL still contain hardcoded Owner/Admin/Staff assumptions (including role-name checks and the staff invite dropdown). These are legacy implementation constraints, not the target design.
 - This document defines the target architecture. Do not claim the dynamic role manager, generic invitations, student/guardian identity linking or all security controls are implemented until their migrations, RPCs, UI and tests are completed.
+
+
+## Current preview behavior (December 2026)
+
+- `src/config/access-control.ts` is the frontend rollout switch. `navigationMode: "preview"` and `enforceNavigationPermissions: false` intentionally keep the complete institute menu visible while the product is being built.
+- The dashboard uses `getVisibleSchoolModules()`; permission-based navigation filtering is not active yet. The starter role templates in that file are suggestions only, not a fixed role enum and not an authorization source.
+- The current school Owner is the existing highest-privilege school role in the legacy backend. Treat that as the temporary institute Super Admin experience; do not rename or migrate existing database roles as part of this preview-only change.
+- Do not create or assign new roles/permissions, and do not enable navigation filtering until the dynamic RBAC migration, generic membership provisioning, permission matrix UI, RLS/RPC checks and tests are ready.
+- Important: showing a menu item does not grant access to its data or actions. Existing trusted RPC and RLS checks remain in force.
