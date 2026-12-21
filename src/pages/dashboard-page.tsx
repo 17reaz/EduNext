@@ -41,14 +41,14 @@ const menuGroups: MenuGroup[] = [
   { items: [
     { label: "Teaching & Self-Care", icon: UserRound, children: ["My teaching day", "My profile", "Attendance & leave", "Salary & payslips", "Inbox", "Employee directory"] },
     { label: "Admission", icon: UserRoundPlus, children: ["Overview", "Applicants", "Assessments", "Question papers", "Collections", "Settings"] },
-    { label: "Students", icon: GraduationCap, path: "/app/students", children: ["Records", "Prefects", "Take attendance", "Diary", "Applications", "Enrollment", "Sibling verification", "ID & access cards", "Profile update requests", "Reports", "Data checks", "Settings"] },
+    { label: "Students", icon: GraduationCap, children: ["Records", "Prefects", "Take attendance", "Diary", "Applications", "Enrollment", "Sibling verification", "ID & access cards", "Profile update requests", "Reports", "Data checks", "Settings"] },
     { label: "Discipline", icon: LockKeyhole, children: ["Overview", "Incident reports", "Weekly bag & uniform check", "Parent communications"] },
     { label: "Academic", icon: BookOpen, children: ["Overview", "Routines", "Substitutions", "Teacher assignments", "Lesson plans", "Teacher studio", "Syllabus", "Curriculum plan", "Curriculum frameworks", "Book list", "Session migration", "Reports", "Data checks", "Settings"] },
     { label: "Exam", icon: ClipboardList, children: ["Overview", "Exam management", "Marks & evaluation", "Junior assessments", "Remarks & comments", "Reports", "Exam documents", "Data checks", "Settings"] },
     { label: "Alumni", icon: GraduationCap, children: ["Applications", "Records"] },
     { label: "Accounts", icon: Landmark, children: ["Overview", "Payment collections", "Fee concessions", "Group invoices", "Expenses & disbursements", "Vouchers", "Reports", "Settings"] },
     { label: "Inventory", icon: Boxes, children: ["Items & stock", "Purchases", "Stock operations", "Fixed assets", "Depreciation", "Reports", "Settings"] },
-    { label: "HR", icon: BriefcaseBusiness, path: "/app/staff", children: ["Employees", "Attendance", "Applications", "Payroll", "Schedule override", "Profile update requests", "Data checks", "Reports", "Settings"] },
+    { label: "HR", icon: BriefcaseBusiness, children: ["Employees", "Attendance", "Applications", "Payroll", "Schedule override", "Profile update requests", "Data checks", "Reports", "Settings"] },
     { label: "Library", icon: LibraryBig, children: ["Browse books", "Circulation", "Catalogue", "Patrons", "Overdue", "Reports", "Settings"] },
     { label: "Transport", icon: Bus, children: ["Transport requests", "Passenger assignments", "Fuel", "Maintenance", "Reports", "Settings"] },
     { label: "Material Distribution", icon: Package, children: ["Distribution", "Reports", "Settings"] },
@@ -200,7 +200,7 @@ export default function DashboardPage() {
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = item.label === "Dashboard";
-                const hasSubmenu = !item.path && item.label !== "Help";
+                const hasSubmenu = Boolean(item.children?.length);
                 const expanded = expandedMenus.includes(item.label);
                 const classes = active
                   ? "flex w-full items-center justify-between border border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground"
