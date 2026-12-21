@@ -66,6 +66,7 @@ Deno.serve(async (request: Request) => {
       p_school_id: schoolId,
       p_user_id: inviteData.user.id,
       p_full_name: fullName,
+      p_employee_code: employeeCode,
     });
     if (provisionError) {
       return jsonResponse({
