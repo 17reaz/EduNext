@@ -91,6 +91,10 @@ export default function DashboardPage() {
   const access = useSchoolPermissions(selectedSchoolId);
 
   useEffect(() => {
+    if (modulePage) setExpandedMenus((current) => current.includes(modulePage.module.title) ? current : [...current, modulePage.module.title]);
+  }, [modulePage?.module.slug]);
+
+  useEffect(() => {
     let active = true;
     async function loadSchools() {
       try {
@@ -238,7 +242,7 @@ export default function DashboardPage() {
             </span>
             <div>
               <p className="text-xs text-muted-foreground">School administration</p>
-              <h1 className="text-base font-semibold">Dashboard overview</h1>
+              <h1 className="text-base font-semibold">{modulePage?.page.title ?? "Dashboard overview"}</h1>
               {loading && <p className="text-[11px] text-muted-foreground">Loading workspace...</p>}
             </div>
           </div>
