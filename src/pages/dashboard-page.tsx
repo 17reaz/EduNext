@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase/client";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_MODULES, findModulePage } from "@/config/school-modules";
+import { ACCESS_CONTROL_CONFIG } from "@/config/access-control";
 import ModulePageView from "@/components/modules/module-page-view";
 
 interface DashboardStats {
@@ -39,9 +40,9 @@ const moduleIconMap: Record<string, typeof LayoutDashboard> = {
   Landmark, Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
   FolderOpen, MessagesSquare, LockKeyhole, CircleHelp,
 };
-const menuGroups: MenuGroup[] = [
+const visibleModules = ACCESS_CONTROL_CONFIG.navigationMode === "preview"\n  ? SCHOOL_MODULES\n  : SCHOOL_MODULES; // Permission filtering is intentionally deferred until RBAC is enabled.\nconst menuGroups: MenuGroup[] = [
   { items: [{ label: "Dashboard", icon: LayoutDashboard, path: "/app" }] },
-  { items: SCHOOL_MODULES.map((module) => ({
+  { items: visibleModules.map((module) => ({
     label: module.title, icon: moduleIconMap[module.iconKey] ?? LayoutDashboard,
     slug: module.slug, children: module.pages.map((page) => ({ title: page.title, route: page.route })),
   })) },
@@ -277,7 +278,7 @@ export default function DashboardPage() {
 
         <nav className="flex gap-1 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden" aria-label="School modules">
           <Link to="/app" className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><LayoutDashboard className="size-4" />Dashboard</Link>
-          {SCHOOL_MODULES.map((module) => {
+          {visibleModules.map((module) => {
             const Icon = moduleIconMap[module.iconKey] ?? LayoutDashboard;
             const landingPage = module.pages.find((page) => page.kind === "overview") ?? module.pages[0];
             return <Link key={module.slug} to={landingPage.route} className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><Icon className="size-4" />{module.title}</Link>;
