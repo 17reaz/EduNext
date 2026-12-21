@@ -23,27 +23,41 @@ export function useSchoolPermissions(schoolId: string) {
     setResolvedSchoolId("");
     setError(null);
 
-    supabase.rpc("get_my_school_permissions", { p_school_id: schoolId })
-      .then(({ data, error: rpcError }) => {
+    void (async () => {
+      try {
+        const { data, error: rpcError } = await supabase.rpc(
+          "get_my_school_permissions",
+          { p_school_id: schoolId },
+        );
+
         if (!active) return;
         if (rpcError) {
           setError(rpcError.message);
           setPermissions([]);
         } else {
-          setPermissions(((data ?? []) as { permission_key: string }[]).map((row) => row.permission_key));
+          setPermissions(
+            ((data ?? []) as { permission_key: string }[]).map(
+              (row) => row.permission_key,
+            ),
+          );
           setResolvedSchoolId(schoolId);
         }
-      })
-      .catch((requestError: unknown) => {
+      } catch (requestError: unknown) {
         if (!active) return;
-        setError(requestError instanceof Error ? requestError.message : "Unable to load school permissions.");
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Unable to load school permissions.",
+        );
         setPermissions([]);
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    })();
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [schoolId]);
 
   function can(permission: SchoolPermission) {
