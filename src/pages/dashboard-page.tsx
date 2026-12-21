@@ -42,7 +42,7 @@ const emptyStats: DashboardStats = {
   present_today: 0,
 };
 
-const navigation = [
+const navigation: { label: string; icon: typeof LayoutDashboard; active?: boolean; path?: string }[] = [
   { label: "Overview", icon: LayoutDashboard, active: true },
   { label: "Students", icon: GraduationCap },
   { label: "Teachers & Staff", icon: Users, path: "/staff" },
