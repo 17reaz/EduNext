@@ -38,7 +38,7 @@ const emptyStats: DashboardStats = {
 };
 
 const navigation: { label: string; icon: typeof LayoutDashboard; active?: boolean; path?: string }[] = [
-  { label: "Overview", icon: LayoutDashboard, active: true },
+  { label: "Overview", icon: LayoutDashboard, active: true, path: "/dashboard" },
   { label: "Students", icon: GraduationCap, path: "/students" },
   { label: "Teachers & Staff", icon: Users, path: "/staff" },
   { label: "Classes & Sections", icon: BookOpen },
@@ -166,6 +166,9 @@ export default function DashboardPage() {
     return <main className="p-6 text-sm text-muted-foreground">Opening school setup...</main>;
   }
 
+  const navLinkClass = "flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
+  const activeNavClass = "flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground";
+
   return (
     <div className="min-h-screen bg-muted/30 lg:flex">
       <aside className="hidden w-64 shrink-0 flex-col border-r bg-background lg:flex">
@@ -192,11 +195,11 @@ export default function DashboardPage() {
             const Icon = item.icon;
             const classes = item.active
               ? "flex items-center gap-3 rounded-md bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground"
-              : "flex items-center justify-between rounded-md px-3 py-2.5 text-sm text-muted-foreground";
+              : "flex items-center justify-between rounded-md px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
             const content = <><span className="flex items-center gap-3"><Icon className="size-[17px]" />{item.label}</span>{!item.active && !item.path && <span className="text-[10px]">Soon</span>}</>;
             return item.path
               ? <Link key={item.label} to={item.path} className={classes}>{content}</Link>
-              : <div key={item.label} title={item.active ? "Dashboard overview" : "Coming soon"} className={classes}>{content}</div>;
+              : <div key={item.label} title="Coming soon" className={classes}>{content}</div>;
           })}
         </nav>
 
@@ -258,6 +261,18 @@ export default function DashboardPage() {
             </Link>
           </div>
         </header>
+
+        <nav className="flex gap-1 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden" aria-label="School modules">
+          {navigation.filter((item) => item.path).map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link key={item.label} to={item.path!} className={item.active ? activeNavClass : navLinkClass}>
+                <Icon className="size-4" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
           <section className="flex flex-wrap items-end justify-between gap-3">
