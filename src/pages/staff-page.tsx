@@ -139,7 +139,7 @@ export default function StaffPage() {
         </div>
         <div className="flex items-center gap-2">
           {schools.length > 1 && <select aria-label="School" value={schoolId} onChange={(e) => void changeSchool(e.target.value)} className="max-w-48 rounded-md border bg-background px-3 py-2 text-sm">{schools.map((s) => <option key={s.school_id} value={s.school_id}>{s.school_name}</option>)}</select>}
-          <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
+          <Link to="/app" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
         </div>
       </header>
 
