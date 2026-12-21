@@ -8,7 +8,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/dashboard";
+  const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/app";
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -17,7 +17,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to="/app" replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +35,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
         if (authError) throw authError;
 
         if (data.session) {
-          navigate("/dashboard", { replace: true });
+          navigate("/app", { replace: true });
         } else {
           setMessage("Account created. Please check your email and confirm your address before signing in.");
         }
