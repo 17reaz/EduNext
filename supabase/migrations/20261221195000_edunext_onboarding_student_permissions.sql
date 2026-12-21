@@ -65,7 +65,7 @@ begin
   insert into identity.role_permissions(role_id, permission_id)
   select v_staff_role_id, p.id
   from identity.permissions p
-  where p.permission_key = 'staff.view'
+  where p.permission_key in ('dashboard.view', 'staff.view')
   on conflict do nothing;
 
   insert into identity.membership_roles(membership_id, school_id, role_id)
