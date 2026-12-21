@@ -87,23 +87,20 @@ export default function DashboardPage() {
   useEffect(() => {
     let active = true;
     async function loadSchools() {
-      let memberships: SchoolMembership[];
       try {
-        memberships = await getMySchools();
-      } catch (queryError) {
-        if (active) setError(queryError instanceof Error ? queryError.message : "Unable to load schools.");
-        if (active) setLoading(false);
-        return;
-      }
-      if (!active) return;
+        const memberships = await getMySchools();
+        if (!active) return;
         setSchools(memberships);
         if (memberships.length === 0) {
           navigate("/onboarding", { replace: true });
         } else {
           setSelectedSchoolId(memberships[0].school_id);
         }
+      } catch (queryError) {
+        if (active) setError(queryError instanceof Error ? queryError.message : "Unable to load schools.");
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     }
 
     loadSchools();
