@@ -9,6 +9,7 @@
 ## Page rendering
 
 - `src/components/modules/module-page-view.tsx` is the reusable parent-aware page blueprint.
+- Every module now has `api/`, `components/`, `hooks/`, `pages/`, `schemas/` and `types/` scaffold folders under `src/features/<module>/`; `.gitkeep` files preserve the empty folders until real code is added.
 - A module page receives its parent module and child page configuration. Shared heading, metrics, toolbar, filter, create action and empty table patterns are reused.
 - The current screens are UI blueprints only. Placeholder metrics and empty states are intentional; they do not imply connected business data or working CRUD.
 - Existing implemented Student and Staff pages remain separate feature pages and should be connected to the matching menu entries rather than replaced by placeholders.
@@ -51,4 +52,4 @@ Every page config carries a future `<module>.<page>.view` permission key. Naviga
 
 ## Implementation boundary
 
-This step creates the navigation registry and consistent UI blueprints for all 117 entries. It does not create 117 independent business implementations, database tables, RPCs or permissions. Those should be delivered module-by-module with tests and least-privilege access.
+This step creates the navigation registry, 108 module subfolders and consistent UI blueprints for all 117 entries. It does not create 117 independent business implementations, database tables, RPCs or permissions. Those should be delivered module-by-module with tests and least-privilege access.
