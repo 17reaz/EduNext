@@ -38,9 +38,9 @@ const emptyStats: DashboardStats = {
 };
 
 const navigation: { label: string; icon: typeof LayoutDashboard; active?: boolean; path?: string }[] = [
-  { label: "Overview", icon: LayoutDashboard, active: true, path: "/dashboard" },
-  { label: "Students", icon: GraduationCap, path: "/students" },
-  { label: "Teachers & Staff", icon: Users, path: "/staff" },
+  { label: "Overview", icon: LayoutDashboard, active: true, path: "/app" },
+  { label: "Students", icon: GraduationCap, path: "/app/students" },
+  { label: "Teachers & Staff", icon: Users, path: "/app/staff" },
   { label: "Classes & Sections", icon: BookOpen },
   { label: "Attendance", icon: CalendarCheck },
   { label: "Fees & Payments", icon: Wallet },
@@ -95,7 +95,7 @@ export default function DashboardPage() {
         if (!active) return;
         setSchools(memberships);
         if (memberships.length === 0) {
-          navigate("/onboarding", { replace: true });
+          navigate("/app/onboarding", { replace: true });
         } else {
           setSelectedSchoolId(memberships[0].school_id);
         }
@@ -117,7 +117,7 @@ export default function DashboardPage() {
       return;
     }
     if (!access.can(SCHOOL_PERMISSIONS.dashboardView)) {
-      navigate("/staff", { replace: true });
+      navigate("/app/staff", { replace: true });
       return;
     }
     let active = true;
@@ -249,7 +249,7 @@ export default function DashboardPage() {
               <LogOut className="size-4" />
               Logout
             </button>
-            <Link to="/onboarding" className="hidden rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 sm:inline-flex">
+            <Link to="/app/onboarding" className="hidden rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 sm:inline-flex">
               Add school
             </Link>
           </div>
@@ -343,14 +343,14 @@ export default function DashboardPage() {
             <p className="mt-1 text-sm text-muted-foreground">Your school management workspace is ready. Module screens will be enabled as each workflow is implemented.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { name: "Student management", detail: "Admissions and student records", icon: GraduationCap, path: "/students" },
-                { name: "Staff management", detail: "Teachers and employee records", icon: Users, path: "/staff" },
+                { name: "Student management", detail: "Admissions and student records", icon: GraduationCap, path: "/app/students" },
+                { name: "Staff management", detail: "Teachers and employee records", icon: Users, path: "/app/staff" },
                 { name: "Academic setup", detail: "Classes, sections and sessions", icon: BookOpen, path: undefined },
                 { name: "Finance", detail: "Fees, invoices and payments", icon: Wallet, path: undefined },
               ].map((module) => {
                 const Icon = module.icon;
                 return (
-                  <Link key={module.name} to={module.path ?? "/dashboard"} className="rounded-md border p-4">
+                  <Link key={module.name} to={module.path ?? "/app"} className="rounded-md border p-4">
                     <Icon className="size-5 text-muted-foreground" />
                     <p className="mt-3 text-sm font-medium">{module.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{module.detail}</p>
