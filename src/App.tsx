@@ -1,59 +1,67 @@
 
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 
-export function App() {
-  const [status, setStatus] = useState("Not tested");
-  const [loading, setLoading] = useState(false);
-
-  const testConnection = async () => {
-    setLoading(true);
-    setStatus("Connecting...");
-
-    const { error } = await supabase
-      .schema("core")
-      .from("schools")
-      .select("id")
-      .limit(1);
-
-    if (error) {
-      console.error("Supabase error:", error);
-      setStatus(`Connection/query failed: ${error.message}`);
-    } else {
-      setStatus("Supabase connected successfully!");
-    }
-
-    setLoading(false);
-  };
-
-  return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">EduNex Project Ready!</h1>
-
-          <p>School Management SaaS Platform - reaz</p>
-
-          <Button
-            className="mt-2"
-            onClick={testConnection}
-            disabled={loading}
-          >
-            {loading ? "Testing..." : "Test Supabase Connection"}
-          </Button>
-
-          <p className="mt-3 font-medium">
-            Status: {status}
-          </p>
-        </div>
-
-        <div className="font-mono text-xs text-muted-foreground">
-          EduNex | React + TypeScript + Supabase
-        </div>
-      </div>
-    </div>
-  );
+interface School {
+  id: string;
+  school_name: string;
+  slug: string;
+  logo_url: string | null;
+  address: string | null;
+  phone: string | null;
+  description: string | null;
 }
 
-export default App;
+export default function App() {
+  const [schools, setSchools] = useState<School[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function fetchSchools() {
+      const { data, error } = await supabase
+        .from("school_directory")
+        .select("*")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setError(error.message);
+      } else {
+        setSchools(data ?? []);
+      }
+
+      setLoading(false);
+    }
+
+    fetchSchools();
+  }, []);
+
+  if (loading) return <p>Loading schools...</p>;
+  if (error) return <p>Error: {error}</p>;
+
+  return (
+    <main className="p-6">
+      <h1 className="text-2xl font-bold">EduNex Schools</h1>
+
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
+        {schools.map((school) => (
+          <article key={school.id} className="rounded-xl border p-4">
+            {school.logo_url && (
+              <img
+                src={school.logo_url}
+                alt={school.school_name}
+                className="mb-3 h-16 w-16 object-contain"
+              />
+            )}
+
+            <h2 className="font-semibold">{school.school_name}</h2>
+            <p>{school.address}</p>
+            <p>{school.phone}</p>
+            <p>{school.description}</p>
+          </article>
+        ))}
+      </div>
+    </main>
+  );
+}
