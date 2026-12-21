@@ -51,7 +51,7 @@ export default function SchoolOnboardingPage() {
 
       if (rpcError) throw rpcError;
       if (!data) throw new Error("School registration did not return a school ID.");
-      navigate("/dashboard", { replace: true });
+      navigate("/app", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to register the school. Please try again.");
     } finally {
