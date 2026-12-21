@@ -333,8 +333,8 @@ export default function DashboardPage() {
               {[
                 { name: "Student management", detail: "Admissions and student records", icon: GraduationCap, path: "/students" },
                 { name: "Staff management", detail: "Teachers and employee records", icon: Users, path: "/staff" },
-                { name: "Academic setup", detail: "Classes, sections and sessions", icon: BookOpen },
-                { name: "Finance", detail: "Fees, invoices and payments", icon: Wallet },
+                { name: "Academic setup", detail: "Classes, sections and sessions", icon: BookOpen, path: undefined },
+                { name: "Finance", detail: "Fees, invoices and payments", icon: Wallet, path: undefined },
               ].map((module) => {
                 const Icon = module.icon;
                 return (
