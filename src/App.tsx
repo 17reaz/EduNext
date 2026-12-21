@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
-import { ArrowRight, BookOpen, GraduationCap, ShieldCheck, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { AuthProvider, useAuth } from "@/contexts/auth-context";
 import ProtectedRoute from "@/components/auth/protected-route";
