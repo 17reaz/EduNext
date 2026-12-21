@@ -3,10 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   BookOpen, CalendarDays, CalendarCheck, ChevronDown, ChevronRight,
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
-  Settings, Users, Wallet, UserRound, UserRoundPlus, LockKeyhole,
-  GraduationCap as AcademicsIcon, Landmark, Boxes, BriefcaseBusiness,
-  LibraryBig, Bus, Package, FileText, FolderOpen, MessagesSquare,
-  Megaphone, CircleHelp, Network,
+  Users, Wallet, UserRound, UserRoundPlus, LockKeyhole, Landmark,
+  Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
+  FolderOpen, MessagesSquare, Megaphone, CircleHelp,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
