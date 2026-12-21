@@ -4,6 +4,7 @@ import type { SchoolPermission } from "@/lib/rbac/permissions";
 
 export function useSchoolPermissions(schoolId: string) {
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [resolvedSchoolId, setResolvedSchoolId] = useState("");
   const [loading, setLoading] = useState(Boolean(schoolId));
   const [error, setError] = useState<string | null>(null);
 
@@ -11,10 +12,13 @@ export function useSchoolPermissions(schoolId: string) {
     let active = true;
     if (!schoolId) {
       setPermissions([]);
+      setResolvedSchoolId("");
       setLoading(false);
       return;
     }
     setLoading(true);
+    setPermissions([]);
+    setResolvedSchoolId("");
     setError(null);
     supabase.rpc("get_my_school_permissions", { p_school_id: schoolId })
       .then(({ data, error: rpcError }) => {
@@ -24,6 +28,7 @@ export function useSchoolPermissions(schoolId: string) {
           setPermissions([]);
         } else {
           setPermissions(((data ?? []) as { permission_key: string }[]).map((row) => row.permission_key));
+          setResolvedSchoolId(schoolId);
         }
         setLoading(false);
       });
@@ -31,7 +36,7 @@ export function useSchoolPermissions(schoolId: string) {
   }, [schoolId]);
 
   function can(permission: SchoolPermission) {
-    return permissions.includes(permission);
+    return resolvedSchoolId === schoolId && permissions.includes(permission);
   }
   return { permissions, loading, error, can };
 }
