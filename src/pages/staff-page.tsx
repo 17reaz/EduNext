@@ -40,14 +40,15 @@ export default function StaffPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data, error: rpcError } = await supabase.rpc("get_my_schools");
-      if (!active) return;
-      if (rpcError) {
-        setError(rpcError.message);
-        setLoading(false);
+      let memberships: SchoolMembership[];
+      try {
+        memberships = await getMySchools();
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load schools.");
+        if (active) setLoading(false);
         return;
       }
-      const memberships = (data ?? []) as SchoolMembership[];
+      if (!active) return;
       setSchools(memberships);
       const firstId = memberships[0]?.school_id ?? "";
       setSchoolId(firstId);
