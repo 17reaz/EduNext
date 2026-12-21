@@ -343,7 +343,7 @@ export default function DashboardPage() {
                     <p className="mt-3 text-sm font-medium">{module.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{module.detail}</p>
                     <span className="mt-3 inline-block text-[11px] text-muted-foreground">{module.path ? "Open module →" : "Coming soon"}</span>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
