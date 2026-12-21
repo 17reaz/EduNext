@@ -12,7 +12,7 @@ const kindFor = (title: string): ModulePageKind => {
   return "workspace";
 };
 const makePages = (moduleKey: string, moduleSlug: string, titles: string[]): ModulePageConfig[] => titles.map((title) => {
-  const slug = title.toLowerCase().normalize("NFKD").replace(/[^\\w\\s-]/g, "").trim().replace(/[\\s_]+/g, "-").replace(/-+/g, "-");
+  const slug = title.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-");
   const route = moduleKey === "students" && slug === "records" ? "/app/students" : moduleKey === "hr" && slug === "employees" ? "/app/staff" : "/app?module=" + moduleSlug + "&page=" + slug;
   return { title, slug, kind: kindFor(title), permissionKey: moduleKey + "." + slug.replace(/-/g, "_") + ".view", route };
 });
