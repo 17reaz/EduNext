@@ -16,6 +16,8 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
+import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 
 interface DashboardStats {
   students: number;
@@ -83,6 +85,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
 
   const selectedSchool = schools.find((school) => school.school_id === selectedSchoolId);
+  const access = useSchoolPermissions(selectedSchoolId);
 
   useEffect(() => {
     let active = true;
@@ -108,7 +111,11 @@ export default function DashboardPage() {
   }, [navigate]);
 
   useEffect(() => {
-    if (!selectedSchoolId) return;
+    if (!selectedSchoolId || access.loading) return;
+    if (!access.can(SCHOOL_PERMISSIONS.dashboardView)) {
+      navigate("/staff", { replace: true });
+      return;
+    }
     let active = true;
 
     async function loadStats() {
@@ -129,7 +136,7 @@ export default function DashboardPage() {
 
     loadStats();
     return () => { active = false; };
-  }, [selectedSchoolId]);
+  }, [selectedSchoolId, access.loading, access.permissions, navigate]);
 
   async function handleLogout() {
     setBusy(true);
