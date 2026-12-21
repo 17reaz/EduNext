@@ -87,13 +87,15 @@ export default function DashboardPage() {
   useEffect(() => {
     let active = true;
     async function loadSchools() {
-      const { data, error: queryError } = await supabase.rpc("get_my_schools");
+      let memberships: SchoolMembership[];
+      try {
+        memberships = await getMySchools();
+      } catch (queryError) {
+        if (active) setError(queryError instanceof Error ? queryError.message : "Unable to load schools.");
+        if (active) setLoading(false);
+        return;
+      }
       if (!active) return;
-
-      if (queryError) {
-        setError(queryError.message);
-      } else {
-        const memberships = (data ?? []) as SchoolMembership[];
         setSchools(memberships);
         if (memberships.length === 0) {
           navigate("/onboarding", { replace: true });
