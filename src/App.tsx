@@ -88,11 +88,11 @@ function AppRoutes() {
       <Route path="/school" element={<PortalComingSoon title="Parent & Student Portal" description="A dedicated portal for parents and students to access school information." />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<DashboardPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/app/onboarding" element={<SchoolOnboardingPage />} />
         <Route path="/app/staff" element={<StaffPage />} />
         <Route path="/app/students" element={<StudentsPage />} />
       </Route>
-      <Route path="/dashboard" element={<Navigate to="/app" replace />} />
       <Route path="/onboarding" element={<Navigate to="/app/onboarding" replace />} />
       <Route path="/staff" element={<Navigate to="/app/staff" replace />} />
       <Route path="/students" element={<Navigate to="/app/students" replace />} />
