@@ -45,7 +45,7 @@ export async function inviteSchoolStaff(input: {
     body: {
       school_id: input.schoolId,
       email: input.email.trim().toLowerCase(),
-      full_name: input.fullName.trim(),
+      full_name: input.fullName.trim(),\n      employee_code: input.employeeCode.trim(),
     },
   });
   if (error) throw error;
