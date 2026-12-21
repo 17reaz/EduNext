@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowUpRight, FileText, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ModuleConfig, ModulePageConfig } from "@/config/school-modules";
@@ -96,7 +96,7 @@ export default function ModulePageView({ module, page, schoolId }: { module: Mod
     setEditingId(null);
   }
 
-  async function saveRecord(event: React.FormEvent<HTMLFormElement>) {
+  async function saveRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!resource || !schoolId) return;
     let payload: Record<string, unknown>;
