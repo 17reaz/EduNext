@@ -20,8 +20,16 @@ EduNex is a multi-tenant School Management SaaS. Multiple schools share one Supa
 - `/app/onboarding`, `/app/staff`, `/app/students`: ERP modules
 - `/admin`: future Platform Super Admin portal placeholder
 - `/school`: future Parent/Student portal placeholder
-- Old `/dashboard`, `/onboarding`, `/staff`, `/students` paths redirect to the new `/app/*` paths.
+- `/dashboard` is an authenticated alias that renders the same dashboard as `/app`; `/onboarding`, `/staff`, `/students` redirect to their `/app/*` paths.
 - Future host mapping: `app.edunex.com` = ERP, `admin.edunex.com` = platform admin, `school.edunex.com` = parent/student portal. Do not implement subdomain routing yet; path routing is current.
+
+## Future institute menu and RBAC direction
+- See `docs/FUTURE_MENU_RBAC.md` for the saved 18-module / 117-item reference menu and product decisions.
+- The institute-level Super Admin (school Owner) is intended to see the complete institute menu.
+- Other institute users should see only modules/actions allowed by their school-scoped RBAC role and permissions.
+- The full future menu is currently displayed in the dashboard as a view-only preview; submenu labels are not functional routes.
+- Do not implement permission filtering until the RBAC design is ready, and do not mistake visible menu items for authorization.
+- Backend RPC/API checks and database RLS must enforce permissions independently of frontend navigation.
 
 ## Architecture
 - Feature-first APIs live in `src/features/<feature>/`.
