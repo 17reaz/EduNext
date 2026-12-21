@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Bell,
   BookOpen,
   CalendarCheck,
   ChevronDown,
@@ -9,7 +8,6 @@ import {
   GraduationCap,
   LayoutDashboard,
   LogOut,
-  Menu,
   School,
   Settings,
   Users,
