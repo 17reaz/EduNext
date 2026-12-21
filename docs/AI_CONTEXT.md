@@ -1,0 +1,68 @@
+# EduNex — AI working context
+
+Read this before changing code. This file is the compact source of truth for AI coding agents; do not repeatedly load the full README unless the task needs it.
+
+## Product
+EduNex is a multi-tenant School Management SaaS. Multiple schools share one Supabase/PostgreSQL database. School-owned records are tenant-scoped by `school_id`. Build incrementally; preserve existing behavior and avoid unrelated refactors.
+
+## Current stack
+- React 19 + TypeScript 6 + Vite 8 + Bun
+- Tailwind CSS 4, shadcn/ui + Radix, lucide-react
+- React Router 7, TanStack Query 5, Zod 4
+- Supabase Auth, PostgreSQL 17, RLS, RPC, Edge Functions
+- GitHub repository: `17reaz/EduNext`, branch: `main`
+
+## App boundaries and routes
+- `/`: public marketing landing page (`src/pages/landing-page.tsx`)
+- `/schools`: intentionally public published-school directory
+- `/login`, `/signup`: authentication
+- `/app`: authenticated School ERP dashboard
+- `/app/onboarding`, `/app/staff`, `/app/students`: ERP modules
+- `/admin`: future Platform Super Admin portal placeholder
+- `/school`: future Parent/Student portal placeholder
+- Old `/dashboard`, `/onboarding`, `/staff`, `/students` paths redirect to the new `/app/*` paths.
+- Future host mapping: `app.edunex.com` = ERP, `admin.edunex.com` = platform admin, `school.edunex.com` = parent/student portal. Do not implement subdomain routing yet; path routing is current.
+
+## Architecture
+- Feature-first APIs live in `src/features/<feature>/`.
+- Pages live in `src/pages/` for now.
+- Shared components in `src/components/`; auth/session in `src/contexts/`; hooks in `src/hooks/`.
+- RBAC helpers in `src/lib/rbac/`; Supabase client in `src/lib/supabase/`.
+- Database migrations in `supabase/migrations/`; Edge Functions in `supabase/functions/`.
+- Pages call feature APIs; do not scatter Supabase queries through unrelated UI components.
+
+## Tenant security — non-negotiable
+- Never expose Supabase service-role/secret keys in browser code or `VITE_*` variables.
+- Never trust a client-supplied `school_id` without server-side membership and permission checks.
+- RLS and trusted RPC/Edge Function checks are authoritative; React route/button guards are UX only.
+- Every school-owned row must be scoped to the correct `school_id`.
+- Existing generic tenant-member SELECT policies are known to be broader than final least-privilege RBAC. Do not expand them; flag this known hardening item when relevant.
+- Public directory data must remain intentionally public and separate from private school records.
+
+## Current implementation
+Authentication, school onboarding, initial Owner/Admin/Staff RBAC, staff management/invitations, student management foundation and dashboard exist. Academics, attendance, finance and assessment are not complete production modules. Do not describe planned work as implemented.
+
+## Working rules to save tokens and protect the codebase
+1. Start from this file; read README only for deeper project/product details.
+2. Inspect only the target file(s), relevant imports/callers and exact dependencies needed for the task.
+3. Do not re-read the whole repository or dump large files into context.
+4. Make the smallest coherent patch. Preserve existing logic, naming, styling and conventions.
+5. Never replace a whole file when a targeted edit is sufficient.
+6. Do not invent database tables, columns, RPCs, environment variables or permissions; inspect migrations/schema first.
+7. For DB changes, add a focused timestamped migration; never rewrite an already-applied migration.
+8. Keep types strict; handle loading, empty, error and success states.
+9. Run `bun run typecheck`, `bun run lint`, and `bun run build` when available. Clearly report checks not run or failures.
+10. Before pushing, inspect the latest `main` version and preserve concurrent changes. Use a clear commit message. Do not claim deployment unless verified.
+11. In responses, summarize only changed files, behavior, tests and commit. Ask one concise question only if a required decision is genuinely unclear.
+
+## Useful commands
+```bash
+bun install
+bun run dev
+bun run typecheck
+bun run lint
+bun run build
+```
+
+## Environment
+Frontend variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Keep `.env.local` untracked. Never place server secrets in client environment variables.
