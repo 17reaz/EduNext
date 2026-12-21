@@ -27,3 +27,17 @@ export const SCHOOL_ROLE_TEMPLATES = [
  * Suggested templates only. Schools may create, rename, deactivate or add
  * roles. Never use this list as a fixed role enum or authorization source.
  */
+
+/**
+ * Returns the complete menu during the preview phase. When RBAC is implemented,
+ * replace the preview branch with permission-aware module and page filtering.
+ */
+export function getVisibleSchoolModules<T extends { pages: { permissionKey: string }[] }>(
+  modules: T[],
+  grantedPermissions: readonly string[] = [],
+): T[] {
+  if (!ACCESS_CONTROL_CONFIG.enforceNavigationPermissions) return modules;
+  return modules.filter((module) =>
+    module.pages.some((page) => grantedPermissions.includes(page.permissionKey)),
+  );
+}
