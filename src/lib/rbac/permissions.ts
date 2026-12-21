@@ -2,6 +2,7 @@ export const SCHOOL_PERMISSIONS = {
   staffView: "staff.view",
   staffCreate: "staff.create",
   staffInvite: "staff.invite",
+  rolesAssign: "roles.assign",
 } as const;
 
 export type SchoolPermission =
