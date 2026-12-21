@@ -31,6 +31,13 @@ EduNex is a multi-tenant School Management SaaS. Multiple schools share one Supa
 - Do not implement permission filtering until the RBAC design is ready, and do not mistake visible menu items for authorization.
 - Backend RPC/API checks and database RLS must enforce permissions independently of frontend navigation.
 
+## Current access-control preview mode
+
+- `src/config/access-control.ts` defines the suggested dynamic role templates and keeps navigation permission filtering disabled (`navigationMode: "preview"`, `enforceNavigationPermissions: false`).
+- During this phase, the complete institute menu is visible in the dashboard; do not hide modules based on role yet. The current school Owner remains the legacy highest-privilege role for the existing backend.
+- Do not add database roles, assign new permissions, or activate RBAC as part of ordinary module UI work. Enable RBAC only after the role metadata migration, generic invitations, permission matrix, RLS/RPC enforcement and tests are implemented.
+- Menu visibility is not authorization. Existing backend permission checks and RLS remain authoritative.
+
 ## Dynamic RBAC direction
 - Read `docs/RBAC_ARCHITECTURE.md` before changing roles, permissions, invitations or membership provisioning.
 - Role names are configurable school data, not a frontend enum. Suggested starter templates: Super Admin, Principal, Teacher, Student, Parent/Guardian, Accountant and HR Manager; schools may add, rename, deactivate or omit roles.
