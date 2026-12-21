@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, CalendarDays, CalendarCheck, ChevronDown, ChevronRight,
+  BookOpen, CalendarCheck, ChevronDown, ChevronRight,
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
   Users, Wallet, UserRound, UserRoundPlus, LockKeyhole, Landmark,
   Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
-  FolderOpen, MessagesSquare, Megaphone, CircleHelp,
+  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
+import { SCHOOL_MODULES, findModulePage } from "@/config/school-modules";
+import ModulePageView from "@/components/modules/module-page-view";
 
 interface DashboardStats {
   students: number;
@@ -31,33 +33,19 @@ const emptyStats: DashboardStats = {
   present_today: 0,
 };
 
-type MenuItem = { label: string; icon: typeof LayoutDashboard; path?: string; children?: string[] };
+type MenuItem = { label: string; icon: typeof LayoutDashboard; path?: string; slug?: string; children?: { title: string; route: string }[] };
 type MenuGroup = { items: MenuItem[] };
-
-// Future institute-wide menu reference. Submenu entries are intentionally view-only
-// until their EduNex routes and RBAC permissions are implemented.
+const moduleIconMap: Record<string, typeof LayoutDashboard> = {
+  UserRound, UserRoundPlus, GraduationCap, ShieldCheck, BookOpen, ClipboardList,
+  Landmark, Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
+  FolderOpen, MessagesSquare, LockKeyhole, CircleHelp,
+};
 const menuGroups: MenuGroup[] = [
   { items: [{ label: "Dashboard", icon: LayoutDashboard, path: "/app" }] },
-  { items: [
-    { label: "Teaching & Self-Care", icon: UserRound, children: ["My teaching day", "My profile", "Attendance & leave", "Salary & payslips", "Inbox", "Employee directory"] },
-    { label: "Admission", icon: UserRoundPlus, children: ["Overview", "Applicants", "Assessments", "Question papers", "Collections", "Settings"] },
-    { label: "Students", icon: GraduationCap, children: ["Records", "Prefects", "Take attendance", "Diary", "Applications", "Enrollment", "Sibling verification", "ID & access cards", "Profile update requests", "Reports", "Data checks", "Settings"] },
-    { label: "Discipline", icon: LockKeyhole, children: ["Overview", "Incident reports", "Weekly bag & uniform check", "Parent communications"] },
-    { label: "Academic", icon: BookOpen, children: ["Overview", "Routines", "Substitutions", "Teacher assignments", "Lesson plans", "Teacher studio", "Syllabus", "Curriculum plan", "Curriculum frameworks", "Book list", "Session migration", "Reports", "Data checks", "Settings"] },
-    { label: "Exam", icon: ClipboardList, children: ["Overview", "Exam management", "Marks & evaluation", "Junior assessments", "Remarks & comments", "Reports", "Exam documents", "Data checks", "Settings"] },
-    { label: "Alumni", icon: GraduationCap, children: ["Applications", "Records"] },
-    { label: "Accounts", icon: Landmark, children: ["Overview", "Payment collections", "Fee concessions", "Group invoices", "Expenses & disbursements", "Vouchers", "Reports", "Settings"] },
-    { label: "Inventory", icon: Boxes, children: ["Items & stock", "Purchases", "Stock operations", "Fixed assets", "Depreciation", "Reports", "Settings"] },
-    { label: "HR", icon: BriefcaseBusiness, children: ["Employees", "Attendance", "Applications", "Payroll", "Schedule override", "Profile update requests", "Data checks", "Reports", "Settings"] },
-    { label: "Library", icon: LibraryBig, children: ["Browse books", "Circulation", "Catalogue", "Patrons", "Overdue", "Reports", "Settings"] },
-    { label: "Transport", icon: Bus, children: ["Transport requests", "Passenger assignments", "Fuel", "Maintenance", "Reports", "Settings"] },
-    { label: "Material Distribution", icon: Package, children: ["Distribution", "Reports", "Settings"] },
-    { label: "Admin Service", icon: FileText, children: ["Service requests", "Collections", "Settings"] },
-    { label: "Resources", icon: FolderOpen, children: ["Documents", "Settings"] },
-    { label: "Communications", icon: MessagesSquare, children: ["New message", "Messages", "Templates", "Delivery logs", "Newsletters", "Settings"] },
-    { label: "ACL & System", icon: LockKeyhole, children: ["Users", "Roles", "Permission catalog", "Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
-    { label: "Help & Support", icon: CircleHelp, children: ["Knowledge base", "Support tickets"] },
-  ] },
+  { items: SCHOOL_MODULES.map((module) => ({
+    label: module.title, icon: moduleIconMap[module.iconKey] ?? LayoutDashboard,
+    slug: module.slug, children: module.pages.map((page) => ({ title: page.title, route: page.route })),
+  })) },
 ];
 
 function StatCard({
@@ -88,6 +76,8 @@ function StatCard({
 export default function DashboardPage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "");
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [stats, setStats] = useState<DashboardStats>(emptyStats);
@@ -199,7 +189,7 @@ export default function DashboardPage() {
             <div key={groupIndex} className={groupIndex === 0 ? "px-2 pb-2" : "border-t px-2 py-2"}>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = item.label === "Dashboard";
+                const active = item.label === "Dashboard" ? !modulePage : modulePage?.module.slug === item.slug;
                 const hasSubmenu = Boolean(item.children?.length);
                 const expanded = expandedMenus.includes(item.label);
                 const classes = active
@@ -214,7 +204,7 @@ export default function DashboardPage() {
                     {expanded && item.children && (
                       <div className="ml-8 border-l py-1 pl-3">
                         {item.children.map((child) => (
-                          <p key={child} className="py-1.5 text-xs text-muted-foreground">{child}</p>
+                          <Link key={child.route} to={child.route} className={`block rounded-sm py-1.5 text-xs ${modulePage?.page.route === child.route ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{child.title}</Link>
                         ))}
                         <p className="pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70">Preview only · RBAC later</p>
                       </div>
@@ -293,7 +283,7 @@ export default function DashboardPage() {
         </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-          <section className="flex flex-wrap items-end justify-between gap-3">
+          {modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} /> : <>\n          <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>
               <h2 className="mt-1 text-2xl font-semibold tracking-tight">{selectedSchool?.school_name ?? (loading ? "Loading your school..." : "Your school")}</h2>
@@ -385,7 +375,7 @@ export default function DashboardPage() {
               })}
             </div>
           </section>
-        </main>
+          </>}\n        </main>
       </div>
     </div>
   );
