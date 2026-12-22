@@ -30,10 +30,10 @@ export async function createSchoolStudent(input: {
     p_school_id: input.schoolId,
     p_student_code: input.studentCode.trim(),
     p_first_name: input.firstName.trim(),
-    p_last_name: input.lastName?.trim() || null,
-    p_date_of_birth: input.dateOfBirth || null,
-    p_gender: input.gender || null,
-    p_admission_date: input.admissionDate || null,
+    p_last_name: input.lastName?.trim() || undefined,
+    p_date_of_birth: input.dateOfBirth || undefined,
+    p_gender: input.gender || undefined,
+    p_admission_date: input.admissionDate || undefined,
   });
   if (error) throw error;
   return data as string;
