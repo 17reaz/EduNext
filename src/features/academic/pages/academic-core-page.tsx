@@ -51,6 +51,11 @@ export default function AcademicCorePage({ schoolId }: { schoolId: string }) {
     finally { setLoading(false); }
   }, [schoolId]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (activeTab !== "class-subjects") return;
+    const firstAvailable = subjects.find((row) => !classSubjects.some((mapping) => mapping.class_id === classId && mapping.subject_id === row.id));
+    if (firstAvailable) setSubjectId(firstAvailable.id);
+  }, [activeTab, classId, classSubjects, subjects]);
 
   const classSections = useMemo(() => sections.filter((row) => row.class_id === classId), [sections, classId]);
   const mappedSubjectIds = useMemo(() => new Set(classSubjects.filter((row) => row.class_id === classId).map((row) => row.subject_id)), [classSubjects, classId]);
