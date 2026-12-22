@@ -28,9 +28,9 @@ export async function createSchoolStaff(input: {
     p_school_id: input.schoolId,
     p_employee_code: input.employeeCode.trim(),
     p_full_name: input.fullName.trim(),
-    p_designation: input.designation?.trim() || null,
-    p_phone: input.phone?.trim() || null,
-    p_joining_date: input.joiningDate || null,
+    p_designation: input.designation?.trim() || undefined,
+    p_phone: input.phone?.trim() || undefined,
+    p_joining_date: input.joiningDate || undefined,
   });
   if (error) throw error;
   return data as string;
