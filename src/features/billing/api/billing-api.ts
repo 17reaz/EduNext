@@ -1,0 +1,150 @@
+import { supabase } from "@/lib/supabase/client";
+
+const platform = () => (supabase as any).schema("platform");
+const core = () => (supabase as any).schema("core");
+const people = () => (supabase as any).schema("people");
+
+export interface BillingPlan {
+  id: string;
+  name: string;
+  price: number;
+  billing_cycle: string;
+  description: string | null;
+  features: {
+    limits?: { students?: number; staff?: number; storage_mb?: number };
+    modules?: string[];
+    trial_days?: number;
+  } | null;
+  is_active: boolean;
+}
+export interface SchoolEntitlements {
+  subscription_id: string;
+  status: "trial" | "active" | "grace" | "expired" | "past_due" | "cancelled" | string;
+  started_at: string;
+  expires_at: string | null;
+  grace_period_ends_at: string | null;
+  plan: BillingPlan;
+}
+export interface BillingTransaction {
+  id: string;
+  school_id: string;
+  subscription_id: string | null;
+  plan_id: string | null;
+  billing_months: number | null;
+  amount: number;
+  status: string;
+  payment_method: string | null;
+  payment_reference: string | null;
+  payment_note: string | null;
+  created_at: string;
+  paid_at: string | null;
+}
+export interface BillingSchool {
+  id: string;
+  name: string;
+  slug: string;
+  email: string | null;
+  phone: string | null;
+  status: string;
+  created_at: string;
+}
+export interface SchoolUsage {
+  students: number;
+  staff: number;
+}
+
+export async function getSchoolEntitlements(schoolId: string): Promise<SchoolEntitlements | null> {
+  const { data, error } = await platform().rpc("get_school_entitlements", { p_school_id: schoolId });
+  if (error) throw error;
+  return (data ?? null) as SchoolEntitlements | null;
+}
+export async function listActiveBillingPlans(): Promise<BillingPlan[]> {
+  const { data, error } = await platform().from("subscription_plans")
+    .select("id,name,price,billing_cycle,description,features,is_active")
+    .eq("is_active", true).order("price");
+  if (error) throw error;
+  return (data ?? []) as BillingPlan[];
+}
+export async function listSchoolBillingTransactions(schoolId: string): Promise<BillingTransaction[]> {
+  const { data, error } = await platform().from("billing_transactions")
+    .select("id,school_id,subscription_id,plan_id,billing_months,amount,status,payment_method,payment_reference,payment_note,created_at,paid_at")
+    .eq("school_id", schoolId).order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as BillingTransaction[];
+}
+export async function requestSubscriptionRenewal(input: {
+  schoolId: string; planId: string; months: number; paymentMethod: string; reference: string; note: string;
+}) {
+  const { data, error } = await platform().rpc("request_renewal", {
+    p_school_id: input.schoolId, p_plan_id: input.planId, p_billing_months: input.months,
+    p_payment_method: input.paymentMethod, p_payment_reference: input.reference || null,
+    p_payment_note: input.note || null,
+  });
+  if (error) throw error;
+  return data as string;
+}
+export async function getSchoolUsage(schoolId: string): Promise<SchoolUsage> {
+  const [students, staff] = await Promise.all([
+    people().from("students").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
+    people().from("staff").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
+  ]);
+  if (students.error) throw students.error;
+  if (staff.error) throw staff.error;
+  return { students: students.count ?? 0, staff: staff.count ?? 0 };
+}
+
+export async function isPlatformAdmin(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("is_edunext_platform_admin");
+  if (error) throw error;
+  return data === true;
+}
+export async function listBillingSchools(): Promise<BillingSchool[]> {
+  const { data, error } = await core().from("schools")
+    .select("id,name,slug,email,phone,status,created_at").order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as BillingSchool[];
+}
+export async function listPlatformSubscriptions() {
+  const { data, error } = await platform().from("subscriptions")
+    .select("id,school_id,plan_id,status,started_at,expires_at,grace_period_ends_at")
+    .order("started_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+export async function listPlatformTransactions(): Promise<BillingTransaction[]> {
+  const { data, error } = await platform().from("billing_transactions")
+    .select("id,school_id,subscription_id,plan_id,billing_months,amount,status,payment_method,payment_reference,payment_note,created_at,paid_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as BillingTransaction[];
+}
+export async function listAllBillingPlans(): Promise<BillingPlan[]> {
+  const { data, error } = await platform().from("subscription_plans")
+    .select("id,name,price,billing_cycle,description,features,is_active").order("price");
+  if (error) throw error;
+  return (data ?? []) as BillingPlan[];
+}
+export async function createBillingPlan(input: {
+  name: string; description: string; price: number; billingCycle: string;
+  studentLimit: number; staffLimit: number; storageLimitMb: number; modules: string[];
+}) {
+  const { error } = await platform().from("subscription_plans").insert({
+    name: input.name.trim(), description: input.description.trim() || null,
+    price: input.price, billing_cycle: input.billingCycle, is_active: true,
+    features: { limits: { students: input.studentLimit, staff: input.staffLimit, storage_mb: input.storageLimitMb }, modules: input.modules },
+  });
+  if (error) throw error;
+}
+export async function setBillingPlanActive(planId: string, isActive: boolean) {
+  const { error } = await platform().from("subscription_plans").update({ is_active: isActive, updated_at: new Date().toISOString() }).eq("id", planId);
+  if (error) throw error;
+}
+export async function approveBillingTransaction(transactionId: string) {
+  const { data, error } = await platform().rpc("approve_billing_transaction", { p_transaction_id: transactionId });
+  if (error) throw error;
+  return data as string;
+}
+export async function rejectBillingTransaction(transactionId: string, reason: string) {
+  const { error } = await platform().rpc("reject_billing_transaction", { p_transaction_id: transactionId, p_reason: reason });
+  if (error) throw error;
+}
