@@ -21,6 +21,7 @@ import AcademicCorePage from "@/features/academic/pages/academic-core-page";
 import SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
 import SchoolBillingPage from "@/features/billing/pages/school-billing-page";
 import AssessmentPage from "@/features/assessment/pages/assessment-page";
+import ThemeToggle from "@/components/theme-toggle";
 
 interface DashboardStats {
   students: number;
@@ -263,6 +264,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {schools.length > 1 && (
               <label className="relative">
                 <span className="sr-only">Select school workspace</span>
