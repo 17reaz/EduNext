@@ -61,7 +61,7 @@ export async function getSchoolEntitlements(schoolId: string): Promise<SchoolEnt
 export async function listActiveBillingPlans(): Promise<BillingPlan[]> {
   const { data, error } = await platform().from("subscription_plans")
     .select("id,name,price,billing_cycle,description,features,is_active")
-    .eq("is_active", true).order("price");
+    .eq("is_active", true).gt("price", 0).order("price");
   if (error) throw error;
   return (data ?? []) as BillingPlan[];
 }
