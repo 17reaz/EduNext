@@ -48,6 +48,8 @@ export interface FeePayment {
 }
 export interface SchoolExpense { id: string; description: string; amount: number; expense_date: string; }
 
+// Domain schemas are not yet represented in generated Supabase Database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const schemaTable = (schema: string, name: string) => (supabase as any).schema(schema).from(name);
 const attendanceTable = (name: string) => schemaTable("operations", name);
 const financeTable = (name: string) => schemaTable("finance", name);
