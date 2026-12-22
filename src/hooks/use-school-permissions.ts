@@ -11,6 +11,7 @@ export function useSchoolPermissions(schoolId: string) {
   useEffect(() => {
     let active = true;
     if (!schoolId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale tenant permissions before returning.
       setPermissions([]);
       setResolvedSchoolId("");
       setError(null);
@@ -18,6 +19,7 @@ export function useSchoolPermissions(schoolId: string) {
       return;
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset stale permission state before the async lookup.
     setLoading(true);
     setPermissions([]);
     setResolvedSchoolId("");
