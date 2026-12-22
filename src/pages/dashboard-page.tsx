@@ -18,7 +18,8 @@ import SmsPage from "@/pages/sms-page";
 import StudentsPage from "@/pages/students-page";
 import StaffPage from "@/pages/staff-page";
 import AcademicCorePage from "@/features/academic/pages/academic-core-page";
-import SchoolOperationsPage from "@/features/operations/pages/school-operations-page";\nimport SchoolBillingPage from "@/features/billing/pages/school-billing-page";
+import SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
+import SchoolBillingPage from "@/features/billing/pages/school-billing-page";
 
 interface DashboardStats {
   students: number;
@@ -87,7 +88,8 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "");
-  const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";\n  const isSaasBillingPage = modulePage?.module.slug === "acl-system" && modulePage.page.slug === "saas-subscription";
+  const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";
+  const isSaasBillingPage = modulePage?.module.slug === "acl-system" && modulePage.page.slug === "saas-subscription";
   const operationsTab = modulePage?.module.slug === "students" && modulePage.page.slug === "take-attendance"
     ? "attendance"
     : modulePage?.module.slug === "accounts"
