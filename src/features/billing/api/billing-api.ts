@@ -94,7 +94,7 @@ export async function getSchoolUsage(schoolId: string): Promise<SchoolUsage> {
 }
 
 export async function isPlatformAdmin(): Promise<boolean> {
-  const { data, error } = await supabase.rpc("is_edunext_platform_admin");
+  const { data, error } = await (supabase as any).rpc("is_edunext_platform_admin");
   if (error) throw error;
   return data === true;
 }
