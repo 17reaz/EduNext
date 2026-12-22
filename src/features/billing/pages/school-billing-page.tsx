@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   getSchoolEntitlements, getSchoolUsage, listActiveBillingPlans, listSchoolBillingTransactions,
@@ -58,7 +58,7 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function submitRenewal(event: React.FormEvent<HTMLFormElement>) {
+  async function submitRenewal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedPlan) return;
     setSaving(true);
