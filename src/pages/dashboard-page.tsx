@@ -17,7 +17,8 @@ import ModulePageView from "@/components/modules/module-page-view";
 import SmsPage from "@/pages/sms-page";
 import StudentsPage from "@/pages/students-page";
 import StaffPage from "@/pages/staff-page";
-import AcademicCorePage from "@/features/academic/pages/academic-core-page";\nimport SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
+import AcademicCorePage from "@/features/academic/pages/academic-core-page";
+import SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
 
 interface DashboardStats {
   students: number;
@@ -86,7 +87,12 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "");
-  const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";\n  const operationsTab = modulePage?.module.slug === "students" && modulePage.page.slug === "take-attendance"\n    ? "attendance"\n    : modulePage?.module.slug === "accounts"\n      ? ({ overview: "accounts", "payment-collections": "payments", "fee-concessions": "fees", "group-invoices": "invoices", "expenses-disbursements": "expenses" } as const)[modulePage.page.slug as "overview" | "payment-collections" | "fee-concessions" | "group-invoices" | "expenses-disbursements"]\n      : undefined;
+  const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";
+  const operationsTab = modulePage?.module.slug === "students" && modulePage.page.slug === "take-attendance"
+    ? "attendance"
+    : modulePage?.module.slug === "accounts"
+      ? ({ overview: "accounts", "payment-collections": "payments", "fee-concessions": "fees", "group-invoices": "invoices", "expenses-disbursements": "expenses" } as const)[modulePage.page.slug as "overview" | "payment-collections" | "fee-concessions" | "group-invoices" | "expenses-disbursements"]
+      : undefined;
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [stats, setStats] = useState<DashboardStats>(emptyStats);
