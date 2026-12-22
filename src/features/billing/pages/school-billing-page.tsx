@@ -37,8 +37,6 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
 
   const load = useCallback(async () => {
     if (!schoolId) return;
-    setLoading(true);
-    setError("");
     try {
       const [planRows, entitlement, usageRows, transactionRows] = await Promise.all([
         listActiveBillingPlans(), getSchoolEntitlements(schoolId), getSchoolUsage(schoolId),
@@ -89,7 +87,7 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-sm text-muted-foreground">EduNex SaaS</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Subscription & Billing</h1><p className="mt-1 text-sm text-muted-foreground">Manage your school plan, usage and renewals.</p></div>
-        <button type="button" onClick={() => void load()} disabled={loading || saving} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><RefreshCw className="size-4" />Refresh</button>
+        <button type="button" onClick={() => { setLoading(true); void load(); }} disabled={loading || saving} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><RefreshCw className="size-4" />Refresh</button>
       </header>
       {error && <p role="alert" className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="size-4 shrink-0" />{error}</p>}
       {notice && <p role="status" className="flex gap-2 rounded-md border border-emerald-600/30 bg-emerald-600/5 p-3 text-sm text-emerald-700"><CheckCircle2 className="size-4 shrink-0" />{notice}</p>}
