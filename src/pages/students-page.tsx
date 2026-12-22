@@ -6,10 +6,10 @@ import { createSchoolStudent, listSchoolStudents, type StudentRecord } from "@/f
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 
-export default function StudentsPage() {
+export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = false }: { schoolId?: string; embedded?: boolean }) {
   const navigate = useNavigate();
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
-  const [schoolId, setSchoolId] = useState("");
+  const [schoolId, setSchoolId] = useState(workspaceSchoolId ?? "");
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -38,6 +38,11 @@ export default function StudentsPage() {
     let active = true;
     async function loadSchools() {
       try {
+        if (workspaceSchoolId) {
+          setSchoolId(workspaceSchoolId);
+          setLoading(false);
+          return;
+        }
         const memberships = await getMySchools();
         if (!active) return;
         setSchools(memberships);
@@ -54,7 +59,7 @@ export default function StudentsPage() {
     }
     void loadSchools();
     return () => { active = false; };
-  }, [navigate]);
+  }, [navigate, workspaceSchoolId]);
 
   useEffect(() => {
     if (!schoolId || access.loading || access.error || !canView) {
@@ -108,8 +113,8 @@ export default function StudentsPage() {
   if (loading) return <main className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading students...</main>;
 
   return (
-    <main className="min-h-screen bg-muted/30">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-4 sm:px-6">
+    <main className={embedded ? "space-y-5" : "min-h-screen bg-muted/30"}>
+      {!embedded && <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-md bg-primary text-primary-foreground"><School className="size-5" /></span>
           <div><p className="text-xs text-muted-foreground">EduNex · School workspace</p><h1 className="font-semibold">Student Management</h1></div>
@@ -118,9 +123,9 @@ export default function StudentsPage() {
           {schools.length > 1 && <select aria-label="School" value={schoolId} onChange={(e) => changeSchool(e.target.value)} className="max-w-48 rounded-md border bg-background px-3 py-2 text-sm">{schools.map((school) => <option key={school.school_id} value={school.school_id}>{school.school_name}</option>)}</select>}
           <Link to="/app" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
         </div>
-      </header>
+      </header>}
 
-      <section className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
+      <section className={embedded ? "space-y-5" : "mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8"}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-sm text-muted-foreground">{selectedSchool?.school_name}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Students</h2><p className="mt-1 text-sm text-muted-foreground">Maintain student profiles and admission details.</p></div>
           {canCreate && <button onClick={() => setShowForm((value) => !value)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Plus className="size-4" />Add student</button>}
