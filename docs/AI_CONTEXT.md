@@ -46,6 +46,10 @@ EduNex is a multi-tenant School Management SaaS. Multiple schools share one Supa
 - A school membership is not an employee record. Student and Parent/Guardian accounts need explicit links to student/guardian records; generic invitations must not create `people.staff` for every role.
 - Treat role templates as optional starting points, and enforce privilege boundaries, last-Super-Admin protection, tenant scoping and audit logs in backend code.
 
+## AI UI and code-quality standards
+
+- Read `docs/AI_UI_STANDARDS.md` before any UI/component work. It defines mandatory human-readable code, parent-child composition, shadcn/ui reuse, consistent ERP UX, accessibility and responsive behavior.
+
 ## Architecture
 - Feature-first APIs live in `src/features/<feature>/`.
 - Pages live in `src/pages/` for now.
