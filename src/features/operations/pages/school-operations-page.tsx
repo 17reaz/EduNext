@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, BookOpen, CalendarCheck, CheckCircle2, CircleDollarSign, Receipt, RefreshCw, Wallet } from "lucide-react";
-import { supabase } from "@/lib/supabase/client";
 import {
   createFeeCategory, createFeeInvoice, createFeeStructure, createSchoolExpense,
   listAttendance, listFeeCategories, listFeeInvoices, listFeePayments, listFeeStructures,
@@ -58,7 +57,6 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const activeSession = sessions.find((item) => item.id === sessionId);
   const classSections = useMemo(() => sections.filter((item) => item.class_id === classId), [sections, classId]);
   const studentMap = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
   const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
