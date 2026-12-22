@@ -1,7 +1,11 @@
 import { supabase } from "@/lib/supabase/client";
 
+// Custom schemas are not yet represented in generated Supabase database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const platform = () => (supabase as any).schema("platform");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const core = () => (supabase as any).schema("core");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const people = () => (supabase as any).schema("people");
 
 export interface BillingPlan {
@@ -94,6 +98,7 @@ export async function getSchoolUsage(schoolId: string): Promise<SchoolUsage> {
 }
 
 export async function isPlatformAdmin(): Promise<boolean> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any).rpc("is_edunext_platform_admin");
   if (error) throw error;
   return data === true;
