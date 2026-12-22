@@ -50,7 +50,9 @@ export default function AcademicCorePage({ schoolId }: { schoolId: string }) {
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to load academic setup."); }
     finally { setLoading(false); }
   }, [schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load owns asynchronous request state.
   useEffect(() => { void load(); }, [load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- choose the first unmapped subject when the class changes.
   useEffect(() => {
     if (activeTab !== "class-subjects") return;
     const firstAvailable = subjects.find((row) => !classSubjects.some((mapping) => mapping.class_id === classId && mapping.subject_id === row.id));
