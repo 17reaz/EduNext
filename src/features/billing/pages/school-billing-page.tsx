@@ -48,7 +48,9 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
       setEntitlements(entitlement);
       setUsage(usageRows);
       setTransactions(transactionRows);
-      setPlanId((current) => planRows.some((plan) => plan.id === current) ? current : planRows[0]?.id ?? "");
+      const defaultPlan = planRows[0];
+      setPlanId(defaultPlan?.id ?? "");
+      setMonths(defaultPlan?.billing_cycle === "yearly" ? "12" : defaultPlan?.billing_cycle === "quarterly" ? "3" : "1");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load subscription details.");
     } finally {
