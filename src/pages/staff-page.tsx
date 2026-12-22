@@ -7,9 +7,9 @@ import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 import { createSchoolStaff, inviteSchoolStaff, listSchoolStaff, type StaffMember } from "@/features/staff/staff-api";
 import type { SchoolMembership } from "@/features/schools/school-api";
 
-export default function StaffPage() {
+export default function StaffPage({ schoolId: workspaceSchoolId, embedded = false }: { schoolId?: string; embedded?: boolean }) {
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
-  const [schoolId, setSchoolId] = useState("");
+  const [schoolId, setSchoolId] = useState(workspaceSchoolId ?? "");
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,11 +37,16 @@ export default function StaffPage() {
   const loadStaff = useCallback(async (id: string) => {
     if (!id) return;
     setStaff(await listSchoolStaff(id));
-  }, []);
+  }, [workspaceSchoolId]);
 
   useEffect(() => {
     let active = true;
     async function load() {
+      if (workspaceSchoolId) {
+        setSchoolId(workspaceSchoolId);
+        setLoading(false);
+        return;
+      }
       let memberships: SchoolMembership[];
       try {
         memberships = await getMySchools();
@@ -131,8 +136,8 @@ export default function StaffPage() {
   if (loading) return <main className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading staff...</main>;
 
   return (
-    <main className="min-h-screen bg-muted/30">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-4 sm:px-6">
+    <main className={embedded ? "space-y-5" : "min-h-screen bg-muted/30"}>
+      {!embedded && <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-md bg-primary text-primary-foreground"><School className="size-5" /></span>
           <div><p className="text-xs text-muted-foreground">EduNex · School workspace</p><h1 className="font-semibold">Teachers & Staff</h1></div>
@@ -141,9 +146,9 @@ export default function StaffPage() {
           {schools.length > 1 && <select aria-label="School" value={schoolId} onChange={(e) => void changeSchool(e.target.value)} className="max-w-48 rounded-md border bg-background px-3 py-2 text-sm">{schools.map((s) => <option key={s.school_id} value={s.school_id}>{s.school_name}</option>)}</select>}
           <Link to="/app" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><ArrowLeft className="size-4" />Dashboard</Link>
         </div>
-      </header>
+      </header>}
 
-      <section className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
+      <section className={embedded ? "space-y-5" : "mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8"}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-sm text-muted-foreground">{selectedSchool?.school_name}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Staff directory</h2><p className="mt-1 text-sm text-muted-foreground">Manage teachers and employees in this school.</p></div>
           <div className="flex flex-wrap gap-2">
