@@ -56,6 +56,8 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
     }
   }, [schoolId]);
 
+  // This effect synchronizes the page with remote subscription data.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
 
   async function submitRenewal(event: FormEvent<HTMLFormElement>) {
