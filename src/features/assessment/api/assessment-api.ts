@@ -80,6 +80,12 @@ export async function listExamStudents(schoolId: string, exam: Exam): Promise<Ex
     .map((row: { student_id: string; class_id: string; section_id: string; roll_number: string | null; students: { id: string; student_code: string; first_name: string; last_name: string | null } }) => ({ ...row.students, class_id: row.class_id, section_id: row.section_id, roll_number: row.roll_number }));
 }
 export async function publishExamResult(schoolId: string, examId: string) {
-  // The assessment schema is not yet represented in generated Supabase types.\n  // eslint-disable-next-line @typescript-eslint/no-explicit-any\n  const { error } = await (supabase as any).schema("assessment").rpc("publish_exam_result", { p_school_id: schoolId, p_exam_id: examId });
+  // The assessment schema is not yet represented in generated Supabase types.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const assessmentClient: any = (supabase as any).schema("assessment");
+  const { error } = await assessmentClient.rpc("publish_exam_result", {
+    p_school_id: schoolId,
+    p_exam_id: examId,
+  });
   if (error) throw error;
 }
