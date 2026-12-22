@@ -15,6 +15,8 @@ import { SCHOOL_MODULES, findModulePage } from "@/config/school-modules";
 import { getVisibleSchoolModules } from "@/config/access-control";
 import ModulePageView from "@/components/modules/module-page-view";
 import SmsPage from "@/pages/sms-page";
+import StudentsPage from "@/pages/students-page";
+import StaffPage from "@/pages/staff-page";
 
 interface DashboardStats {
   students: number;
@@ -293,7 +295,7 @@ export default function DashboardPage() {
         </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-          {isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
+          {isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>
