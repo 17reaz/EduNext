@@ -73,6 +73,17 @@ export default function StaffPage({ schoolId: workspaceSchoolId, embedded = fals
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!schoolId) return;
+    let active = true;
+    listSchoolStaff(schoolId)
+      .then((rows) => { if (active) setStaff(rows); })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load staff.");
+      });
+    return () => { active = false; };
+  }, [schoolId]);
+
   async function changeSchool(id: string) {
     setSchoolId(id);
     setError("");
