@@ -17,7 +17,7 @@ import ModulePageView from "@/components/modules/module-page-view";
 import SmsPage from "@/pages/sms-page";
 import StudentsPage from "@/pages/students-page";
 import StaffPage from "@/pages/staff-page";
-import AcademicCorePage from "@/features/academic/pages/academic-core-page";
+import AcademicCorePage from "@/features/academic/pages/academic-core-page";\nimport SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
 
 interface DashboardStats {
   students: number;
@@ -86,7 +86,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "");
-  const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";
+  const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";\n  const operationsTab = modulePage?.module.slug === "students" && modulePage.page.slug === "take-attendance"\n    ? "attendance"\n    : modulePage?.module.slug === "accounts"\n      ? ({ overview: "accounts", "payment-collections": "payments", "fee-concessions": "fees", "group-invoices": "invoices", "expenses-disbursements": "expenses" } as const)[modulePage.page.slug as "overview" | "payment-collections" | "fee-concessions" | "group-invoices" | "expenses-disbursements"]\n      : undefined;
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [stats, setStats] = useState<DashboardStats>(emptyStats);
@@ -296,7 +296,7 @@ export default function DashboardPage() {
         </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-          {isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
+          {isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : operationsTab ? <SchoolOperationsPage schoolId={selectedSchoolId} initialTab={operationsTab} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>
