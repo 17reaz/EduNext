@@ -66,6 +66,9 @@ export default function ModulePageView({ module, page, schoolId }: { module: Mod
     if (!resource || !schoolId) return;
     setLoading(true);
     setError("");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module schema/table names are runtime registry entries.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module schema/table names are runtime registry entries.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module schema/table names are runtime registry entries.
     const client = (supabase as any).schema(resource.schema).from(resource.table);
     const { data, error: queryError } = await client.select("*").eq("school_id", schoolId).limit(100);
     if (queryError) setError(queryError.message);
@@ -73,6 +76,7 @@ export default function ModulePageView({ module, page, schoolId }: { module: Mod
     setLoading(false);
   }, [resource, schoolId]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs the asynchronous table request.
   useEffect(() => { void load(); }, [load]);
 
   const visibleRows = useMemo(() => {
