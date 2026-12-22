@@ -5,7 +5,7 @@ import {
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
   Users, Wallet, UserRound, UserRoundPlus, LockKeyhole, Landmark,
   Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
-  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck,
+  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
@@ -13,7 +13,7 @@ import { getMySchools, type SchoolMembership } from "@/features/schools/school-a
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_MODULES, findModulePage } from "@/config/school-modules";
 import { getVisibleSchoolModules } from "@/config/access-control";
-import ModulePageView from "@/components/modules/module-page-view";
+import ModulePageView from "@/components/modules/module-page-view";\nimport SmsPage from "@/pages/sms-page";
 
 interface DashboardStats {
   students: number;
@@ -42,7 +42,7 @@ const moduleIconMap: Record<string, typeof LayoutDashboard> = {
 };
 const visibleModules = getVisibleSchoolModules(SCHOOL_MODULES);
 const menuGroups: MenuGroup[] = [
-  { items: [{ label: "Dashboard", icon: LayoutDashboard, path: "/app" }] },
+  { items: [\n    { label: "Dashboard", icon: LayoutDashboard, path: "/app" },\n    { label: "SMS", icon: MessageSquare, path: "/app?module=sms&page=send" },\n  ] },
   { items: visibleModules.map((module) => ({
     label: module.title, icon: moduleIconMap[module.iconKey] ?? LayoutDashboard,
     slug: module.slug, children: module.pages.map((page) => ({ title: page.title, route: page.route })),
@@ -78,7 +78,7 @@ export default function DashboardPage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "");
+  const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "");\n  const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [stats, setStats] = useState<DashboardStats>(emptyStats);
@@ -190,7 +190,7 @@ export default function DashboardPage() {
             <div key={groupIndex} className={groupIndex === 0 ? "px-2 pb-2" : "border-t px-2 py-2"}>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = item.label === "Dashboard" ? !modulePage : modulePage?.module.slug === item.slug;
+                const active = item.label === "Dashboard" ? !modulePage && !isSmsPage : item.label === "SMS" ? isSmsPage : modulePage?.module.slug === item.slug;
                 const hasSubmenu = Boolean(item.children?.length);
                 const expanded = expandedMenus.includes(item.label);
                 const classes = active
@@ -239,7 +239,7 @@ export default function DashboardPage() {
             </span>
             <div>
               <p className="text-xs text-muted-foreground">School administration</p>
-              <h1 className="text-base font-semibold">{modulePage?.page.title ?? "Dashboard overview"}</h1>
+              <h1 className="text-base font-semibold">{isSmsPage ? "SMS" : modulePage?.page.title ?? "Dashboard overview"}</h1>
               {loading && <p className="text-[11px] text-muted-foreground">Loading workspace...</p>}
             </div>
           </div>
@@ -279,7 +279,7 @@ export default function DashboardPage() {
 
         <nav className="flex gap-1 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden" aria-label="School modules">
           <Link to="/app" className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><LayoutDashboard className="size-4" />Dashboard</Link>
-          {visibleModules.map((module) => {
+          <Link to="/app?module=sms&page=send" className={`inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm ${isSmsPage ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}><MessageSquare className="size-4" />SMS</Link>\n          {visibleModules.map((module) => {
             const Icon = moduleIconMap[module.iconKey] ?? LayoutDashboard;
             const landingPage = module.pages.find((page) => page.kind === "overview") ?? module.pages[0];
             return <Link key={module.slug} to={landingPage.route} className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><Icon className="size-4" />{module.title}</Link>;
@@ -287,7 +287,7 @@ export default function DashboardPage() {
         </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-          {modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
+          {isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>
