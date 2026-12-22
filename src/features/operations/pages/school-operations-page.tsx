@@ -89,6 +89,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
       setStructures(structureRows);
       setInvoices(invoiceRows);
       setPayments(paymentRows);
+      setAllocations(allocationRows);
       setExpenses(expenseRows);
       const currentSession = sessionRows.find((item) => item.is_active) ?? sessionRows[0];
       if (currentSession) setSessionId(currentSession.id);
@@ -102,9 +103,9 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
     } finally {
       setLoading(false);
     }
-  }
+  }, [schoolId]);
 
-  useEffect(() => { void loadAll(); }, [schoolId]);
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   useEffect(() => {
     let cancelled = false;
