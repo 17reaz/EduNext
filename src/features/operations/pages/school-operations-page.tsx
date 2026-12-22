@@ -19,7 +19,6 @@ const statusLabels: Record<AttendanceStatus, string> = { present: "Present", abs
 
 export default function SchoolOperationsPage({ schoolId, initialTab = "attendance" }: { schoolId: string; initialTab?: OperationsTab }) {
   const [tab, setTab] = useState<OperationsTab>(initialTab);
-  useEffect(() => setTab(initialTab), [initialTab]);
   const [sessions, setSessions] = useState<AcademicSession[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [sections, setSections] = useState<AcademicSection[]>([]);
@@ -71,8 +70,6 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
 
   const loadAll = useCallback(async () => {
     if (!schoolId) return;
-    setLoading(true);
-    setError("");
     try {
       const [sessionRows, classRows, sectionRows, studentRows, enrollmentRowsResult, categoryRows, structureRows, invoiceRows, paymentRows, allocationRows, expenseRows] = await Promise.all([
         listAcademicSessions(schoolId), listAcademicClasses(schoolId), listAcademicSections(schoolId),
@@ -148,7 +145,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
           <h2 className="mt-1 text-2xl font-semibold tracking-tight">Attendance & Finance</h2>
           <p className="mt-1 text-sm text-muted-foreground">Manage daily attendance, student fees, collections and expenses.</p>
         </div>
-        <button type="button" className={secondaryButtonClass} onClick={() => void loadAll()} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
+        <button type="button" className={secondaryButtonClass} onClick={() => { setLoading(true); void loadAll(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
       </div>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
