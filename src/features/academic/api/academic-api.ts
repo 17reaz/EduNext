@@ -10,7 +10,11 @@ export interface StudentEnrollment { id: string; school_id: string; student_id: 
 export interface StaffOption { id: string; employee_code: string; full_name: string; }
 
 type AcademicTable = "academic_sessions" | "classes" | "sections" | "subjects" | "class_subjects";
+// Custom schema tables are not yet present in generated Database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function table(name: AcademicTable) { return (supabase as any).schema("academics").from(name); }
+// People schema tables are not yet present in generated Database types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function peopleTable(name: "student_enrollments" | "staff") { return (supabase as any).schema("people").from(name); }
 async function listRows<T>(name: AcademicTable, schoolId: string): Promise<T[]> {
   const { data, error } = await table(name).select("*").eq("school_id", schoolId);
@@ -23,6 +27,7 @@ export const listAcademicSections = (schoolId: string) => listRows<AcademicSecti
 export const listAcademicSubjects = (schoolId: string) => listRows<AcademicSubject>("subjects", schoolId);
 export const listClassSubjects = (schoolId: string) => listRows<ClassSubject>("class_subjects", schoolId);
 export async function listStudentOptions(schoolId: string): Promise<StudentOption[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any).schema("people").from("students").select("id,student_code,first_name,last_name").eq("school_id", schoolId).order("first_name");
   if (error) throw error;
   return (data ?? []) as StudentOption[];
