@@ -20,6 +20,7 @@ const statusLabels: Record<AttendanceStatus, string> = { present: "Present", abs
 
 export default function SchoolOperationsPage({ schoolId, initialTab = "attendance" }: { schoolId: string; initialTab?: OperationsTab }) {
   const [tab, setTab] = useState<OperationsTab>(initialTab);
+  useEffect(() => setTab(initialTab), [initialTab]);
   const [sessions, setSessions] = useState<AcademicSession[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [sections, setSections] = useState<AcademicSection[]>([]);
@@ -97,7 +98,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
       if (categoryRows[0]) setFeeCategoryId((current) => current || categoryRows[0].id);
       if (classRows[0]) setFeeClassId((current) => current || classRows[0].id);
       if (studentRows[0]) setInvoiceStudentId((current) => current || studentRows[0].id);
-      if (invoiceRows[0]) setPaymentInvoiceId((current) => current || invoiceRows.find((item) => item.status !== "paid")?.id || invoiceRows[0].id);
+      setPaymentInvoiceId((current) => invoiceRows.some((item) => item.id === current && item.status !== "paid") ? current : invoiceRows.find((item) => item.status !== "paid")?.id ?? "");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load school operations.");
     } finally {
