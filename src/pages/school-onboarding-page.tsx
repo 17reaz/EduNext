@@ -44,9 +44,9 @@ export default function SchoolOnboardingPage() {
         p_school_name: schoolName.trim(),
         p_slug: slug.trim(),
         p_admin_full_name: adminName.trim(),
-        p_email: email.trim() || null,
-        p_phone: phone.trim() || null,
-        p_address: address.trim() || null,
+        p_email: email.trim() || undefined,
+        p_phone: phone.trim() || undefined,
+        p_address: address.trim() || undefined,
       });
 
       if (rpcError) throw rpcError;
