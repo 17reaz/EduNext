@@ -35,8 +35,6 @@ export default function PlatformBillingPage() {
   const pendingTransactions = transactions.filter((item) => item.status === "pending");
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const isAdmin = await isPlatformAdmin();
       setAuthorized(isAdmin);
@@ -92,7 +90,7 @@ export default function PlatformBillingPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 p-5 sm:p-7">
-      <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-muted-foreground">EduNex platform</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">SaaS Billing Console</h1><p className="mt-1 text-sm text-muted-foreground">Manage plans, school subscriptions and payment approvals.</p></div><button type="button" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted" onClick={() => void load()} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button></header>
+      <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-muted-foreground">EduNex platform</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">SaaS Billing Console</h1><p className="mt-1 text-sm text-muted-foreground">Manage plans, school subscriptions and payment approvals.</p></div><button type="button" className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted" onClick={() => { setLoading(true); void load(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button></header>
       {error && <p role="alert" className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="size-4 shrink-0" />{error}</p>}
       {notice && <p role="status" className="flex gap-2 rounded-md border border-emerald-600/30 bg-emerald-600/5 p-3 text-sm text-emerald-700"><CheckCircle2 className="size-4 shrink-0" />{notice}</p>}
       {loading ? <div className="rounded-lg border p-10 text-center text-sm text-muted-foreground">Checking platform access...</div>
