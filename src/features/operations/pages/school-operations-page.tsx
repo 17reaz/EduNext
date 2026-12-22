@@ -93,11 +93,11 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
       setAllocations(allocationRows);
       setExpenses(expenseRows);
       const currentSession = sessionRows.find((item) => item.is_active) ?? sessionRows[0];
-      if (currentSession) setSessionId(currentSession.id);
-      if (classRows[0]) setClassId((current) => current || classRows[0].id);
-      if (categoryRows[0]) setFeeCategoryId((current) => current || categoryRows[0].id);
-      if (classRows[0]) setFeeClassId((current) => current || classRows[0].id);
-      if (studentRows[0]) setInvoiceStudentId((current) => current || studentRows[0].id);
+      setSessionId(currentSession?.id ?? "");
+      setClassId(classRows[0]?.id ?? "");
+      setFeeCategoryId(categoryRows[0]?.id ?? "");
+      setFeeClassId(classRows[0]?.id ?? "");
+      setInvoiceStudentId(studentRows[0]?.id ?? "");
       setPaymentInvoiceId((current) => invoiceRows.some((item) => item.id === current && item.status !== "paid") ? current : invoiceRows.find((item) => item.status !== "paid")?.id ?? "");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load school operations.");
