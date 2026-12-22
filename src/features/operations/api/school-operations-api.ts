@@ -149,7 +149,11 @@ export async function recordFeePayment(input: { schoolId: string; studentId: str
   }
   const nextBalance = balance - input.amount;
   const { error: statusError } = await financeTable("fee_invoices").update({ status: nextBalance <= 0 ? "paid" : "partial" }).eq("school_id", input.schoolId).eq("id", input.invoiceId);
-  if (statusError) throw statusError;
+  if (statusError) {
+    await financeTable("payment_allocations").delete().eq("school_id", input.schoolId).eq("payment_id", payment.id);
+    await financeTable("payments").delete().eq("school_id", input.schoolId).eq("id", payment.id);
+    throw statusError;
+  }
 }
 export async function listPaymentAllocations(schoolId: string): Promise<FeeAllocation[]> {
   const { data, error } = await financeTable("payment_allocations").select("invoice_id,amount").eq("school_id", schoolId);
