@@ -27,7 +27,12 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
   const [notice, setNotice] = useState("");
 
   const selectedPlan = plans.find((plan) => plan.id === planId);
-  const totalAmount = useMemo(() => Number(selectedPlan?.price ?? 0) * Number(months), [selectedPlan, months]);
+  const totalAmount = useMemo(() => {
+    const price = Number(selectedPlan?.price ?? 0);
+    if (selectedPlan?.billing_cycle === "quarterly") return price * (Number(months) / 3);
+    if (selectedPlan?.billing_cycle === "yearly") return price * (Number(months) / 12);
+    return price * Number(months);
+  }, [selectedPlan, months]);
   const limits = entitlements?.plan.features?.limits;
 
   const load = useCallback(async () => {
@@ -112,8 +117,8 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
           <div className="rounded-lg border bg-card p-5">
             <div><h2 className="font-semibold">Request a plan or renewal</h2><p className="mt-1 text-sm text-muted-foreground">Submit payment details. EduNex will activate the plan after review.</p></div>
             {plans.length === 0 ? <p className="mt-5 rounded-md border border-dashed p-5 text-sm text-muted-foreground">No active plans are available yet. Please contact EduNex support.</p> : <form className="mt-4 space-y-3" onSubmit={submitRenewal}>
-              <label className="block space-y-1 text-xs font-medium text-muted-foreground">Subscription plan<select className={fieldClass} value={planId} onChange={(event) => setPlanId(event.target.value)}>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {money(Number(plan.price))} / {plan.billing_cycle}</option>)}</select></label>
-              <label className="block space-y-1 text-xs font-medium text-muted-foreground">Duration<select className={fieldClass} value={months} onChange={(event) => setMonths(event.target.value)}><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></label>
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">Subscription plan<select className={fieldClass} value={planId} onChange={(event) => { const nextPlan = plans.find((plan) => plan.id === event.target.value); setPlanId(event.target.value); setMonths(nextPlan?.billing_cycle === "yearly" ? "12" : nextPlan?.billing_cycle === "quarterly" ? "3" : "1"); }}>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {money(Number(plan.price))} / {plan.billing_cycle}</option>)}</select></label>
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">Duration<select className={fieldClass} value={months} onChange={(event) => setMonths(event.target.value)}>{(selectedPlan?.billing_cycle === "yearly" ? [12] : selectedPlan?.billing_cycle === "quarterly" ? [3,6,12] : [1,3,6,12]).map((value) => <option key={value} value={value}>{value} month(s)</option>)}</select></label>
               <label className="block space-y-1 text-xs font-medium text-muted-foreground">Payment method<select className={fieldClass} value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option value="bank_transfer">Bank transfer</option><option value="mobile_banking">Mobile banking (bKash/Nagad)</option><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select></label>
               <label className="block space-y-1 text-xs font-medium text-muted-foreground">Transaction reference<input className={fieldClass} value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Payment reference / trx ID" /></label>
               <label className="block space-y-1 text-xs font-medium text-muted-foreground">Note (optional)<textarea className={fieldClass} rows={2} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Any payment details for the billing team" /></label>
