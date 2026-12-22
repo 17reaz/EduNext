@@ -67,7 +67,7 @@ EduNex is a multi-tenant School Management SaaS. Multiple schools share one Supa
 - Public directory data must remain intentionally public and separate from private school records.
 
 ## Current implementation
-Authentication, school onboarding, initial Owner/Admin/Staff RBAC, staff management/invitations, student management foundation and dashboard exist. Academics, attendance, finance and assessment are not complete production modules. Do not describe planned work as implemented.
+Authentication, school onboarding, initial Owner/Admin/Staff RBAC, staff management/invitations, student management foundation and dashboard exist. Academics and assessment are still in progress. Attendance and school fee/expense workflows have an initial implementation. SaaS Billing has an initial implementation documented in `docs/SAAS_BILLING.md`; manual payment review is supported, but automated payment gateway settlement, storage quota enforcement and platform-wide module gating remain incomplete. Do not describe planned work as implemented.
 
 ## Working rules to save tokens and protect the codebase
 1. Start from this file; read README only for deeper project/product details.
