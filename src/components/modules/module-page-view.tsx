@@ -82,10 +82,9 @@ export default function ModulePageView({ module, page, schoolId }: { module: Mod
   }, [rows, search]);
 
   function beginEdit(row: RowData) {
-    const draft = { ...row };
-    delete draft.id;
-    delete draft.school_id;
-    delete draft.created_at;
+    const draft = Object.fromEntries(
+      Object.entries(row).filter(([key]) => !["id", "school_id", "created_at"].includes(key)),
+    );
     setJson(JSON.stringify(draft, null, 2));
     setEditingId(row.id);
     setNotice("");
