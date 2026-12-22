@@ -101,6 +101,8 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
     }
   }, [schoolId]);
 
+  // This effect synchronizes the workspace with remote school-operation data.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadAll(); }, [loadAll]);
 
   useEffect(() => {
