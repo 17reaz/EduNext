@@ -52,6 +52,8 @@ export default function PlatformBillingPage() {
     }
   }, []);
 
+  // This effect synchronizes the admin console with remote billing data.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
 
   async function runAction(action: () => Promise<void>, message: string) {
