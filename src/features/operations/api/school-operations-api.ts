@@ -36,7 +36,7 @@ export interface FeeInvoice {
   total_amount: number;
   status: string;
 }
-export interface FeePayment {
+export interface FeeAllocation { invoice_id: string; amount: number; }\nexport interface FeePayment {
   id: string;
   student_id: string;
   amount: number;
@@ -150,7 +150,7 @@ export async function recordFeePayment(input: { schoolId: string; studentId: str
   const { error: statusError } = await financeTable("fee_invoices").update({ status: nextBalance <= 0 ? "paid" : "partial" }).eq("school_id", input.schoolId).eq("id", input.invoiceId);
   if (statusError) throw statusError;
 }
-export async function listSchoolExpenses(schoolId: string): Promise<SchoolExpense[]> {
+export async function listPaymentAllocations(schoolId: string): Promise<FeeAllocation[]> {\n  const { data, error } = await financeTable("payment_allocations").select("invoice_id,amount").eq("school_id", schoolId);\n  if (error) throw error;\n  return (data ?? []) as FeeAllocation[];\n}\nexport async function listSchoolExpenses(schoolId: string): Promise<SchoolExpense[]> {
   const { data, error } = await financeTable("expenses").select("id,description,amount,expense_date").eq("school_id", schoolId).order("expense_date", { ascending: false });
   if (error) throw error;
   return (data ?? []) as SchoolExpense[];
