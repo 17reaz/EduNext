@@ -60,6 +60,9 @@ export async function removeSubjectFromClass(schoolId: string, classId: string, 
   if (error) throw error;
 }
 export async function createStudentEnrollment(input: { schoolId: string; studentId: string; sessionId: string; classId: string; sectionId: string; rollNumber?: string }) {
+  const { data: existing, error: lookupError } = await peopleTable("student_enrollments").select("id").eq("school_id", input.schoolId).eq("student_id", input.studentId).eq("session_id", input.sessionId).limit(1);
+  if (lookupError) throw lookupError;
+  if (existing?.length) throw new Error("This student already has an enrollment in the selected academic session.");
   const { error } = await peopleTable("student_enrollments").insert({ school_id: input.schoolId, student_id: input.studentId, session_id: input.sessionId, class_id: input.classId, section_id: input.sectionId, roll_number: input.rollNumber?.trim() || null, enrollment_status: "active" });
   if (error) throw error;
 }
