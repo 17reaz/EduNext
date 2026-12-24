@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useTheme } from "next-themes";
 import {
   Bell, BookOpen, ChevronDown, CircleHelp, Expand, Languages, LayoutGrid,
-  LogOut, Mail, Menu, Moon, PanelLeft, Search, Settings, Sun, UserRound,
+  LogOut, Mail, Menu, Moon, PanelLeft, Settings, Sun, UserRound,
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 
@@ -22,7 +22,6 @@ export default function AppTopbar({
   user, roleName, onMenuClick, onLogout, busy, onWideChange, wide,
 }: AppTopbarProps) {
   const [profileOpen, setProfileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [language, setLanguage] = useState<"EN" | "BN">("EN");
   const { theme, setTheme } = useTheme();
   const fullName = String(user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "School administrator");
