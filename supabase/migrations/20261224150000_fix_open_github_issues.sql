@@ -5,7 +5,7 @@ create or replace function private.has_school_table_permission(
   p_school_id uuid, p_schema_name text, p_table_name text, p_action text
 ) returns boolean
 language plpgsql stable security definer set search_path=''
-as $$
+as $fn$
 declare
   v_module text;
   v_action text;
@@ -99,7 +99,7 @@ begin
       and private.has_school_permission(p_school_id,candidate.permission_key)
   );
 end;
-$$;
+$fn$;
 revoke all on function private.has_school_table_permission(uuid,text,text,text) from public,anon,authenticated;
 
 do $$
@@ -144,7 +144,7 @@ alter table public.sms_delivery_logs add constraint sms_delivery_logs_status_che
 
 create or replace function public.sms_mark_send_review(p_log_id uuid,p_provider_response text)
 returns void language plpgsql security definer set search_path=''
-as $$
+as $fn$
 begin
   if coalesce(current_setting('request.jwt.claim.role',true),'') <> 'service_role' then
     raise exception 'service role required';
@@ -153,11 +153,11 @@ begin
     set status='review',provider_response=left(coalesce(p_provider_response,'Provider outcome unknown'),500)
     where id=p_log_id and status='processing';
 end;
-$$;
+$fn$;
 
 create or replace function public.sms_resolve_send_review(p_log_id uuid,p_delivered boolean,p_provider_response text default null)
 returns void language plpgsql security definer set search_path=''
-as $$
+as $fn$
 declare v_log public.sms_delivery_logs%rowtype;
 begin
   if (select auth.uid()) is null or not public.is_edunext_platform_admin() then
@@ -180,7 +180,7 @@ begin
       values(v_log.school_id,'refund',v_log.sms_units,p_log_id,'Refund after reviewed SMS non-delivery confirmation',v_log.created_by);
   end if;
 end;
-$$;
+$fn$;
 revoke all on function public.sms_mark_send_review(uuid,text) from public,anon,authenticated;
 grant execute on function public.sms_mark_send_review(uuid,text) to service_role;
 revoke all on function public.sms_resolve_send_review(uuid,boolean,text) from public,anon;
@@ -189,7 +189,7 @@ grant execute on function public.sms_resolve_send_review(uuid,boolean,text) to a
 -- #17: Serialize applicant-number allocation per school and calendar year.
 create or replace function admission.generate_applicant_number(p_school_id uuid)
 returns text language plpgsql security definer set search_path=''
-as $$
+as $fn$
 declare v_number text; v_year text:=to_char(current_date,'YYYY');
 begin
   if auth.uid() is null or not private.is_school_member(p_school_id) then
@@ -202,7 +202,7 @@ begin
     where school_id=p_school_id and applicant_no like 'APP-'||v_year||'-%';
   return v_number;
 end;
-$$;
+$fn$;
 revoke all on function admission.generate_applicant_number(uuid) from public,anon,authenticated;
 
 -- Allocate the applicant number and insert the applicant in one transaction.
@@ -258,7 +258,7 @@ grant execute on function admission.create_school_applicant(uuid,jsonb) to authe
 create or replace function public.save_school_student(
   p_school_id uuid, p_student_id uuid, p_profile jsonb, p_guardians jsonb default '[]'::jsonb
 ) returns uuid language plpgsql security definer set search_path = ''
-as $$
+as $fn$
 declare
   v_id uuid; v_guardian jsonb; v_guardian_id uuid; v_permission text;
 begin
@@ -320,6 +320,6 @@ begin
   return v_id;
 exception when unique_violation then raise exception 'This student ID is already used in this school';
 end;
-$$;
+$fn$;
 revoke all on function public.save_school_student(uuid,uuid,jsonb,jsonb) from public,anon;
 grant execute on function public.save_school_student(uuid,uuid,jsonb,jsonb) to authenticated;
