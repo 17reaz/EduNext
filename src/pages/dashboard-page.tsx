@@ -212,14 +212,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className={`border-b p-4 ${sidebarCollapsed ? "lg:hidden" : ""}`}>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Workspace</p>
-          <div className="rounded-md border px-3 py-2.5">
-            <p className="truncate text-sm font-medium">{selectedSchool?.school_name ?? "School workspace"}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{selectedSchool?.role_name ?? "School member"}</p>
-          </div>
-        </div>
-
         <nav className="flex-1 overflow-y-auto py-2" aria-label="School administration">
           {menuGroups.map((group, groupIndex) => (
             <div key={groupIndex} className={groupIndex === 0 ? "px-2 pb-2" : "border-t px-2 py-2"}>
@@ -270,7 +262,6 @@ export default function DashboardPage() {
         <AppTopbar
           user={user}
           roleName={selectedSchool?.role_name ?? "Member"}
-          schoolName={selectedSchool?.school_name ?? "School workspace"}
           onMenuClick={handleSidebarToggle}
           onLogout={() => void handleLogout()}
           busy={busy}
