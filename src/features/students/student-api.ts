@@ -73,3 +73,10 @@ export async function registerStudentDocument(
   if (error) throw error;
   return data as string;
 }
+
+export async function setSchoolStudentPhoto(schoolId: string, studentId: string, photoPath: string) {
+  const { error } = await supabase.rpc("set_school_student_photo", {
+    p_school_id: schoolId, p_student_id: studentId, p_photo_path: photoPath,
+  });
+  if (error) throw error;
+}

@@ -175,6 +175,12 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         await registerStudentDocument(schoolId, selectedId, "General document", file, path);
       }
       const refreshed = await getSchoolStudentProfile(schoolId, selectedId);
+      const urls: Record<string, string> = {};
+      await Promise.all(refreshed.documents.map(async (doc) => {
+        const { data: signed } = await supabase.storage.from("student-files").createSignedUrl(doc.storage_path, 3600);
+        if (signed?.signedUrl) urls[doc.id] = signed.signedUrl;
+      }));
+      setDocumentUrls(urls);
       setProfile(refreshed); setNotice("Documents uploaded successfully.");
     } catch (err) { setError(err instanceof Error ? err.message : "Document upload failed."); }
     finally { setSaving(false); event.target.value = ""; }

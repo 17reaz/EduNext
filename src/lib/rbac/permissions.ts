@@ -4,6 +4,7 @@ export const SCHOOL_PERMISSIONS = {
   staffInvite: "staff.invite",
   studentsView: "students.view",
   studentsCreate: "students.create",
+  studentsUpdate: "students.update",
   rolesAssign: "roles.assign",
   dashboardView: "dashboard.view",
 } as const;
