@@ -66,12 +66,9 @@ Deno.serve(async (request: Request) => {
     if (!accepted) return jsonResponse({ success: false, error: providerResult.response ?? "SMS provider rejected the request." }, 400);
     return jsonResponse({ success: true, log_id: reservedLogId, sms_units: units, message: providerResult.response ?? "SMS request accepted by the provider. Delivery is not yet confirmed." });
   } catch (error) {
-    if (reservedLogId) {
-      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { error: refundError } = await admin.rpc("sms_finalize_send", { p_log_id: reservedLogId, p_success: false, p_provider_response: error instanceof Error ? error.message : "SMS request failed" });
-      if (refundError) console.error("Unable to refund SMS credits:", refundError.message);
-    }
-    console.error("SMS gateway error:", error instanceof Error ? error.message : "Unknown error");
-    return jsonResponse({ success: false, error: "SMS service is temporarily unavailable. Reserved credits have been refunded when possible." }, 500);
+    // A network timeout or malformed gateway response has an unknown delivery outcome.
+    // Keep the reservation in processing for reconciliation instead of refunding a possibly delivered SMS.
+    console.error("SMS gateway error:", error instanceof Error ? error.message : "Unknown error", reservedLogId ? `Log: ${reservedLogId}` : "");
+    return jsonResponse({ success: false, error: "SMS service response is uncertain. The request is marked for review; contact support before retrying." }, 502);
   }
 });
