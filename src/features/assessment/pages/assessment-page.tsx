@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ExamConfigurationPanel from "@/features/assessment/pages/exam-configuration-panel";
 import { AlertCircle, CheckCircle2, ClipboardCheck, Plus, RefreshCw, Save, Trophy } from "lucide-react";
 import { listAcademicClasses, listAcademicSections, listAcademicSessions, listAcademicSubjects, type AcademicClass, type AcademicSection, type AcademicSession, type AcademicSubject } from "@/features/academic/api/academic-api";
 import { addExamSubject, createExam, listExamMarks, listExamStudents, listExamSubjects, listExams, publishExamResult, saveExamMark, type Exam, type ExamMark, type ExamStudent, type ExamSubject } from "@/features/assessment/api/assessment-api";
