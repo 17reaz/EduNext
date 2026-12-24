@@ -23,7 +23,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
   const [notice, setNotice] = useState("");
   const load = useCallback(async () => {
     if (!schoolId) return;
-    const [g, r, s] = await Promise.all([
+    const [g, r, staffRows, subjectRows] = await Promise.all([
       client("grade_scales").select("*").eq("school_id", schoolId).order("sort_order"),
       client("exam_routines").select("*").eq("school_id", schoolId).order("starts_at"),
       listStaffOptions(schoolId),
@@ -31,11 +31,11 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
     ]);
     if (g.error) throw g.error;
     if (r.error) throw r.error;
-    if (s[1].error) throw s[1].error;
+    if (subjectRows.error) throw subjectRows.error;
     setGrades((g.data ?? []) as GradeScale[]);
     setRoutines((r.data ?? []) as Routine[]);
-    setStaff(s[0]);
-    setSubjectNames(Object.fromEntries((s[1].data ?? []).map((x: { id: string; name: string }) => [x.id, x.name])));
+    setStaff(staffRows);
+    setSubjectNames(Object.fromEntries((subjectRows.data ?? []).map((x: { id: string; name: string }) => [x.id, x.name])));
   }, [schoolId]);
   useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : "Unable to load exam settings.")); }, [load]);
   const saveGrade = async (e: FormEvent) => {

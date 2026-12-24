@@ -45,12 +45,9 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
   const loadBase = useCallback(async () => {
     if (!schoolId) return;
     try {
-      const [sessionRows, classRows, sectionRows, subjectRows, examRows, gradeRows] = await Promise.all([
+      const [sessionRows, classRows, sectionRows, subjectRows, examRows] = await Promise.all([
         listAcademicSessions(schoolId), listAcademicClasses(schoolId), listAcademicSections(schoolId), listAcademicSubjects(schoolId), listExams(schoolId),
-        (supabase as any).schema("assessment").from("grade_scales").select("letter_grade,min_percentage,max_percentage,grade_point").eq("school_id", schoolId).order("sort_order"),
       ]);
-      if (gradeRows.error) throw gradeRows.error;
-      setGradeScales(gradeRows.data ?? []);
       setSessions(sessionRows); setClasses(classRows); setSections(sectionRows); setSubjects(subjectRows); setExams(examRows);
       const currentSession = sessionRows.find((item) => item.is_active) ?? sessionRows[0];
       setSessionId((current) => current || currentSession?.id || "");
