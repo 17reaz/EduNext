@@ -7,7 +7,6 @@ import AuthPage from "@/pages/auth-page";
 import DashboardPage from "@/pages/dashboard-page";
 import SchoolOnboardingPage from "@/pages/school-onboarding-page";
 import StaffPage from "@/pages/staff-page";
-import StudentsPage from "@/pages/students-page";
 import LandingPage from "@/pages/landing-page";
 import PlatformBillingPage from "@/features/billing/pages/platform-billing-page";
 
