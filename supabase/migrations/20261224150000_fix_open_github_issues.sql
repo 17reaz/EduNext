@@ -76,6 +76,15 @@ begin
       else null
     end;
     v_keys := array[v_module||'.manage.manage',v_view_permission,v_module||'.overview.view',v_module||'.view'];
+
+    -- Permit read-only access to reference records required by dependent modules.
+    if p_schema_name='academics' then
+      v_keys := v_keys || array['admission.applicants.view','admission.assessments.view','admission.question_papers.view','exam.exam_management.view'];
+    elsif p_schema_name='people' and v_module='students' then
+      v_keys := v_keys || array['admission.applicants.view','admission.assessments.view','accounts.payment_collections.view','library.circulation.view','transport.passenger_assignments.view','discipline.incident_reports.view'];
+    elsif p_schema_name='people' and v_module='staff' then
+      v_keys := v_keys || array['hr.employees.view','hr.attendance.view','academic.routines.view','academic.teacher_assignments.view','transport.settings.view'];
+    end if;
   else
     v_keys := array[
       v_module||'.manage.manage',
