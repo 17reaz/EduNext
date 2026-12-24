@@ -47,9 +47,9 @@ export default function AdmissionPage({ schoolId }: { schoolId: string }) {
   const [notice,setNotice]=useState("");
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase custom schema client is registered at runtime.
-  const admission=(supabase as any).schema("admission");
+  const admission=useMemo(()=> (supabase as any).schema("admission"),[]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase custom schema client is registered at runtime.
-  const academics=(supabase as any).schema("academics");
+  const academics=useMemo(()=> (supabase as any).schema("academics"),[]);
 
   const load=useCallback(async()=>{
     if(!schoolId)return;
