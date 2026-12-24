@@ -235,12 +235,51 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         {!routeStudentId ?           <section className="overflow-hidden rounded-xl border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">Student directory</h3><p className="text-xs text-muted-foreground">{students.length} registered students</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, ID, guardian..." className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" /></div></div>
             {!canView ? <p className="p-6 text-sm text-muted-foreground">You do not have permission to view student records.</p> : visibleStudents.length === 0 ? <div className="p-10 text-center"><GraduationCap className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 text-sm font-medium">No students found</p><p className="mt-1 text-xs text-muted-foreground">Add a student to get started.</p></div> :
-              <div className="divide-y">{visibleStudents.map((student) => <button key={student.id} onClick={() => { navigate("/app/students/" + student.id); setShowForm(false); setError(""); setNotice(""); }} className={"flex w-full items-center gap-3 p-3 text-left transition hover:bg-muted/50 " + (selectedId === student.id ? "bg-muted/70" : "")}>
-                <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">{student.photo_path ? <UserRound className="size-5" /> : <span className="text-sm font-semibold">{student.first_name.slice(0,1)}{student.last_name?.slice(0,1) ?? ""}</span>}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{student.first_name} {student.last_name ?? ""}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{student.student_code} · {student.class_name ? student.class_name + (student.section_name ? " / " + student.section_name : "") : "Class not assigned"}</span></span>
-                <span className="hidden text-right sm:block"><span className="block text-xs">{student.guardian_name ?? "No guardian"}</span><span className="text-[11px] text-muted-foreground">{student.phone ?? student.guardian_phone ?? "No contact"}</span></span>
-                <span className="rounded-full bg-muted px-2 py-1 text-[10px] capitalize">{student.status}</span>
-              </button>)}</div>}
+              <>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[760px] text-sm">
+                    <thead className="bg-muted/40 text-xs text-muted-foreground">
+                      <tr className="border-b text-left">
+                        <th scope="col" className="px-4 py-3 font-medium">Student</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Student ID</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Class / Section</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Guardian</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Contact</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {visibleStudents.map((student) => (
+                        <tr key={student.id} className={"transition-colors hover:bg-muted/40 " + (selectedId === student.id ? "bg-muted/50" : "")}>
+                          <td className="px-4 py-3">
+                            <button onClick={() => { navigate("/app/students/" + student.id); setShowForm(false); setError(""); setNotice(""); }} className="flex min-w-0 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md">
+                              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{student.first_name.slice(0,1)}{student.last_name?.slice(0,1) ?? ""}</span>
+                              <span className="min-w-0"><span className="block truncate font-medium text-foreground">{student.first_name} {student.last_name ?? ""}</span><span className="block text-xs text-muted-foreground">Student record</span></span>
+                            </button>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{student.student_code}</td>
+                          <td className="px-4 py-3">{student.class_name ? student.class_name + (student.section_name ? " / " + student.section_name : "") : <span className="text-muted-foreground">Not assigned</span>}</td>
+                          <td className="px-4 py-3">{student.guardian_name ?? <span className="text-muted-foreground">—</span>}</td>
+                          <td className="px-4 py-3 text-muted-foreground">{student.phone ?? student.guardian_phone ?? "—"}</td>
+                          <td className="px-4 py-3"><span className="inline-flex rounded-full border px-2 py-1 text-[11px] capitalize text-foreground">{student.status}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="divide-y md:hidden">
+                  {visibleStudents.map((student) => (
+                    <button key={student.id} onClick={() => { navigate("/app/students/" + student.id); setShowForm(false); setError(""); setNotice(""); }} className={"flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-muted/40 " + (selectedId === student.id ? "bg-muted/50" : "")}>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{student.first_name.slice(0,1)}{student.last_name?.slice(0,1) ?? ""}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2"><span className="truncate text-sm font-medium">{student.first_name} {student.last_name ?? ""}</span><span className="rounded-full border px-2 py-0.5 text-[10px] capitalize">{student.status}</span></span>
+                        <span className="mt-1 block text-xs text-muted-foreground">{student.student_code} · {student.class_name ? student.class_name + (student.section_name ? " / " + student.section_name : "") : "Class not assigned"}</span>
+                        <span className="mt-1 block truncate text-xs text-muted-foreground">{student.guardian_name ?? "No guardian"} · {student.phone ?? student.guardian_phone ?? "No contact"}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>}
           </section>
         : <div className="space-y-4">
             <Link to="/app/students" className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm transition hover:bg-muted"><ArrowLeft className="size-4" />Back to students</Link>
