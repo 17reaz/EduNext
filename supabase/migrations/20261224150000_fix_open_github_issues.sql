@@ -21,6 +21,14 @@ begin
     when p_schema_name='assessment' then 'exam'
     when p_schema_name='finance' then 'accounts'
     when p_schema_name='admission' then 'admission'
+    when p_schema_name='discipline' then 'discipline'
+    when p_schema_name='library' then 'library'
+    when p_schema_name='transport' then 'transport'
+    when p_schema_name='inventory' then 'inventory'
+    when p_schema_name='communications' then 'communications'
+    when p_schema_name='resources' then 'resources'
+    when p_schema_name='admin_service' then 'admin-service'
+    when p_schema_name='alumni' then 'alumni'
     when p_schema_name='people' and p_table_name in ('staff','staff_profiles','staff_documents') then 'staff'
     when p_schema_name='people' then 'students'
     when p_schema_name='operations' and p_table_name like '%transport%' then 'transport'
@@ -59,7 +67,7 @@ begin
     from pg_class c
     join pg_namespace n on n.oid=c.relnamespace
     join pg_attribute a on a.attrelid=c.oid and a.attname='school_id' and a.attnum>0 and not a.attisdropped
-    where c.relkind='r' and n.nspname in ('academics','people','operations','finance','assessment','admission')
+    where c.relkind='r' and n.nspname in ('academics','people','operations','finance','assessment','admission','discipline','library','transport','inventory','communications','resources','admin_service','alumni')
   loop
     execute format('drop policy if exists tenant_member_manage on %I.%I',t.schema_name,t.table_name);
     execute format('drop policy if exists tenant_member_select on %I.%I',t.schema_name,t.table_name);
