@@ -5,7 +5,7 @@ import {
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
   Users, Wallet, UserRound, UserRoundPlus, LockKeyhole, Landmark,
   Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
-  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare,
+  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare, Menu,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
@@ -108,6 +108,7 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const selectedSchool = schools.find((school) => school.school_id === selectedSchoolId);
   const access = useSchoolPermissions(selectedSchoolId);
@@ -188,7 +189,8 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-muted/30 lg:flex">
-      <aside className="hidden w-64 shrink-0 flex-col border-r bg-background lg:flex">
+      {mobileMenuOpen && <button type="button" aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden" />}
+      <aside className={`fixed inset-y-0 right-0 z-50 flex h-dvh w-[min(20rem,85vw)] flex-col border-l bg-background shadow-xl transition-transform duration-300 lg:sticky lg:left-0 lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0 lg:border-l-0 lg:border-r lg:shadow-none ${mobileMenuOpen ? "translate-x-0" : "translate-x-full"}`}>
         <div className="flex h-16 items-center gap-3 border-b px-5">
           <span className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground">
             <School className="size-5" />
@@ -222,12 +224,12 @@ export default function DashboardPage() {
                 return (
                   <div key={item.label}>
                     {item.path
-                      ? <Link to={item.path} className={classes}>{inner}</Link>
+                      ? <Link to={item.path} onClick={() => setMobileMenuOpen(false)} className={classes}>{inner}</Link>
                       : <button type="button" onClick={() => toggleMenu(item.label)} className={classes}>{inner}</button>}
                     {expanded && item.children && (
                       <div className="ml-8 border-l py-1 pl-3">
                         {item.children.map((child) => (
-                          <Link key={child.route} to={child.route} className={`block rounded-sm py-1.5 text-xs ${modulePage?.page.route === child.route ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{child.title}</Link>
+                          <Link key={child.route} to={child.route} onClick={() => setMobileMenuOpen(false)} className={`block rounded-sm py-1.5 text-xs ${modulePage?.page.route === child.route ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{child.title}</Link>
                         ))}
                         <p className="pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70">Preview only · RBAC later</p>
                       </div>
@@ -256,7 +258,10 @@ export default function DashboardPage() {
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground lg:hidden">
+            <button type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open navigation menu" aria-expanded={mobileMenuOpen} className="grid size-9 place-items-center rounded-md border bg-background text-foreground hover:bg-muted lg:hidden">
+              <Menu className="size-5" />
+            </button>
+            <span className="hidden size-9 place-items-center rounded-md bg-primary text-primary-foreground lg:grid">
               <School className="size-5" />
             </span>
             <div>
@@ -300,15 +305,6 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <nav className="flex gap-1 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden" aria-label="School modules">
-          <Link to="/app" className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><LayoutDashboard className="size-4" />Dashboard</Link>
-          <Link to="/app?module=sms&page=send" className={`inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm ${isSmsPage ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}><MessageSquare className="size-4" />SMS</Link>
-          {visibleModules.map((module) => {
-            const Icon = moduleIconMap[module.iconKey] ?? LayoutDashboard;
-            const landingPage = module.pages.find((page) => page.kind === "overview") ?? module.pages[0];
-            return <Link key={module.slug} to={landingPage.route} className="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><Icon className="size-4" />{module.title}</Link>;
-          })}
-        </nav>
 
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
           {isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : isEmailPage ? <EmailPage schoolId={selectedSchoolId} /> : isSaasBillingPage ? <SchoolBillingPage schoolId={selectedSchoolId} /> : isAssessmentPage ? <AssessmentPage schoolId={selectedSchoolId} /> : operationsTab ? <SchoolOperationsPage key={operationsTab} schoolId={selectedSchoolId} initialTab={operationsTab} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
