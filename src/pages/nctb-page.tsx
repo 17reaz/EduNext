@@ -55,6 +55,7 @@ export default function NctbPage() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loadFiles performs an asynchronous Storage request.
   useEffect(() => { void loadFiles(); }, [loadFiles]);
 
   const visibleFiles = useMemo(() => {
