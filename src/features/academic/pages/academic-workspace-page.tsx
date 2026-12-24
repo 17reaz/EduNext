@@ -109,7 +109,8 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
       setToSession(current=>current||sessionRes.data?.find((x:Row)=>!x.is_active)?.id||"");
     }catch(e){setError(e instanceof Error?e.message:"Unable to load academic workspace.");}
     finally{setLoading(false);}
-  },[schoolId,pageSlug]);
+  },[schoolId,pageSlug,config?.table]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs an asynchronous Supabase request.
   useEffect(()=>{void load();},[load]);
 
   const optionSets:Record<string,{value:string;label:string}[]> = useMemo(()=>({
