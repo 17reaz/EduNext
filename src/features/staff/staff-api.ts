@@ -15,3 +15,10 @@ export async function inviteSchoolStaff(x:{schoolId:string;email:string;fullName
 }
 export async function resendSchoolInvitation(schoolId:string,id:string){const {data,error}=await supabase.functions.invoke("invite-school-member",{body:{action:"resend",school_id:schoolId,invitation_id:id}});if(error)throw error;if(data?.error)throw new Error(data.error)}
 export async function revokeSchoolInvitation(id:string){const {error}=await supabase.rpc("revoke_school_invitation",{p_invitation_id:id});if(error)throw error}
+
+export interface ManagedSchoolRole extends SchoolRole {permission_keys:string[]}
+export interface SchoolPermission {permission_key:string;description:string|null;permission_group:string}
+export async function listManagedSchoolRoles(id:string):Promise<ManagedSchoolRole[]>{const {data,error}=await supabase.rpc("get_school_role_configuration",{p_school_id:id});if(error)throw error;return(data??[]) as ManagedSchoolRole[]}
+export async function listSchoolPermissionCatalog(id:string):Promise<SchoolPermission[]>{const {data,error}=await supabase.rpc("get_school_permission_catalog",{p_school_id:id});if(error)throw error;return(data??[]) as SchoolPermission[]}
+export async function saveSchoolRole(x:{schoolId:string;roleId?:string|null;name:string;description:string;permissionKeys:string[]}):Promise<string>{const {data,error}=await supabase.rpc("save_school_role",{p_school_id:x.schoolId,p_role_id:x.roleId??null,p_role_name:x.name,p_description:x.description,p_permission_keys:x.permissionKeys});if(error)throw error;return data as string}
+export async function deleteSchoolRole(schoolId:string,roleId:string):Promise<void>{const {error}=await supabase.rpc("delete_school_role",{p_school_id:schoolId,p_role_id:roleId});if(error)throw error}
