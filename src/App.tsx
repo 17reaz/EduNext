@@ -97,7 +97,7 @@ function AppRoutes() {
       <Route path="/onboarding" element={<Navigate to="/app/onboarding" replace />} />
       <Route path="/staff" element={<Navigate to="/app/staff" replace />} />
       <Route path="/students" element={<Navigate to="/app/students" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
   );
 }
