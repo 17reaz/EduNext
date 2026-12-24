@@ -34,7 +34,6 @@ export default function SmsPage({ schoolId }: { schoolId: string }) {
   const load=useCallback(async()=>{
     if(!schoolId)return; setLoading(true);
     try {
-      const db=supabase as any;
       const [w,l,r]=await Promise.all([
         db.from("sms_wallets").select<{credit_balance:number}>("credit_balance").eq("school_id",schoolId).maybeSingle(),
         db.from("sms_delivery_logs").select<Row>("id,created_at,status,recipient,message,sms_units,provider_response").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(50),
