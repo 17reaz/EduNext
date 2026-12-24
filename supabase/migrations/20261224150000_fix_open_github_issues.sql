@@ -250,7 +250,7 @@ begin
   ) returning id into v_id;
   return v_id;
 end;
-$;
+$applicant$;
 revoke all on function admission.create_school_applicant(uuid,jsonb) from public,anon;
 grant execute on function admission.create_school_applicant(uuid,jsonb) to authenticated;
 
