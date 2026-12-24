@@ -215,7 +215,7 @@ export default function DashboardPage() {
             <School className="size-5" />
           </span>
           <div className={sidebarCollapsed ? "lg:hidden" : ""}>
-            <p className="font-semibold tracking-tight">EduNex</p>
+            <p className="font-semibold tracking-tight">EduNext</p>
             <p className="text-[11px] text-muted-foreground">School management</p>
           </div>
         </div>
