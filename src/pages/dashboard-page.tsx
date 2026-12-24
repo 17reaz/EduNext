@@ -24,6 +24,7 @@ import SchoolOperationsPage from "@/features/operations/pages/school-operations-
 import SchoolBillingPage from "@/features/billing/pages/school-billing-page";
 import AssessmentPage from "@/features/assessment/pages/assessment-page";
 import AppTopbar from "@/components/layout/app-topbar";
+import AppLoadingSkeleton from "@/components/layout/app-loading-skeleton";
 import NctbPage from "@/pages/nctb-page";
 import UsersPage from "@/features/acl-system/pages/users-page";
 import RolesPage from "@/features/acl-system/pages/roles-page";
@@ -187,8 +188,10 @@ export default function DashboardPage() {
     }
   }
 
+  if (loading) return <AppLoadingSkeleton />;
+
   if (schools.length === 0 && !error) {
-    return <main className="p-6 text-sm text-muted-foreground">Opening school setup...</main>;
+    return <AppLoadingSkeleton />;
   }
 
   const handleSidebarToggle = () => {
