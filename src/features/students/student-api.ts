@@ -9,31 +9,66 @@ export interface StudentRecord {
   gender: string | null;
   admission_date: string | null;
   status: string;
+  phone: string | null;
+  email: string | null;
+  blood_group: string | null;
+  photo_path: string | null;
+  present_address: string | null;
+  permanent_address: string | null;
+  guardian_name: string | null;
+  guardian_phone: string | null;
+  class_name: string | null;
+  section_name: string | null;
 }
-
+export interface StudentGuardian {
+  full_name: string; phone?: string; email?: string; occupation?: string;
+  relationship?: string; is_primary?: boolean;
+}
+export interface StudentDocument {
+  id: string; document_type: string; file_name: string; storage_path: string;
+  mime_type: string | null; file_size: number | null; created_at: string;
+}
+export interface StudentProfile {
+  student: StudentRecord & Record<string, unknown>;
+  guardians: StudentGuardian[];
+  documents: StudentDocument[];
+  enrollments: Array<{ id: string; roll_number: string | null; status: string; enrolled_at: string; class_name: string | null; section_name: string | null }>;
+}
+export type StudentDraft = {
+  student_code: string; first_name: string; last_name: string; date_of_birth: string;
+  gender: string; admission_date: string; status: string; phone: string; email: string;
+  blood_group: string; present_address: string; permanent_address: string;
+  emergency_contact_name: string; emergency_contact_phone: string;
+  previous_school: string; notes: string; photo_path?: string;
+};
 export async function listSchoolStudents(schoolId: string): Promise<StudentRecord[]> {
   const { data, error } = await supabase.rpc("get_school_students", { p_school_id: schoolId });
   if (error) throw error;
   return (data ?? []) as StudentRecord[];
 }
-
-export async function createSchoolStudent(input: {
-  schoolId: string;
-  studentCode: string;
-  firstName: string;
-  lastName?: string;
-  dateOfBirth?: string;
-  gender?: string;
-  admissionDate?: string;
-}): Promise<string> {
-  const { data, error } = await supabase.rpc("create_school_student", {
-    p_school_id: input.schoolId,
-    p_student_code: input.studentCode.trim(),
-    p_first_name: input.firstName.trim(),
-    p_last_name: input.lastName?.trim() || undefined,
-    p_date_of_birth: input.dateOfBirth || undefined,
-    p_gender: input.gender || undefined,
-    p_admission_date: input.admissionDate || undefined,
+export async function getSchoolStudentProfile(schoolId: string, studentId: string): Promise<StudentProfile> {
+  const { data, error } = await supabase.rpc("get_school_student_profile", {
+    p_school_id: schoolId, p_student_id: studentId,
+  });
+  if (error) throw error;
+  return data as unknown as StudentProfile;
+}
+export async function saveSchoolStudent(
+  schoolId: string, studentId: string | null, profile: StudentDraft, guardians: StudentGuardian[],
+): Promise<string> {
+  const { data, error } = await supabase.rpc("save_school_student", {
+    p_school_id: schoolId, p_student_id: studentId, p_profile: profile, p_guardians: guardians,
+  });
+  if (error) throw error;
+  return data as string;
+}
+export async function registerStudentDocument(
+  schoolId: string, studentId: string, documentType: string, file: File, storagePath: string,
+) {
+  const { data, error } = await supabase.rpc("register_student_document", {
+    p_school_id: schoolId, p_student_id: studentId, p_document_type: documentType,
+    p_file_name: file.name, p_storage_path: storagePath, p_mime_type: file.type || null,
+    p_file_size: file.size,
   });
   if (error) throw error;
   return data as string;
