@@ -92,8 +92,8 @@ function AppRoutes() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/app/onboarding" element={<SchoolOnboardingPage />} />
         <Route path="/app/staff" element={<StaffPage />} />
-        <Route path="/app/students" element={<StudentsPage />} />
-        <Route path="/app/students/:studentId" element={<StudentsPage />} />
+        <Route path="/app/students" element={<Navigate to="/app?module=students&page=records" replace />} />
+        <Route path="/app/students/:studentId" element={<DashboardPage />} />
       </Route>
       <Route path="/onboarding" element={<Navigate to="/app/onboarding" replace />} />
       <Route path="/staff" element={<Navigate to="/app/staff" replace />} />

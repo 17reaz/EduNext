@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   BookOpen, CalendarCheck, ChevronRight,
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
@@ -92,7 +92,9 @@ export default function DashboardPage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "");
+  const { studentId: routeStudentId } = useParams<{ studentId: string }>();
+  const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "")
+    ?? (routeStudentId ? findModulePage("students", "records") : null);
   const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";
   const isEmailPage = modulePage?.module.slug === "communications" && ["new-message", "messages", "delivery-logs"].includes(modulePage.page.slug);
   const isSaasBillingPage = modulePage?.module.slug === "acl-system" && modulePage.page.slug === "saas-subscription";
