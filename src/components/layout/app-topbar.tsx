@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ControlCenter from "@/components/layout/control-center";
 import { Link } from "react-router-dom";
 import { useTheme } from "next-themes";
 import {
@@ -38,19 +39,7 @@ export default function AppTopbar({
       </div>
 
       <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
-        <div className="relative mr-1">
-          <div className="hidden xl:flex h-9 w-48 items-center gap-2 rounded-md border bg-background px-3 focus-within:ring-2 focus-within:ring-ring">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <input aria-label="Search EduNex" placeholder="Search modules and pages..." className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" onKeyDown={(event) => { if (event.key === "Escape") setSearchOpen(false); }} />
-          </div>
-          <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Search" title="Search" className="grid size-9 place-items-center rounded-md bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground xl:hidden">
-            <Search className="size-[18px]" />
-          </button>
-          {searchOpen && <div className="absolute right-0 top-11 z-50 w-[min(20rem,80vw)] rounded-lg border bg-popover p-3 shadow-lg xl:hidden">
-            <label className="text-xs font-medium text-muted-foreground">Search EduNex</label>
-            <input autoFocus placeholder="Search modules and pages..." className="mt-2 h-9 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" onKeyDown={(event) => { if (event.key === "Escape") setSearchOpen(false); }} />
-          </div>}
-        </div>
+        <div className="mr-1"><ControlCenter /></div>
         <Link to="/app?module=communications&page=messages" aria-label="Messages" title="Messages" className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
           <Mail className="size-[18px]" />
         </Link>
