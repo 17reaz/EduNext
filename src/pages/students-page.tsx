@@ -257,7 +257,6 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
               </div>
             </div>}
           </section>
-        </div>
           </div>}
       </section>
     </main>
