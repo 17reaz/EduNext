@@ -9,9 +9,10 @@ as $$
 declare
   v_module text;
   v_action text;
+  v_view_permission text;
   v_keys text[];
 begin
-  if auth.uid() is null or p_action not in ('create','update','delete') then
+  if auth.uid() is null or p_action not in ('view','create','update','delete') then
     return false;
   end if;
 
@@ -40,20 +41,53 @@ begin
 
   if v_module is null then return false; end if;
 
-  v_keys := array[
-    v_module||'.manage.manage',
-    v_module||'.'||v_action||'.'||v_action,
-    v_module||'.'||v_action
-  ];
-
-  -- Preserve the original granular permission keys used by core student/staff RPCs.
-  if v_module in ('students','staff') then
-    v_keys := v_keys || (v_module||'.'||v_action);
+  if p_action='view' then
+    v_view_permission := case
+      when v_module='students' then case when p_table_name like '%staff%' then 'staff.view' else 'students.records.view' end
+      when v_module='staff' then 'staff.view'
+      when v_module='academic' and p_table_name like '%routine%' then 'academic.routines.view'
+      when v_module='academic' and p_table_name like '%substitution%' then 'academic.substitutions.view'
+      when v_module='academic' and p_table_name like '%assignment%' then 'academic.teacher_assignments.view'
+      when v_module='academic' and p_table_name like '%lesson%' then 'academic.lesson_plans.view'
+      when v_module='academic' and p_table_name like '%syllabus%' then 'academic.syllabus.view'
+      when v_module='academic' and p_table_name like '%curriculum_plan%' then 'academic.curriculum_plan.view'
+      when v_module='academic' and p_table_name like '%curriculum_framework%' then 'academic.curriculum_frameworks.view'
+      when v_module='academic' and p_table_name like '%book_list%' then 'academic.book_list.view'
+      when v_module='academic' and p_table_name like '%migration%' then 'academic.session_migration.view'
+      when v_module='academic' then 'academic.overview.view'
+      when v_module='exam' then 'exam.exam_management.view'
+      when v_module='accounts' then 'accounts.overview.view'
+      when v_module='admission' and p_table_name='applicants' then 'admission.applicants.view'
+      when v_module='admission' and p_table_name='assessments' then 'admission.assessments.view'
+      when v_module='admission' and p_table_name='question_papers' then 'admission.question_papers.view'
+      when v_module='admission' and p_table_name='collections' then 'admission.collections.view'
+      when v_module='admission' then 'admission.settings.view'
+      when v_module='discipline' then 'discipline.incident_reports.view'
+      when v_module='library' and p_table_name like '%loan%' then 'library.circulation.view'
+      when v_module='library' then 'library.catalogue.view'
+      when v_module='transport' and p_table_name like '%route%' then 'transport.passenger_assignments.view'
+      when v_module='transport' then 'transport.settings.view'
+      when v_module='inventory' and p_table_name like '%movement%' then 'inventory.stock_operations.view'
+      when v_module='inventory' then 'inventory.items_stock.view'
+      when v_module='communications' then 'communications.messages.view'
+      when v_module='resources' then 'resources.documents.view'
+      when v_module='admin-service' then 'admin-service.service_requests.view'
+      when v_module='alumni' then 'alumni.records.view'
+      else null
+    end;
+    v_keys := array[v_module||'.manage.manage',v_view_permission,v_module||'.overview.view',v_module||'.view'];
+  else
+    v_keys := array[
+      v_module||'.manage.manage',
+      v_module||'.'||v_action||'.'||v_action,
+      v_module||'.'||v_action
+    ];
   end if;
 
   return exists (
     select 1 from unnest(v_keys) as candidate(permission_key)
-    where private.has_school_permission(p_school_id,candidate.permission_key)
+    where candidate.permission_key is not null
+      and private.has_school_permission(p_school_id,candidate.permission_key)
   );
 end;
 $$;
@@ -71,7 +105,7 @@ begin
   loop
     execute format('drop policy if exists tenant_member_manage on %I.%I',t.schema_name,t.table_name);
     execute format('drop policy if exists tenant_member_select on %I.%I',t.schema_name,t.table_name);
-    execute format('create policy tenant_member_select on %I.%I for select to authenticated using (private.is_school_member(school_id))',t.schema_name,t.table_name);
+    execute format('create policy tenant_member_select on %I.%I for select to authenticated using (private.has_school_table_permission(school_id,%L,%L,''view''))',t.schema_name,t.table_name,t.schema_name,t.table_name);
     execute format('drop policy if exists permission_insert on %I.%I',t.schema_name,t.table_name);
     execute format('drop policy if exists permission_update on %I.%I',t.schema_name,t.table_name);
     execute format('drop policy if exists permission_delete on %I.%I',t.schema_name,t.table_name);
