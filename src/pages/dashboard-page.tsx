@@ -190,7 +190,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-muted/30 lg:flex">
       {mobileMenuOpen && <button type="button" aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden" />}
-      <aside className={`fixed inset-y-0 right-0 z-50 flex h-dvh w-[min(20rem,85vw)] flex-col border-l bg-background shadow-xl transition-transform duration-300 lg:sticky lg:left-0 lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0 lg:border-l-0 lg:border-r lg:shadow-none ${mobileMenuOpen ? "translate-x-0" : "translate-x-full"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(20rem,85vw)] flex-col border-r bg-background shadow-xl transition-transform duration-300 lg:sticky lg:left-0 lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0 lg:border-r-0 lg:border-l lg:shadow-none ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-16 items-center gap-3 border-b px-5">
           <span className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground">
             <School className="size-5" />
