@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Plus, RefreshCw, Trash2, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
 type Row = Record<string, any>;
 type Field = { key: string; label: string; type?: string; required?: boolean; options?: string; placeholder?: string };
 type Config = { title: string; description: string; table?: string; fields?: Field[]; columns?: string[]; readOnly?: boolean };
