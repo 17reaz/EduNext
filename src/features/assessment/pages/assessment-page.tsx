@@ -49,6 +49,7 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
     try {
       const [sessionRows, classRows, sectionRows, subjectRows, examRows, gradeRows] = await Promise.all([
         listAcademicSessions(schoolId), listAcademicClasses(schoolId), listAcademicSections(schoolId), listAcademicSubjects(schoolId), listExams(schoolId),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- custom assessment schema is not in generated database types.
         (supabase as any).schema("assessment").from("grade_scales").select("letter_grade,min_percentage,max_percentage,grade_point").eq("school_id", schoolId).order("sort_order"),
       ]);
       if (gradeRows.error) throw gradeRows.error;

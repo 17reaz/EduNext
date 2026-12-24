@@ -6,6 +6,7 @@ import { listStaffOptions, type StaffOption } from "@/features/academic/api/acad
 
 type GradeScale = { id: string; letter_grade: string; min_percentage: number; max_percentage: number; grade_point: number; remarks: string | null; sort_order: number };
 type Routine = { id: string; exam_id: string; exam_subject_id: string; starts_at: string; ends_at: string; room: string | null; invigilator_id: string | null; notes: string | null };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- custom assessment schema is not in generated database types.
 const client = (name: "grade_scales" | "exam_routines") => (supabase as any).schema("assessment").from(name);
 const field = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const primary = "inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50";
@@ -27,6 +28,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
       client("grade_scales").select("*").eq("school_id", schoolId).order("sort_order"),
       client("exam_routines").select("*").eq("school_id", schoolId).order("starts_at"),
       listStaffOptions(schoolId),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- custom academics schema is not in generated database types.
       (supabase as any).schema("academics").from("subjects").select("id,name").eq("school_id", schoolId),
     ]);
     if (g.error) throw g.error;
@@ -37,6 +39,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
     setStaff(staffRows);
     setSubjectNames(Object.fromEntries((subjectRows.data ?? []).map((x: { id: string; name: string }) => [x.id, x.name])));
   }, [schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs an asynchronous Supabase request.
   useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : "Unable to load exam settings.")); }, [load]);
   const saveGrade = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
