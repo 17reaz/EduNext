@@ -1,6 +1,6 @@
 # Discipline module implementation plan
 
-Status: implemented and pushed; CI verification pending.
+Status: implemented and pushed; latest CI verification running.
 
 ## Scope
 - Replace the generic JSON editor for Discipline with a purpose-built, school-scoped workflow.
@@ -36,4 +36,6 @@ Status: implemented and pushed; CI verification pending.
 ## Delivery record
 - Supabase migration applied: `20261224143000_discipline_module_workflows`.
 - Dedicated Discipline page added and connected to dashboard navigation.
-- CI result: pending at handoff.
+- Student reference SELECT policy added for Discipline-authorized staff.
+- Supabase RLS verified enabled on all three Discipline tables; expected permission-aware policies are present.
+- Initial CI exposed two Discipline lint issues; both were fixed. Latest CI run is in progress.
