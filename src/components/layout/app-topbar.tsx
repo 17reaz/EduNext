@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useTheme } from "next-themes";
 import {
   Bell, BookOpen, ChevronDown, CircleHelp, Expand, Languages, LayoutGrid,
-  LogOut, Mail, Menu, Moon, PanelLeft, Pin, Search, Settings, Sun, UserRound,
+  LogOut, Mail, Menu, Moon, PanelLeft, Search, Settings, Sun, UserRound,
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 
