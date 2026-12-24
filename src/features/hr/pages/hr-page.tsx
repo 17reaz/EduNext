@@ -24,7 +24,6 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
  const [search,setSearch]=useState("");
  const [form,setForm]=useState<Record<string,string>>({});
  const title=titles[pageSlug]??"HR workspace";
- const canManage=true;
 
  const load=useCallback(async()=>{
   if(!schoolId)return;
