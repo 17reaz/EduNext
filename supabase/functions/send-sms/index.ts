@@ -5,104 +5,73 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
 function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
-
+function getSmsUnits(message: string) {
+  const unicode = /[^\u0000-\u007f]/.test(message);
+  const single = unicode ? 70 : 160;
+  const multipart = unicode ? 67 : 153;
+  return message.length <= single ? 1 : Math.ceil(message.length / multipart);
+}
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return jsonResponse({ success: false, error: "Method not allowed" }, 405);
-
   const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) {
-    return jsonResponse({ success: false, error: "Authentication required" }, 401);
-  }
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  if (!authorization?.startsWith("Bearer ")) return jsonResponse({ success: false, error: "Authentication required" }, 401);
+  const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiUser = Deno.env.get("SMS_API_USER");
   const apiKey = Deno.env.get("SMS_API_KEY");
-
-  if (!supabaseUrl || !anonKey || !apiUser || !apiKey) {
-    return jsonResponse({ success: false, error: "SMS service is not configured." }, 500);
-  }
-
+  if (!url || !anonKey || !serviceKey || !apiUser || !apiKey) return jsonResponse({ success: false, error: "SMS service is not configured." }, 500);
+  let reservedLogId: string | null = null;
   try {
-    const token = authorization.slice("Bearer ".length);
-    const callerClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
-    const { data: authData, error: authError } = await callerClient.auth.getUser(token);
-    if (authError || !authData.user) {
-      return jsonResponse({ success: false, error: "Your session is invalid. Please sign in again." }, 401);
-    }
-
+    const token = authorization.slice(7);
+    const caller = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: authData, error: authError } = await caller.auth.getUser(token);
+    if (authError || !authData.user) return jsonResponse({ success: false, error: "Your session is invalid. Please sign in again." }, 401);
     const body = await request.json();
     const schoolId = typeof body.school_id === "string" ? body.school_id : "";
-    const rawPhone = typeof body.to === "string" ? body.to : "";
+    const phone = (typeof body.to === "string" ? body.to : "").replace(/[\s-]/g, "");
     const message = typeof body.msg === "string" ? body.msg.trim() : "";
-    const phone = rawPhone.replace(/[\s-]/g, "");
-
-    if (!schoolId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) {
-      return jsonResponse({ success: false, error: "A valid school workspace is required." }, 400);
-    }
-    if (!/^01[3-9]\d{8}$/.test(phone)) {
-      return jsonResponse({ success: false, error: "Incorrect Bangladesh phone number format." }, 400);
-    }
-    if (!message || message.length > 1000) {
-      return jsonResponse({ success: false, error: "Message must contain 1 to 1000 characters." }, 400);
-    }
-
-    const { data: allowed, error: permissionError } = await callerClient.rpc(
-      "can_send_school_sms",
-      { p_school_id: schoolId },
-    );
-    if (permissionError || allowed !== true) {
-      return jsonResponse({ success: false, error: "You do not have permission to send SMS from this school." }, 403);
-    }
-
-    const payload = new URLSearchParams({
-      user: apiUser,
-      key: apiKey,
-      to: phone,
-      msg: message,
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) return jsonResponse({ success: false, error: "A valid school workspace is required." }, 400);
+    if (!/^01[3-9]\d{8}$/.test(phone)) return jsonResponse({ success: false, error: "Incorrect Bangladesh phone number format." }, 400);
+    if (!message || message.length > 1000) return jsonResponse({ success: false, error: "Message must contain 1 to 1000 characters." }, 400);
+    const { data: allowed, error: permissionError } = await caller.rpc("can_send_school_sms", { p_school_id: schoolId });
+    if (permissionError || allowed !== true) return jsonResponse({ success: false, error: "You do not have permission to send SMS from this school." }, 403);
+    const units = getSmsUnits(message);
+    const { data: logId, error: reserveError } = await admin.rpc("sms_reserve_credit", {
+      p_school_id: schoolId, p_recipient: phone, p_message: message, p_sms_units: units, p_user_id: authData.user.id,
     });
-
-    const providerResponse = await fetch("https://sendmysms.net/api.php", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: payload,
-      signal: AbortSignal.timeout(15000),
+    if (reserveError || !logId) {
+      const insufficient = reserveError?.message?.includes("Insufficient SMS credits");
+      return jsonResponse({ success: false, error: insufficient ? "Insufficient SMS credits. Please recharge your SMS wallet." : "Unable to reserve SMS credits." }, 402);
+    }
+    reservedLogId = logId as string;
+    const payload = new URLSearchParams({ user: apiUser, key: apiKey, to: phone, msg: message });
+    const response = await fetch("https://sendmysms.net/api.php", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: payload, signal: AbortSignal.timeout(15000),
     });
-
-    const providerText = await providerResponse.text();
+    const responseText = await response.text();
     let providerResult: { status?: string; response?: string };
-    try {
-      providerResult = JSON.parse(providerText);
-    } catch {
-      console.error("SMS provider returned a non-JSON response.");
-      return jsonResponse({ success: false, error: "SMS provider returned an unexpected response." }, 502);
-    }
-
-    if (!providerResponse.ok || providerResult.status !== "OK") {
-      return jsonResponse({
-        success: false,
-        error: providerResult.response ?? "SMS provider rejected the request.",
-      }, 400);
-    }
-
-    return jsonResponse({
-      success: true,
-      message: providerResult.response ?? "SMS request accepted by the provider.",
+    try { providerResult = JSON.parse(responseText); }
+    catch { throw new Error("SMS provider returned an unexpected response."); }
+    const accepted = response.ok && providerResult.status === "OK";
+    const { error: finalizeError } = await admin.rpc("sms_finalize_send", {
+      p_log_id: reservedLogId, p_success: accepted, p_provider_response: providerResult.response ?? (accepted ? "Accepted by SMS gateway" : "Rejected by SMS gateway"),
     });
+    if (finalizeError) console.error("Unable to finalize SMS ledger:", finalizeError.message);
+    if (!accepted) return jsonResponse({ success: false, error: providerResult.response ?? "SMS provider rejected the request." }, 400);
+    return jsonResponse({ success: true, log_id: reservedLogId, sms_units: units, message: providerResult.response ?? "SMS request accepted by the provider. Delivery is not yet confirmed." });
   } catch (error) {
+    if (reservedLogId) {
+      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error: refundError } = await admin.rpc("sms_finalize_send", { p_log_id: reservedLogId, p_success: false, p_provider_response: error instanceof Error ? error.message : "SMS request failed" });
+      if (refundError) console.error("Unable to refund SMS credits:", refundError.message);
+    }
     console.error("SMS gateway error:", error instanceof Error ? error.message : "Unknown error");
-    return jsonResponse({ success: false, error: "SMS service is temporarily unavailable." }, 500);
+    return jsonResponse({ success: false, error: "SMS service is temporarily unavailable. Reserved credits have been refunded when possible." }, 500);
   }
 });
