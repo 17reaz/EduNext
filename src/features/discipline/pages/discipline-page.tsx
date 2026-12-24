@@ -6,12 +6,12 @@ import type { ModuleConfig, ModulePageConfig } from "@/config/school-modules";
 import { supabase } from "@/lib/supabase/client";
 
 type Student = { id: string; student_code: string; first_name: string; last_name: string | null };
-type Incident = { id: string; student_id: string; incident_date: string; category: string; severity: string; description: string; action_taken: string | null; status: string; location: string | null; resolution_notes: string | null; created_at: string };
+type Incident = { id: string; student_id: string; incident_date: string; category: string; severity: string; description: string; action_taken: string | null; status: string; location: string | null; witnesses: string | null; resolution_notes: string | null; created_at: string };
 type Inspection = { id: string; student_id: string; inspection_date: string; bag_status: string; uniform_status: string; id_card_status: string; grooming_status: string; findings: string | null; action_taken: string | null; follow_up_date: string | null; status: string };
 type ParentContact = { id: string; student_id: string; incident_id: string | null; contacted_at: string; contact_method: string; contact_person: string; outcome: string; notes: string | null; follow_up_date: string | null };
 type Draft = Record<string, string>;
 const today = () => new Date().toLocaleDateString("en-CA");
-const emptyDraft: Draft = { student_id: "", incident_date: today(), category: "Disruptive behaviour", severity: "medium", location: "", description: "", action_taken: "", status: "open", bag_status: "pass", uniform_status: "pass", id_card_status: "pass", grooming_status: "pass", findings: "", follow_up_date: "", inspection_date: today(), contact_method: "phone", contact_person: "", outcome: "contacted", notes: "", incident_id: "", contacted_at: new Date().toISOString().slice(0,16) };
+const emptyDraft: Draft = { student_id: "", incident_date: today(), category: "Disruptive behaviour", severity: "medium", location: "", witnesses: "", description: "", action_taken: "", status: "open", bag_status: "pass", uniform_status: "pass", id_card_status: "pass", grooming_status: "pass", findings: "", follow_up_date: "", inspection_date: today(), contact_method: "phone", contact_person: "", outcome: "contacted", notes: "", incident_id: "", contacted_at: new Date().toISOString().slice(0,16) };
 const statusStyle: Record<string,string> = { open: "bg-amber-500/10 text-amber-700 dark:text-amber-300", under_review: "bg-blue-500/10 text-blue-700 dark:text-blue-300", resolved: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300", closed: "bg-muted text-muted-foreground", follow_up: "bg-amber-500/10 text-amber-700 dark:text-amber-300", completed: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" };
 const inputClass = "mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
 const textClass = "mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
@@ -81,7 +81,7 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
       if (!draft.category.trim() || !draft.description.trim()) { setSaving(false); setError("Category and description are required."); return; }
       result = await schema("discipline").from("incidents").insert({
         school_id: schoolId, student_id: draft.student_id, incident_date: draft.incident_date, category: draft.category.trim(),
-        severity: draft.severity, location: draft.location.trim() || null, description: draft.description.trim(),
+        severity: draft.severity, location: draft.location.trim() || null, witnesses: draft.witnesses.trim() || null, description: draft.description.trim(),
         action_taken: draft.action_taken.trim() || null, status: draft.status,
       });
     } else if (page.slug === "weekly-bag-uniform-check") {
@@ -162,6 +162,7 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
             <Field label="Category"><select value={draft.category} onChange={(event)=>setValue("category",event.target.value)} className={inputClass}>{["Disruptive behaviour","Bullying","Fighting","Attendance concern","Property damage","Academic misconduct","Uniform violation","Other"].map((v)=><option key={v}>{v}</option>)}</select></Field>
             <Field label="Severity"><select value={draft.severity} onChange={(event)=>setValue("severity",event.target.value)} className={inputClass}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></Field>
             <Field label="Location"><input value={draft.location} onChange={(event)=>setValue("location",event.target.value)} placeholder="e.g. Classroom 6A" className={inputClass}/></Field>
+            <Field label="Witnesses (optional)"><input value={draft.witnesses} onChange={(event)=>setValue("witnesses",event.target.value)} placeholder="Names of witnesses" className={inputClass}/></Field>
             <div className="sm:col-span-2"><Field label="Description"><textarea required value={draft.description} onChange={(event)=>setValue("description",event.target.value)} className={textClass}/></Field></div>
             <div className="sm:col-span-2"><Field label="Immediate action taken"><textarea value={draft.action_taken} onChange={(event)=>setValue("action_taken",event.target.value)} className={textClass}/></Field></div>
           </> : isInspection ? <>
