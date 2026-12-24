@@ -16,7 +16,8 @@ const statusStyle: Record<string,string> = { open: "bg-amber-500/10 text-amber-7
 const inputClass = "mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
 const textClass = "mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 const labelClass = "block text-xs font-medium text-muted-foreground";
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- schema names are fixed module registry values.\nconst schema = (name: string) => (supabase as any).schema(name);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- schema names are fixed module registry values.
+const schema = (name: string) => (supabase as any).schema(name);
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className={labelClass}>{label}{children}</label>;
@@ -61,7 +62,8 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
     setLoading(false);
   }, [schoolId]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the component with remote Supabase records.\n  useEffect(() => { void load(); }, [load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the component with remote Supabase records.
+  useEffect(() => { void load(); }, [load]);
 
   const studentNames = useMemo(() => new Map(students.map((student) => [student.id, `${student.first_name} ${student.last_name ?? ""} · ${student.student_code}`] )), [students]);
   const unresolved = incidents.filter((item) => item.status === "open" || item.status === "under_review").length;
