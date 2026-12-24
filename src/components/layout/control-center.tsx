@@ -88,8 +88,8 @@ export default function ControlCenter() {
       </button>
 
       {open && createPortal((
-        <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/35 px-2 pt-[8vh] backdrop-blur-[2px] sm:px-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-label="Control center" className="flex max-h-[84vh] w-full max-w-[840px] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center bg-background/55 px-2 pt-[10vh] backdrop-blur-sm sm:px-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-label="Control center" className="flex max-h-[78vh] w-full max-w-[640px] flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl">
             <div className="border-b px-4 pb-3 pt-4 sm:px-5">
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-sm font-medium text-muted-foreground">Control center</span>
@@ -103,7 +103,7 @@ export default function ControlCenter() {
                   onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
                   onKeyDown={onInputKeyDown}
                   placeholder="Search pages and modules..."
-                  className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/80 sm:text-[17px]"
+                  className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/80 sm:text-base"
                 />
                 {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="rounded p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button>}
               </div>
@@ -121,12 +121,12 @@ export default function ControlCenter() {
                         type="button"
                         onMouseEnter={() => setActiveIndex(index)}
                         onClick={() => openItem(item)}
-                        className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors ${activeIndex === index ? "bg-muted" : "hover:bg-muted/70"}`}
+                        className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors ${activeIndex === index ? "bg-accent text-accent-foreground" : "hover:bg-muted/70"}`}
                       >
                         <Icon className="size-[18px] shrink-0 text-muted-foreground" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{item.title}</span>
-                          <span className="mt-1 block truncate text-xs text-muted-foreground">{item.subtitle}</span>
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{item.subtitle}</span>
                         </span>
                         {activeIndex === index && <CornerDownLeft className="size-4 shrink-0 text-muted-foreground" />}
                       </button>
@@ -142,11 +142,11 @@ export default function ControlCenter() {
               )}
             </div>
 
-            <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
+            <footer className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2 text-[11px] text-muted-foreground sm:px-5">
               <span className="inline-flex items-center gap-1"><ArrowUp className="size-3" /><ArrowDown className="size-3" /> Navigate</span>
               <span className="inline-flex items-center gap-1"><CornerDownLeft className="size-3" /> Open</span>
               <span className="inline-flex items-center gap-1"><kbd className="rounded border px-1 py-0.5 font-sans">Esc</kbd> Close</span>
-              <span className="ml-auto hidden sm:inline">Ctrl K · Open Control Center</span>
+              <span className="ml-auto hidden sm:inline">Ctrl K to search</span>
             </footer>
           </section>
         </div>
