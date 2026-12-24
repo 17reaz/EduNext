@@ -122,11 +122,82 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
+}
+
+/* Quiet, responsive motion across the ERP interface. */
+@keyframes app-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes soft-pop {
+  0% { opacity: 0; transform: scale(.985); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@layer utilities {
+  .animate-app-enter {
+    animation: app-enter 260ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .animate-soft-pop {
+    animation: soft-pop 180ms cubic-bezier(.2,.75,.25,1) both;
+  }
+}
+
+@layer base {
+  :where(button, [role="button"], input[type="button"], input[type="submit"]) {
+    transition:
+      transform 140ms cubic-bezier(.2,.75,.25,1),
+      box-shadow 140ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      opacity 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), input[type="button"]:not(:disabled), input[type="submit"]:not(:disabled)):hover {
+    transform: translateY(-1px);
+  }
+
+  :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), input[type="button"]:not(:disabled), input[type="submit"]:not(:disabled)):active {
+    transform: translateY(1px) scale(.975);
+    transition-duration: 70ms;
+  }
+
+  :where(button:disabled, [role="button"][aria-disabled="true"], input:disabled) {
+    cursor: not-allowed;
+  }
+
+  :where(button, [role="button"], a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  :where([data-slot="card"]) {
+    transition: box-shadow 180ms ease, border-color 180ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main > :first-child,
+  [data-page-content] {
+    animation: app-enter 280ms cubic-bezier(.2,.75,.25,1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }
