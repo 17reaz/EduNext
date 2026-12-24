@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- HR tables use dynamic schema records until generated database types are refreshed. */
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, CheckCircle2, Clock3, Download, FilePlus2, RefreshCw, Search, Users, Wallet } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
@@ -64,7 +65,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
   finally{setLoading(false);}
  },[schoolId,pageSlug]);
 
- useEffect(()=>{void load();},[load]);
+ // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the view with Supabase records.\n useEffect(()=>{void load();},[load]);
  const visible=useMemo(()=>{const q=search.trim().toLowerCase();return q?rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q)):rows;},[rows,search]);
  const set=(k:string,v:string)=>setForm(p=>({...p,[k]:v}));
  async function submit(e:FormEvent){
