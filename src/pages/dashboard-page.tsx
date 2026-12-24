@@ -22,7 +22,7 @@ import AcademicCorePage from "@/features/academic/pages/academic-core-page";
 import SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
 import SchoolBillingPage from "@/features/billing/pages/school-billing-page";
 import AssessmentPage from "@/features/assessment/pages/assessment-page";
-import ThemeToggle from "@/components/theme-toggle";
+import AppTopbar from "@/components/layout/app-topbar";
 import NctbPage from "@/pages/nctb-page";
 
 interface DashboardStats {
@@ -109,7 +109,7 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);\n  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);\n  const [wideContent, setWideContent] = useState(false);
 
   const selectedSchool = schools.find((school) => school.school_id === selectedSchoolId);
   const access = useSchoolPermissions(selectedSchoolId);
@@ -182,7 +182,7 @@ export default function DashboardPage() {
     return <main className="p-6 text-sm text-muted-foreground">Opening school setup...</main>;
   }
 
-  const toggleMenu = (label: string) => {
+  const handleSidebarToggle = () => {\n    if (window.matchMedia("(min-width: 1024px)").matches) setSidebarCollapsed((value) => !value);\n    else setMobileMenuOpen((value) => !value);\n  };\n\n  const toggleMenu = (label: string) => {
     setExpandedMenus((current) => current.includes(label)
       ? current.filter((item) => item !== label)
       : [...current, label]);
@@ -191,8 +191,8 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-muted/30 lg:flex">
       {mobileMenuOpen && <button type="button" aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(20rem,85vw)] flex-col border-r bg-background shadow-xl transition-transform duration-300 lg:sticky lg:left-0 lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0 lg:border-r-0 lg:border-l lg:shadow-none ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex h-16 items-center gap-3 border-b px-5">
+      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(20rem,85vw)] flex-col border-r bg-background shadow-xl transition-transform duration-300 lg:sticky lg:left-0 lg:top-0 lg:z-auto lg:h-screen lg:shrink-0 ${sidebarCollapsed ? "lg:w-[4.5rem]" : "lg:w-64"} lg:translate-x-0 lg:border-r-0 lg:border-l lg:shadow-none ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className={`flex h-16 items-center gap-3 border-b px-5 ${sidebarCollapsed ? "lg:justify-center lg:px-2" : ""}`}>
           <span className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground">
             <School className="size-5" />
           </span>
@@ -221,7 +221,7 @@ export default function DashboardPage() {
                 const classes = active
                   ? "flex w-full items-center justify-between border border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground"
                   : "flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
-                const inner = <><span className="flex min-w-0 items-center gap-3"><Icon className="size-[16px] shrink-0" />{item.label}</span>{(hasSubmenu || item.label === "Help") && <ChevronRight className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} />}</>;
+                const inner = <><span className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? "lg:justify-center" : ""}`}><Icon className="size-[16px] shrink-0" /><span className={sidebarCollapsed ? "lg:hidden" : ""}>{item.label}</span></span>{(hasSubmenu || item.label === "Help") && <ChevronRight className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} />}</>;
                 return (
                   <div key={item.label}>
                     {item.path
@@ -257,57 +257,19 @@ export default function DashboardPage() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open navigation menu" aria-expanded={mobileMenuOpen} className="grid size-9 place-items-center rounded-md border bg-background text-foreground hover:bg-muted lg:hidden">
-              <Menu className="size-5" />
-            </button>
-            <span className="hidden size-9 place-items-center rounded-md bg-primary text-primary-foreground lg:grid">
-              <School className="size-5" />
-            </span>
-            <div>
-              <p className="text-xs text-muted-foreground">School administration</p>
-              <h1 className="text-base font-semibold">{isSmsPage ? "SMS" : modulePage?.page.title ?? "Dashboard overview"}</h1>
-              {loading && <p className="text-[11px] text-muted-foreground">Loading workspace...</p>}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            {schools.length > 1 && (
-              <label className="relative">
-                <span className="sr-only">Select school workspace</span>
-                <select
-                  value={selectedSchoolId}
-                  onChange={(event) => setSelectedSchoolId(event.target.value)}
-                  className="max-w-48 appearance-none rounded-md border bg-background py-2 pl-3 pr-8 text-sm"
-                >
-                  {schools.map((school) => (
-                    <option key={school.school_id} value={school.school_id}>{school.school_name}</option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2 top-2.5 size-4 text-muted-foreground" />
-              </label>
-            )}
-            <span className="hidden rounded-md border px-3 py-2 text-xs text-muted-foreground sm:inline-flex">
-              {selectedSchool?.role_name ?? "Member"}
-            </span>
-            <button
-              onClick={handleLogout}
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-60 lg:hidden"
-            >
-              <LogOut className="size-4" />
-              Logout
-            </button>
-            <Link to="/app/onboarding" className="hidden rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 sm:inline-flex">
-              Add school
-            </Link>
-          </div>
-        </header>
+        <AppTopbar
+          user={user}
+          roleName={selectedSchool?.role_name ?? "Member"}
+          schoolName={selectedSchool?.school_name ?? "School workspace"}
+          onMenuClick={handleSidebarToggle}
+          onLogout={() => void handleLogout()}
+          busy={busy}
+          wide={wideContent}
+          onWideChange={setWideContent}
+        />/header>
 
 
-        <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+        <main className={`mx-auto space-y-6 p-4 sm:p-6 lg:p-8 ${wideContent ? "max-w-none" : "max-w-7xl"}`}>
           {modulePage?.module.slug === "library" && modulePage.page.slug === "nctb" ? <NctbPage /> : isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : isEmailPage ? <EmailPage schoolId={selectedSchoolId} /> : isSaasBillingPage ? <SchoolBillingPage schoolId={selectedSchoolId} /> : isAssessmentPage ? <AssessmentPage schoolId={selectedSchoolId} /> : operationsTab ? <SchoolOperationsPage key={operationsTab} schoolId={selectedSchoolId} initialTab={operationsTab} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
