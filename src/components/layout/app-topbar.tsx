@@ -11,6 +11,7 @@ import type { User } from "@supabase/supabase-js";
 type AppTopbarProps = {
   user: User | null;
   roleName: string;
+  schoolName: string;
   onMenuClick: () => void;
   onLogout: () => void;
   busy: boolean;
@@ -19,7 +20,7 @@ type AppTopbarProps = {
 };
 
 export default function AppTopbar({
-  user, roleName, onMenuClick, onLogout, busy, onWideChange, wide,
+  user, roleName, schoolName, onMenuClick, onLogout, busy, onWideChange, wide,
 }: AppTopbarProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [language, setLanguage] = useState<"EN" | "BN">("EN");
@@ -33,8 +34,11 @@ export default function AppTopbar({
         <button type="button" onClick={onMenuClick} aria-label="Toggle sidebar" className="grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <Menu className="size-5" />
         </button>
-
-
+        <div className="min-w-0 pl-1 sm:pl-2">
+          <p className="max-w-[min(42vw,20rem)] truncate text-sm font-semibold leading-5 text-foreground sm:max-w-[min(38vw,24rem)]" title={schoolName || "Your school"}>
+            {schoolName || "Your school"}
+          </p>
+        </div>
       </div>
 
       <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
