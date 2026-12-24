@@ -114,3 +114,83 @@ export default function LandingPage() {
     </main>
   );
 }
+
+export function SiteHeader() {
+  return (
+    <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
+      <div className={`${container} flex items-center justify-between py-3`}>
+        <Link to="/" className="flex items-center gap-2 text-xl font-bold">
+          <span className="grid size-9 place-items-center rounded-lg bg-blue-600 text-white"><GraduationCap className="size-5" /></span>
+          EduNex
+        </Link>
+        <nav className="flex items-center gap-2 text-sm">
+          <Link to="/#features" className="hidden px-3 py-2 text-muted-foreground hover:text-foreground sm:inline">Features</Link>
+          <Link to="/schools" className="hidden px-3 py-2 text-muted-foreground hover:text-foreground sm:inline">Schools</Link>
+          <Link to="/faq" className="px-3 py-2 text-muted-foreground hover:text-foreground">FAQ</Link>
+          <Link to="/login" className="rounded-md px-3 py-2 hover:bg-muted">Log in</Link>
+          <Link to="/app" className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Open ERP</Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t">
+      <div className={`${container} flex flex-wrap items-center justify-between gap-3 py-6 text-sm text-muted-foreground`}>
+        <span>© {new Date().getFullYear()} EduNex</span>
+        <div className="flex gap-4">
+          <Link to="/schools" className="hover:text-foreground">Schools</Link>
+          <Link to="/faq" className="hover:text-foreground">FAQ</Link>
+          <Link to="/login" className="hover:text-foreground">Login</Link>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+const faqItems = [
+  {
+    question: "What is EduNex?",
+    answer: "EduNex is a school management workspace that brings student, staff, academic and administrative workflows together.",
+  },
+  {
+    question: "Can one account manage multiple schools?",
+    answer: "Yes. Your account can belong to multiple school workspaces, with access controlled separately for each school.",
+  },
+  {
+    question: "Can I invite teachers and staff?",
+    answer: "School owners and authorized administrators can invite team members and assign the roles available in their school.",
+  },
+  {
+    question: "Are school records private?",
+    answer: "School data is scoped to its school workspace and protected by role-based permissions and database access policies.",
+  },
+  {
+    question: "Can schools configure roles and permissions?",
+    answer: "Yes. Authorized school administrators can configure roles and assign granular permissions according to their workflows.",
+  },
+  {
+    question: "How do I get started?",
+    answer: "Create an account, set up your school workspace, and invite the team members who will help manage school operations.",
+  },
+];
+
+export function FaqList() {
+  return (
+    <div className="space-y-3">
+      {faqItems.map((item) => (
+        <details key={item.question} className="group rounded-xl border bg-card p-5 open:border-primary/30">
+          <summary className="cursor-pointer list-none pr-6 text-sm font-semibold marker:hidden">
+            <span className="flex items-center justify-between gap-4">
+              {item.question}
+              <span className="text-muted-foreground transition-transform group-open:rotate-180">⌄</span>
+            </span>
+          </summary>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
