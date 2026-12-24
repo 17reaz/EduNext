@@ -166,5 +166,6 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
         </>}
       </section>
     </div>}
+    <ExamConfigurationPanel schoolId={schoolId} exams={exams} examSubjects={examSubjects} />
   </div>;
 }
