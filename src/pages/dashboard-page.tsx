@@ -203,13 +203,13 @@ export default function DashboardPage() {
           <span className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground">
             <School className="size-5" />
           </span>
-          <div>
+          <div className={sidebarCollapsed ? "lg:hidden" : ""}>
             <p className="font-semibold tracking-tight">EduNex</p>
             <p className="text-[11px] text-muted-foreground">School management</p>
           </div>
         </div>
 
-        <div className="border-b p-4">
+        <div className={`border-b p-4 ${sidebarCollapsed ? "lg:hidden" : ""}`}>
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Workspace</p>
           <div className="rounded-md border px-3 py-2.5">
             <p className="truncate text-sm font-medium">{selectedSchool?.school_name ?? "School workspace"}</p>
@@ -226,9 +226,9 @@ export default function DashboardPage() {
                 const hasSubmenu = Boolean(item.children?.length);
                 const expanded = expandedMenus.includes(item.label);
                 const classes = active
-                  ? "flex w-full items-center justify-between border border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground"
-                  : "flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
-                const inner = <><span className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? "lg:justify-center" : ""}`}><Icon className="size-[16px] shrink-0" /><span className={sidebarCollapsed ? "lg:hidden" : ""}>{item.label}</span></span>{(hasSubmenu || item.label === "Help") && <ChevronRight className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} />}</>;
+                  ? `flex w-full items-center ${sidebarCollapsed ? "lg:justify-center" : "justify-between"} border border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground"
+                  : `flex w-full items-center ${sidebarCollapsed ? "lg:justify-center" : "justify-between"} rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground`;
+                const inner = <><span className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? "lg:justify-center" : ""}`}><Icon className="size-[16px] shrink-0" /><span className={sidebarCollapsed ? "lg:hidden" : ""}>{item.label}</span></span>{(hasSubmenu || item.label === "Help") && <ChevronRight className={`size-4 transition-transform ${sidebarCollapsed ? "lg:hidden" : ""} ${expanded ? "rotate-90" : ""}`} />}{false && <ChevronRight className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} />}</>;
                 return (
                   <div key={item.label}>
                     {item.path
@@ -249,7 +249,7 @@ export default function DashboardPage() {
           ))}
         </nav>
 
-        <div className="border-t p-4">
+        <div className={`border-t p-4 ${sidebarCollapsed ? "lg:hidden" : ""}`}>
           <p className="truncate text-sm font-medium">{user?.user_metadata?.full_name || user?.email}</p>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{user?.email}</p>
           <button
