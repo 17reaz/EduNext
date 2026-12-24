@@ -84,6 +84,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   useEffect(() => {
     if (!schoolId || !selectedId) return;
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mark the selected profile request as loading.
     setProfileLoading(true);
     getSchoolStudentProfile(schoolId, selectedId).then(async (data) => {
       if (!active) return;
