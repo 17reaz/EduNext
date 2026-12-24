@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 type FormSurfaceProps = {
   open: boolean;
@@ -15,8 +16,8 @@ const widthClass = {
 
 /**
  * Shared responsive surface for create/edit workflows.
- * Keeps the existing form markup and submit behavior intact while giving
- * every feature the same overlay, sizing, scroll and keyboard behavior.
+ * Rendered at document.body level so fixed positioning and backdrop are not
+ * affected by transformed or backdrop-filter dashboard ancestors.
  */
 export function FormSurface({
   open,
@@ -43,9 +44,9 @@ export function FormSurface({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/45 p-0 sm:p-5"
+      className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-background/55 p-3 backdrop-blur-sm sm:p-5"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onOpenChange(false);
       }}
@@ -53,10 +54,11 @@ export function FormSurface({
       <div
         role="dialog"
         aria-modal="true"
-        className={`my-auto w-full ${widthClass[size]} overflow-hidden rounded-none border bg-background shadow-2xl sm:rounded-xl`}
+        className={`my-auto max-h-[calc(100dvh-1.5rem)] w-full ${widthClass[size]} overflow-y-auto overscroll-contain rounded-lg border bg-background shadow-xl sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-xl`}
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
