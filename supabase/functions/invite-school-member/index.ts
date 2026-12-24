@@ -33,10 +33,14 @@ Deno.serve(async(req:Request)=>{
    return reply({resent:true,email:row.email});
   }
   if(action!=="invite")return reply({error:"Unsupported action"},400);
-  const email=String(b.email??"").trim().toLowerCase(),name=String(b.full_name??"").trim(),code=String(b.employee_code??"").trim(),roleId=String(b.role_id??"");
-  if(!email||!name||!code||!roleId||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"Valid email, name, employee ID and role are required"},400);
+  const email=String(b.email??"").trim().toLowerCase(),name=String(b.full_name??"").trim(),code=String(b.employee_code??"").trim();
+  let roleId=String(b.role_id??"");
+  const roleName=String(b.role_name??"Staff").trim().toLowerCase();
+  if(!email||!name||!code||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return reply({error:"Valid email, name and employee ID are required"},400);
   const {data:roles,error:re}=await caller.rpc("get_invitable_school_roles",{p_school_id:school});
-  if(re||!(roles??[]).some((r:{role_id:string})=>r.role_id===roleId))return reply({error:"Selected role is not available"},403);
+  if(re)return reply({error:"Unable to load school roles"},400);
+  if(!roleId)roleId=(roles??[]).find((r:{role_id:string;role_name:string})=>r.role_name.toLowerCase()===roleName)?.role_id??"";
+  if(!roleId||!(roles??[]).some((r:{role_id:string})=>r.role_id===roleId))return reply({error:"Selected role is not available"},403);
   const {data:invite,error:ie}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:name},...(redirectTo?{redirectTo}:{})});
   if(ie||!invite.user)return reply({error:ie?.message??"Unable to send invitation"},400);
   const {error:provisionError}=await admin.rpc("provision_invited_school_member",{p_school_id:school,p_user_id:invite.user.id,p_full_name:name,p_employee_code:code,p_role_id:roleId,p_invited_by:u.user.id});
