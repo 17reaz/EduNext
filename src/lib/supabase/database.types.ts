@@ -2710,6 +2710,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_school_role: { Args: { p_role_id: string; p_school_id: string }; Returns: undefined }
+      get_school_permission_catalog: { Args: { p_school_id: string }; Returns: { description: string | null; permission_group: string; permission_key: string }[] }
+      get_school_role_configuration: { Args: { p_school_id: string }; Returns: { description: string | null; is_system: boolean; permission_keys: string[]; role_id: string; role_name: string }[] }
+      save_school_role: { Args: { p_description: string; p_permission_keys: string[]; p_role_id: string | null; p_role_name: string; p_school_id: string }; Returns: string }
       can_assign_school_roles: {
         Args: { p_school_id: string }
         Returns: boolean
