@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- HR tables use dynamic schema records until generated database types are refreshed. */
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback,  useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, CheckCircle2, Clock3, Download, FilePlus2, RefreshCw, Search, Users, Wallet } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { listSchoolStaff, type StaffMember } from "@/features/staff/staff-api";
