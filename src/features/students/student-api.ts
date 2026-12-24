@@ -19,6 +19,10 @@ export interface StudentRecord {
   guardian_phone: string | null;
   class_name: string | null;
   section_name: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  previous_school: string | null;
+  notes: string | null;
 }
 export interface StudentGuardian {
   full_name: string; phone?: string; email?: string; occupation?: string;

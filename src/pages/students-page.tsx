@@ -44,7 +44,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   const access = useSchoolPermissions(schoolId);
   const canView = access.can(SCHOOL_PERMISSIONS.studentsView);
   const canCreate = access.can(SCHOOL_PERMISSIONS.studentsCreate);
-  const canUpdate = access.can("students.update");
+  const canUpdate = access.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const selectedSchool = schools.find((school) => school.school_id === schoolId);
 
   const loadStudents = useCallback(async () => {
@@ -119,7 +119,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
     if (!profile) return;
     setDraft({ ...emptyDraft, ...profile.student } as StudentDraft);
     setGuardians(profile.guardians.length ? profile.guardians.map((g) => ({ ...g })) : [{ ...emptyGuardian }]);
-    setPhoto(null); setDocuments([]); setShowForm(true); setEditing(true); setError(""); setNotice("");
+    setPhoto(null); setDocuments([]); setShowForm(true);  setError(""); setNotice("");
   }
   function updateDraft(key: keyof StudentDraft, value: string) { setDraft((current) => ({ ...current, [key]: value })); }
   function updateGuardian(index: number, key: keyof StudentGuardian, value: string | boolean) {
@@ -231,7 +231,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
           <section className="overflow-hidden rounded-xl border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">Student directory</h3><p className="text-xs text-muted-foreground">{students.length} registered students</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, ID, guardian..." className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" /></div></div>
             {!canView ? <p className="p-6 text-sm text-muted-foreground">You do not have permission to view student records.</p> : visibleStudents.length === 0 ? <div className="p-10 text-center"><GraduationCap className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 text-sm font-medium">No students found</p><p className="mt-1 text-xs text-muted-foreground">Add a student to get started.</p></div> :
-              <div className="divide-y">{visibleStudents.map((student) => <button key={student.id} onClick={() => { setSelectedId(student.id); setShowForm(false); setEditing(false); setError(""); setNotice(""); }} className={"flex w-full items-center gap-3 p-3 text-left transition hover:bg-muted/50 " + (selectedId === student.id ? "bg-muted/70" : "")}>
+              <div className="divide-y">{visibleStudents.map((student) => <button key={student.id} onClick={() => { setSelectedId(student.id); setShowForm(false);  setError(""); setNotice(""); }} className={"flex w-full items-center gap-3 p-3 text-left transition hover:bg-muted/50 " + (selectedId === student.id ? "bg-muted/70" : "")}>
                 <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">{student.photo_path ? <UserRound className="size-5" /> : <span className="text-sm font-semibold">{student.first_name.slice(0,1)}{student.last_name?.slice(0,1) ?? ""}</span>}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{student.first_name} {student.last_name ?? ""}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{student.student_code} · {student.class_name ? student.class_name + (student.section_name ? " / " + student.section_name : "") : "Class not assigned"}</span></span>
                 <span className="hidden text-right sm:block"><span className="block text-xs">{student.guardian_name ?? "No guardian"}</span><span className="text-[11px] text-muted-foreground">{student.phone ?? student.guardian_phone ?? "No contact"}</span></span>
