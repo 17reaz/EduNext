@@ -195,7 +195,7 @@ begin
 end;
 $$;
 revoke all on function admission.generate_applicant_number(uuid) from public,anon;
-grant execute on function admission.generate_applicant_number(uuid) to authenticated;
+revoke all on function admission.generate_applicant_number(uuid) from public,anon,authenticated;
 
 -- Allocate the applicant number and insert the applicant in one transaction.
 create or replace function admission.create_school_applicant(p_school_id uuid,p_payload jsonb)
