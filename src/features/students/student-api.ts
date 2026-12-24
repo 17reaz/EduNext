@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase/client";
+import type { Json } from "@/lib/supabase/database.types";
 
 export interface StudentRecord {
   id: string;
@@ -61,7 +62,7 @@ export async function saveSchoolStudent(
   schoolId: string, studentId: string | null, profile: StudentDraft, guardians: StudentGuardian[],
 ): Promise<string> {
   const { data, error } = await supabase.rpc("save_school_student", {
-    p_school_id: schoolId, p_student_id: studentId, p_profile: profile, p_guardians: guardians,
+    p_school_id: schoolId, p_student_id: studentId as string, p_profile: profile, p_guardians: guardians as unknown as Json,
   });
   if (error) throw error;
   return data as string;
@@ -71,7 +72,7 @@ export async function registerStudentDocument(
 ) {
   const { data, error } = await supabase.rpc("register_student_document", {
     p_school_id: schoolId, p_student_id: studentId, p_document_type: documentType,
-    p_file_name: file.name, p_storage_path: storagePath, p_mime_type: file.type || null,
+    p_file_name: file.name, p_storage_path: storagePath, p_mime_type: file.type || undefined,
     p_file_size: file.size,
   });
   if (error) throw error;
