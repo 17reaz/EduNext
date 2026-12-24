@@ -109,7 +109,9 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);\n  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);\n  const [wideContent, setWideContent] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [wideContent, setWideContent] = useState(false);
 
   const selectedSchool = schools.find((school) => school.school_id === selectedSchoolId);
   const access = useSchoolPermissions(selectedSchoolId);
@@ -182,7 +184,12 @@ export default function DashboardPage() {
     return <main className="p-6 text-sm text-muted-foreground">Opening school setup...</main>;
   }
 
-  const handleSidebarToggle = () => {\n    if (window.matchMedia("(min-width: 1024px)").matches) setSidebarCollapsed((value) => !value);\n    else setMobileMenuOpen((value) => !value);\n  };\n\n  const toggleMenu = (label: string) => {
+  const handleSidebarToggle = () => {
+    if (window.matchMedia("(min-width: 1024px)").matches) setSidebarCollapsed((value) => !value);
+    else setMobileMenuOpen((value) => !value);
+  };
+
+  const toggleMenu = (label: string) => {
     setExpandedMenus((current) => current.includes(label)
       ? current.filter((item) => item !== label)
       : [...current, label]);
