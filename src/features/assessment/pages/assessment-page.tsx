@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase/client";
-import ExamConfigurationPanel from "@/features/assessment/pages/exam-configuration-panel";
 import { AlertCircle, CheckCircle2, ClipboardCheck, Plus, RefreshCw, Save, Trophy } from "lucide-react";
 import { listAcademicClasses, listAcademicSections, listAcademicSessions, listAcademicSubjects, type AcademicClass, type AcademicSection, type AcademicSession, type AcademicSubject } from "@/features/academic/api/academic-api";
 import { addExamSubject, createExam, listExamMarks, listExamStudents, listExamSubjects, listExams, publishExamResult, saveExamMark, type Exam, type ExamMark, type ExamStudent, type ExamSubject } from "@/features/assessment/api/assessment-api";
@@ -20,7 +18,6 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
   const [examSubjects, setExamSubjects] = useState<ExamSubject[]>([]);
   const [students, setStudents] = useState<ExamStudent[]>([]);
   const [marks, setMarks] = useState<ExamMark[]>([]);
-  const [gradeScales, setGradeScales] = useState<{letter_grade:string;min_percentage:number;max_percentage:number;grade_point:number}[]>([]);
   const [markDrafts, setMarkDrafts] = useState<Record<string, string>>({});
   const [sessionId, setSessionId] = useState("");
   const [classId, setClassId] = useState("");
@@ -133,10 +130,9 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
     const complete = subjectResults.every((item) => item.obtained !== undefined);
     const passed = complete && subjectResults.every((item) => (item.obtained ?? 0) >= Number(item.subject.pass_marks));
     const percent = full > 0 ? total / full * 100 : 0;
-    const configuredGrade = gradeScales.find((item) => percent >= Number(item.min_percentage) && percent <= Number(item.max_percentage));
-    const grade = !complete ? "Pending" : configuredGrade?.letter_grade ?? (percent >= 80 ? "A+" : percent >= 70 ? "A" : percent >= 60 ? "A-" : percent >= 50 ? "B" : percent >= 40 ? "C" : percent >= 33 ? "D" : "F");
+    const grade = !complete ? "Pending" : percent >= 80 ? "A+" : percent >= 70 ? "A" : percent >= 60 ? "A-" : percent >= 50 ? "B" : percent >= 40 ? "C" : percent >= 33 ? "D" : "F";
     return { student, total, full, percent, grade, complete, passed };
-  }), [students, examSubjects, markMap, gradeScales]);
+  }), [students, examSubjects, markMap]);
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-muted-foreground">Assessment & Examination</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Examinations and results</h2><p className="mt-1 text-sm text-muted-foreground">Set up exams, configure subjects, enter marks and publish student results.</p></div><button type="button" className={secondaryClass} onClick={() => { setLoading(true); void loadBase(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button></div>
