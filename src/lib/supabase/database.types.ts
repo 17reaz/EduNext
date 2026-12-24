@@ -2710,6 +2710,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      sms_resolve_send_review: { Args: { p_delivered: boolean; p_log_id: string; p_provider_response?: string | null }; Returns: undefined }
       delete_school_role: { Args: { p_role_id: string; p_school_id: string }; Returns: undefined }
       get_school_permission_catalog: { Args: { p_school_id: string }; Returns: { description: string | null; permission_group: string; permission_key: string }[] }
       get_school_role_configuration: { Args: { p_school_id: string }; Returns: { description: string | null; is_system: boolean; permission_keys: string[]; role_id: string; role_name: string }[] }
