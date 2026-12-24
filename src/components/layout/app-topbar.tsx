@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ControlCenter from "@/components/layout/control-center";
 import { Link } from "react-router-dom";
 import { useTheme } from "next-themes";
@@ -23,10 +23,33 @@ export default function AppTopbar({
   user, roleName, schoolName, onMenuClick, onLogout, busy, onWideChange, wide,
 }: AppTopbarProps) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const [language, setLanguage] = useState<"EN" | "BN">("EN");
   const { theme, setTheme } = useTheme();
   const fullName = String(user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "School administrator");
   const email = user?.email ?? "";
+
+  useEffect(() => {
+    if (!profileOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && !profileMenuRef.current?.contains(target)) {
+        setProfileOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setProfileOpen(false);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [profileOpen]);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/95 px-3 backdrop-blur sm:px-5">
@@ -53,7 +76,7 @@ export default function AppTopbar({
         <Link to="/app?module=help-support&page=knowledge-base" className="hidden items-center gap-1 rounded-md px-2 py-2 text-sm font-medium text-rose-500 hover:bg-muted sm:inline-flex">
           <CircleHelp className="size-[18px]" /> Help
         </Link>
-        <div className="relative ml-1">
+        <div ref={profileMenuRef} className="relative ml-1">
           <button type="button" onClick={() => setProfileOpen((open) => !open)} aria-expanded={profileOpen} aria-label="Open account menu" className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted ${profileOpen ? "bg-muted" : ""}`}>
             <span className="grid size-9 place-items-center rounded-full border bg-muted/60"><UserRound className="size-[18px] text-muted-foreground" /></span>
             <span className="hidden max-w-40 sm:block">
@@ -64,7 +87,6 @@ export default function AppTopbar({
           </button>
 
           {profileOpen && <>
-            <button type="button" aria-label="Close account menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setProfileOpen(false)} />
             <section className="absolute right-0 top-[calc(100%+0.65rem)] z-50 w-[min(19rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl">
               <div className="border-b p-4">
                 <div className="flex items-center gap-3">
