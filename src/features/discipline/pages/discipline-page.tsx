@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, CalendarCheck, ClipboardCheck, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { FormSurface } from "@/components/ui/form-surface";
@@ -18,7 +18,7 @@ const textClass = "mt-1 min-h-24 w-full rounded-md border bg-background px-3 py-
 const labelClass = "block text-xs font-medium text-muted-foreground";
 const schema = (name: string) => (supabase as any).schema(name);
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className={labelClass}>{label}{children}</label>;
 }
 function Stat({ label, value, icon: Icon }: { label: string; value: number; icon: typeof ShieldCheck }) {
