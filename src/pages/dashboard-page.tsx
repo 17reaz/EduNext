@@ -265,6 +265,7 @@ export default function DashboardPage() {
         <AppTopbar
           user={user}
           roleName={selectedSchool?.role_name ?? "Member"}
+          schoolName={selectedSchool?.school_name ?? ""}
           onMenuClick={handleSidebarToggle}
           onLogout={() => void handleLogout()}
           busy={busy}
