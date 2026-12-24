@@ -208,7 +208,7 @@ revoke all on function admission.generate_applicant_number(uuid) from public,ano
 -- Allocate the applicant number and insert the applicant in one transaction.
 create or replace function admission.create_school_applicant(p_school_id uuid,p_payload jsonb)
 returns uuid language plpgsql security definer set search_path=''
-as $
+as $applicant$
 declare
   v_number text;
   v_id uuid;
