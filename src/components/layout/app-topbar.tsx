@@ -86,7 +86,7 @@ export default function AppTopbar({
               <div className="space-y-0.5 border-b p-2">
                 <Link to="/app?module=teaching-self-care&page=my-profile" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted"><UserRound className="size-4 text-muted-foreground" /> My profile</Link>
                 <Link to="/app/onboarding" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted"><BookOpen className="size-4 text-muted-foreground" /> Getting started</Link>
-                <Link to="/app?module=acl-system&page=settings" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted"><Settings className="size-4 text-muted-foreground" /> Account settings</Link>
+                <Link to="/app?module=acl-system&page=users" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted"><Settings className="size-4 text-muted-foreground" /> User & access settings</Link>
               </div>
               <div className="space-y-3 border-b p-3">
                 <div className="flex items-center justify-between gap-3">
