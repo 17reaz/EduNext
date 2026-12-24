@@ -30,27 +30,28 @@ export default function ControlCenter() {
     return items.filter((item) => (item.title + " " + item.subtitle).toLowerCase().includes(normalized)).slice(0, 40);
   }, [query]);
 
+  function showControlCenter() {
+    setQuery("");
+    setActiveIndex(0);
+    setOpen(true);
+  }
+
   useEffect(() => {
     const onGlobalKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((value) => !value);
+        if (open) setOpen(false);
+        else showControlCenter();
       }
       if (event.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onGlobalKeyDown);
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setActiveIndex(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
   }, [open]);
 
-  useEffect(() => setActiveIndex(0), [query]);
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => inputRef.current?.focus());
+  }, [open]);
 
   function openItem(item: SearchItem | undefined) {
     if (!item) return;
@@ -75,7 +76,7 @@ export default function ControlCenter() {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={showControlCenter}
         aria-label="Open Control Center search"
         title="Search (Ctrl+K)"
         className="group flex h-9 min-w-0 items-center gap-2 rounded-md border bg-background px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -98,7 +99,7 @@ export default function ControlCenter() {
                 <input
                   ref={inputRef}
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
                   onKeyDown={onInputKeyDown}
                   placeholder="Search pages and modules..."
                   className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/80 sm:text-[17px]"
