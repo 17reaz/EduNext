@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CalendarClock, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import type { Exam, ExamSubject } from "@/features/assessment/api/assessment-api";
 import { listStaffOptions, type StaffOption } from "@/features/academic/api/academic-api";
