@@ -41,6 +41,13 @@ Deno.serve(async (request: Request) => {
     if (!message || message.length > 1000) return jsonResponse({ success: false, error: "Message must contain 1 to 1000 characters." }, 400);
     const { data: allowed, error: permissionError } = await caller.rpc("can_send_school_sms", { p_school_id: schoolId });
     if (permissionError || allowed !== true) return jsonResponse({ success: false, error: "You do not have permission to send SMS from this school." }, 403);
+    // Recover reservations left behind by a previous function crash or failed reconciliation call.
+    const { data: reconciledCount, error: reconciliationError } = await admin.rpc("sms_mark_stale_processing_for_review", {
+      p_older_than_minutes: 15,
+    });
+    if (reconciliationError) console.warn("Unable to scan stale SMS reservations:", reconciliationError.message);
+    else if (Number(reconciledCount) > 0) console.info(`Moved ${reconciledCount} stale SMS reservation(s) to admin review.`);
+
     const units = getSmsUnits(message);
     const { data: logId, error: reserveError } = await admin.rpc("sms_reserve_credit", {
       p_school_id: schoolId, p_recipient: phone, p_message: message, p_sms_units: units, p_user_id: authData.user.id,
