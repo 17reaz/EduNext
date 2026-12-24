@@ -266,7 +266,7 @@ export default function DashboardPage() {
           busy={busy}
           wide={wideContent}
           onWideChange={setWideContent}
-        />/header>
+        />
 
 
         <main className={`mx-auto space-y-6 p-4 sm:p-6 lg:p-8 ${wideContent ? "max-w-none" : "max-w-7xl"}`}>
