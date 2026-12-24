@@ -44,7 +44,8 @@ export default function SmsPage({ schoolId }: { schoolId: string }) {
     } catch(e){setFeedback({error:true,text:e instanceof Error?e.message:"Unable to load SMS wallet."});}
     finally{setLoading(false);}
   },[schoolId]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes remote wallet data.\n  useEffect(()=>{void load();},[load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes remote wallet data.
+  useEffect(()=>{void load();},[load]);
   async function send(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setFeedback(null);const to=phone.replace(/[ -]/g,"");
     if(!/^01[3-9][0-9]{8}$/.test(to)){setFeedback({error:true,text:"Enter a valid Bangladesh mobile number."});return;}
