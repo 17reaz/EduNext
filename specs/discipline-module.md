@@ -1,6 +1,6 @@
 # Discipline module implementation plan
 
-Status: approved; implementation in progress.
+Status: implemented and pushed; CI verification pending.
 
 ## Scope
 - Replace the generic JSON editor for Discipline with a purpose-built, school-scoped workflow.
@@ -34,4 +34,6 @@ Status: approved; implementation in progress.
 - Record migration, commit and CI evidence below.
 
 ## Delivery record
-- Pending.
+- Supabase migration applied: `20261224143000_discipline_module_workflows`.
+- Dedicated Discipline page added and connected to dashboard navigation.
+- CI result: pending at handoff.
