@@ -197,6 +197,56 @@ $$;
 revoke all on function admission.generate_applicant_number(uuid) from public,anon;
 grant execute on function admission.generate_applicant_number(uuid) to authenticated;
 
+-- Allocate the applicant number and insert the applicant in one transaction.
+create or replace function admission.create_school_applicant(p_school_id uuid,p_payload jsonb)
+returns uuid language plpgsql security definer set search_path=''
+as $
+declare
+  v_number text;
+  v_id uuid;
+  v_year text:=to_char(current_date,'YYYY');
+begin
+  if auth.uid() is null or not private.is_school_member(p_school_id) then
+    raise exception 'Not authorized';
+  end if;
+  if not (
+    private.has_school_permission(p_school_id,'admission.applicants.view')
+    or private.has_school_permission(p_school_id,'admission.create.create')
+    or private.has_school_permission(p_school_id,'admission.manage.manage')
+  ) then
+    raise exception 'You do not have permission to create applicants';
+  end if;
+  if nullif(btrim(coalesce(p_payload->>'full_name','')),'') is null then
+    raise exception 'Applicant name is required';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_school_id::text||':'||v_year,0));
+  select 'APP-'||v_year||'-'||lpad((coalesce(max(split_part(applicant_no,'-',3)::bigint),0)+1)::text,5,'0')
+    into v_number
+    from admission.applicants
+    where school_id=p_school_id and applicant_no like 'APP-'||v_year||'-%';
+
+  insert into admission.applicants(
+    school_id,applicant_no,full_name,date_of_birth,gender,guardian_name,guardian_phone,
+    applicant_phone,applicant_email,father_name,mother_name,present_address,previous_school,
+    applied_class_id,applied_session_id,application_fee,remarks,status
+  ) values (
+    p_school_id,v_number,btrim(p_payload->>'full_name'),
+    nullif(p_payload->>'date_of_birth','')::date,nullif(p_payload->>'gender',''),
+    nullif(p_payload->>'guardian_name',''),nullif(p_payload->>'guardian_phone',''),
+    nullif(p_payload->>'applicant_phone',''),nullif(p_payload->>'applicant_email',''),
+    nullif(p_payload->>'father_name',''),nullif(p_payload->>'mother_name',''),
+    nullif(p_payload->>'present_address',''),nullif(p_payload->>'previous_school',''),
+    nullif(p_payload->>'applied_class_id','')::uuid,nullif(p_payload->>'applied_session_id','')::uuid,
+    coalesce(nullif(p_payload->>'application_fee','')::numeric,0),
+    nullif(p_payload->>'remarks',''),'submitted'
+  ) returning id into v_id;
+  return v_id;
+end;
+$;
+revoke all on function admission.create_school_applicant(uuid,jsonb) from public,anon;
+grant execute on function admission.create_school_applicant(uuid,jsonb) to authenticated;
+
 -- #18: Delete guardian rows only after their final student link is removed.
 create or replace function public.save_school_student(
   p_school_id uuid, p_student_id uuid, p_profile jsonb, p_guardians jsonb default '[]'::jsonb
