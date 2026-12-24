@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, CalendarCheck, ClipboardCheck, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Users } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { FormSurface } from "@/components/ui/form-surface";
 import type { ModuleConfig, ModulePageConfig } from "@/config/school-modules";
@@ -65,7 +65,7 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
 
   const studentNames = useMemo(() => new Map(students.map((student) => [student.id, `${student.first_name} ${student.last_name ?? ""} · ${student.student_code}`] )), [students]);
   const unresolved = incidents.filter((item) => item.status === "open" || item.status === "under_review").length;
-  const followUps = inspections.filter((item) => item.status === "follow_up").length + contacts.filter((item) => item.outcome === "follow_up_required" || item.follow_up_date).length;
+  const followUps = inspections.filter((item) => item.status === "follow_up" && (!item.follow_up_date || item.follow_up_date >= today())).length + contacts.filter((item) => (item.outcome === "follow_up_required" || Boolean(item.follow_up_date)) && (!item.follow_up_date || item.follow_up_date >= today())).length;
   const rows = page.slug === "incident-reports" ? incidents : page.slug === "weekly-bag-uniform-check" ? inspections : contacts;
   const filtered = rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()) || (studentNames.get(row.student_id) ?? "").toLowerCase().includes(search.toLowerCase()));
 
@@ -109,6 +109,7 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
     setError(""); setNotice("");
     const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
     if (status === "resolved" || status === "closed") patch.resolved_at = new Date().toISOString();
+    else patch.resolved_at = null;
     const { error: updateError } = await schema("discipline").from("incidents").update(patch).eq("id",item.id).eq("school_id",schoolId);
     if (updateError) setError(updateError.message);
     else { setNotice("Incident status updated."); await load(); }
@@ -118,7 +119,6 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
   const isOverview = page.slug === "overview";
   const isIncidents = page.slug === "incident-reports";
   const isInspection = page.slug === "weekly-bag-uniform-check";
-  const isParent = page.slug === "parent-communications";
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
