@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, CalendarCheck, ChevronDown, ChevronRight,
+  BookOpen, CalendarCheck, ChevronRight,
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
   Users, Wallet, UserRound, UserRoundPlus, LockKeyhole, Landmark,
   Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
-  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare, Menu,
+  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
