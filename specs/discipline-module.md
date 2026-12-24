@@ -1,6 +1,6 @@
 # Discipline module implementation plan
 
-Status: implemented and pushed; latest CI verification running.
+Status: implemented and pushed; final CI verification queued.
 
 ## Scope
 - Replace the generic JSON editor for Discipline with a purpose-built, school-scoped workflow.
