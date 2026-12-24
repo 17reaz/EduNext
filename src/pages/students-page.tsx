@@ -63,6 +63,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
 
   useEffect(() => {
     if (!schoolId || access.loading || access.error || !canView) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- never retain rows from a previous school scope.
       setStudents([]);
       return;
     }

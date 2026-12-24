@@ -77,6 +77,7 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
     }
   }, [schoolId, selectedExam]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loadExam owns asynchronous request state.
   useEffect(() => { void loadExam(); }, [loadExam]);
 
   async function runAction(action: () => Promise<void>, success: string) {

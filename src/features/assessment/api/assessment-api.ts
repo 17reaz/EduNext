@@ -71,6 +71,7 @@ export async function saveExamMark(input: Pick<ExamMark, "school_id" | "exam_sub
   if (error) throw error;
 }
 export async function listExamStudents(schoolId: string, exam: Exam): Promise<ExamStudent[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- people schema is not yet represented in generated Database types.
   const { data, error } = await (supabase as any).schema("people").from("student_enrollments")
     .select("student_id,class_id,section_id,roll_number,students:students!inner(id,student_code,first_name,last_name)")
     .eq("school_id", schoolId).eq("session_id", exam.session_id).eq("enrollment_status", "active")

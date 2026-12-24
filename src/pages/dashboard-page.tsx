@@ -138,6 +138,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!selectedSchoolId || access.loading) return;
     if (access.error) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- surface the permission lookup failure.
       setError(`Unable to verify workspace permissions: ${access.error}`);
       return;
     }
