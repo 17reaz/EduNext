@@ -82,7 +82,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   }, [schoolId, access.loading, access.error, canView]);
 
   useEffect(() => {
-    if (!schoolId || !selectedId) { setProfile(null); setPhotoUrl(""); return; }
+    if (!schoolId || !selectedId) return;
     let active = true;
     setProfileLoading(true);
     getSchoolStudentProfile(schoolId, selectedId).then(async (data) => {
@@ -113,7 +113,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
 
   function startCreate() {
     setSelectedId(""); setProfile(null); setDraft({ ...emptyDraft }); setGuardians([{ ...emptyGuardian }]);
-    setPhoto(null); setDocuments([]); setShowForm(true); setError(""); setNotice("");
+    setPhoto(null); setDocuments([]); setPhotoUrl(""); setDocumentUrls({}); setShowForm(true); setError(""); setNotice("");
   }
   function startEdit() {
     if (!profile) return;
@@ -141,7 +141,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
     setSaving(true); setError(""); setNotice("");
     try {
       let id = selectedId || null;
-      let payload = { ...draft };
+      const payload = { ...draft };
       if (id && photo) payload.photo_path = await uploadPhoto(id, photo);
       id = await saveSchoolStudent(schoolId, id, payload, guardians.filter((g) => g.full_name.trim()));
       if (!selectedId && photo) {
