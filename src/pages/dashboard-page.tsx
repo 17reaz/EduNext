@@ -226,9 +226,9 @@ export default function DashboardPage() {
                 const hasSubmenu = Boolean(item.children?.length);
                 const expanded = expandedMenus.includes(item.label);
                 const classes = active
-                  ? `flex w-full items-center ${sidebarCollapsed ? "lg:justify-center" : "justify-between"} border border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground"
+                  ? `flex w-full items-center ${sidebarCollapsed ? "lg:justify-center" : "justify-between"} border border-primary/40 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground`
                   : `flex w-full items-center ${sidebarCollapsed ? "lg:justify-center" : "justify-between"} rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground`;
-                const inner = <><span className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? "lg:justify-center" : ""}`}><Icon className="size-[16px] shrink-0" /><span className={sidebarCollapsed ? "lg:hidden" : ""}>{item.label}</span></span>{(hasSubmenu || item.label === "Help") && <ChevronRight className={`size-4 transition-transform ${sidebarCollapsed ? "lg:hidden" : ""} ${expanded ? "rotate-90" : ""}`} />}{false && <ChevronRight className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} />}</>;
+                const inner = <><span className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? "lg:justify-center" : ""}`}><Icon className="size-[16px] shrink-0" /><span className={sidebarCollapsed ? "lg:hidden" : ""}>{item.label}</span></span>{(hasSubmenu || item.label === "Help") && <ChevronRight className={`size-4 transition-transform ${sidebarCollapsed ? "lg:hidden" : ""} ${expanded ? "rotate-90" : ""}`} />}</>;
                 return (
                   <div key={item.label}>
                     {item.path
