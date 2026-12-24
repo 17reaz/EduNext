@@ -1748,6 +1748,63 @@ export type Database = {
         }
         Relationships: []
       }
+      school_invitations: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          employee_code: string
+          expires_at: string
+          full_name: string
+          id: string
+          invited_by: string
+          invited_user_id: string | null
+          role_id: string
+          school_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          employee_code: string
+          expires_at?: string
+          full_name: string
+          id?: string
+          invited_by: string
+          invited_user_id?: string | null
+          role_id: string
+          school_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          employee_code?: string
+          expires_at?: string
+          full_name?: string
+          id?: string
+          invited_by?: string
+          invited_user_id?: string | null
+          role_id?: string
+          school_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_invitations_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_memberships: {
         Row: {
           id: string
@@ -2697,6 +2754,15 @@ export type Database = {
         }
         Returns: string
       }
+      get_invitable_school_roles: {
+        Args: { p_school_id: string }
+        Returns: {
+          description: string
+          is_system: boolean
+          role_id: string
+          role_name: string
+        }[]
+      }
       get_my_school_permissions: {
         Args: { p_school_id: string }
         Returns: {
@@ -2716,6 +2782,19 @@ export type Database = {
       get_school_dashboard_stats: {
         Args: { p_school_id: string }
         Returns: Json
+      }
+      get_school_invitations: {
+        Args: { p_school_id: string }
+        Returns: {
+          created_at: string
+          email: string
+          employee_code: string
+          expires_at: string
+          full_name: string
+          id: string
+          role_name: string
+          status: string
+        }[]
       }
       get_school_staff: {
         Args: { p_school_id: string }
@@ -2760,16 +2839,28 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
-      provision_invited_school_member: {
-        Args: {
-          p_employee_code: string
-          p_full_name: string
-          p_role_name: string
-          p_school_id: string
-          p_user_id: string
-        }
-        Returns: string
-      }
+      provision_invited_school_member:
+        | {
+            Args: {
+              p_employee_code: string
+              p_full_name: string
+              p_invited_by: string
+              p_role_id: string
+              p_school_id: string
+              p_user_id: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_employee_code: string
+              p_full_name: string
+              p_role_name: string
+              p_school_id: string
+              p_user_id: string
+            }
+            Returns: string
+          }
       register_student_document: {
         Args: {
           p_document_type: string
@@ -2781,6 +2872,10 @@ export type Database = {
           p_student_id: string
         }
         Returns: string
+      }
+      revoke_school_invitation: {
+        Args: { p_invitation_id: string }
+        Returns: boolean
       }
       save_school_student: {
         Args: {
