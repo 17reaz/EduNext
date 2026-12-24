@@ -29,7 +29,7 @@ Deno.serve(async (request: Request) => {
     const note = typeof body.note === "string" ? body.note.slice(0, 500) : null;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return reply({ success: false, error: "A valid recharge request is required." }, 400);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { error } = await admin.rpc("sms_approve_recharge", { p_request_id: requestId, p_approve: approve, p_review_note: note });
+    const { error } = await admin.rpc("sms_approve_recharge", { p_request_id: requestId, p_approve: approve, p_review_note: note, p_reviewed_by: authData.user.id });
     if (error) return reply({ success: false, error: error.message }, 400);
     return reply({ success: true, message: approve ? "Recharge approved." : "Recharge rejected." });
   } catch (error) {
