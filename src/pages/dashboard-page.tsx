@@ -19,6 +19,7 @@ import EmailPage from "@/pages/email-page";
 import StudentsPage from "@/pages/students-page";
 import StaffPage from "@/pages/staff-page";
 import AcademicCorePage from "@/features/academic/pages/academic-core-page";
+import AcademicWorkspacePage from "@/features/academic/pages/academic-workspace-page";
 import SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
 import SchoolBillingPage from "@/features/billing/pages/school-billing-page";
 import AssessmentPage from "@/features/assessment/pages/assessment-page";
@@ -277,7 +278,7 @@ export default function DashboardPage() {
 
 
         <main className={`mx-auto space-y-6 p-4 sm:p-6 lg:p-8 ${wideContent ? "max-w-none" : "max-w-7xl"}`}>
-          {modulePage?.module.slug === "library" && modulePage.page.slug === "nctb" ? <NctbPage /> : isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : isEmailPage ? <EmailPage schoolId={selectedSchoolId} /> : isSaasBillingPage ? <SchoolBillingPage schoolId={selectedSchoolId} /> : isAssessmentPage ? <AssessmentPage schoolId={selectedSchoolId} /> : operationsTab ? <SchoolOperationsPage key={operationsTab} schoolId={selectedSchoolId} initialTab={operationsTab} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
+          {modulePage?.module.slug === "library" && modulePage.page.slug === "nctb" ? <NctbPage /> : isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : isEmailPage ? <EmailPage schoolId={selectedSchoolId} /> : isSaasBillingPage ? <SchoolBillingPage schoolId={selectedSchoolId} /> : isAssessmentPage ? <AssessmentPage schoolId={selectedSchoolId} /> : operationsTab ? <SchoolOperationsPage key={operationsTab} schoolId={selectedSchoolId} initialTab={operationsTab} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "academic" ? <AcademicWorkspacePage schoolId={selectedSchoolId} pageSlug={modulePage.page.slug} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>
