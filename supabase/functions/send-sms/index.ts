@@ -67,8 +67,17 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ success: true, log_id: reservedLogId, sms_units: units, message: providerResult.response ?? "SMS request accepted by the provider. Delivery is not yet confirmed." });
   } catch (error) {
     // A network timeout or malformed gateway response has an unknown delivery outcome.
-    // Keep the reservation in processing for reconciliation instead of refunding a possibly delivered SMS.
-    console.error("SMS gateway error:", error instanceof Error ? error.message : "Unknown error", reservedLogId ? `Log: ${reservedLogId}` : "");
-    return jsonResponse({ success: false, error: "SMS service response is uncertain. The request is marked for review; contact support before retrying." }, 502);
+    // Move the reservation into an explicit review queue; never refund an uncertain delivery.
+    const errorMessage = error instanceof Error ? error.message : "Unknown gateway error";
+    if (reservedLogId && url && serviceKey) {
+      const recoveryClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error: reviewError } = await recoveryClient.rpc("sms_mark_send_review", {
+        p_log_id: reservedLogId,
+        p_provider_response: errorMessage,
+      });
+      if (reviewError) console.error("Unable to mark SMS for reconciliation:", reviewError.message);
+    }
+    console.error("SMS gateway error:", errorMessage, reservedLogId ? `Log: ${reservedLogId}` : "");
+    return jsonResponse({ success: false, error: "SMS service response is uncertain. It has been sent for administrator review; do not retry until the outcome is confirmed." }, 502);
   }
 });
