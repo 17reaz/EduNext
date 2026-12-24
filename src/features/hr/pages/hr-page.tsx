@@ -38,7 +38,8 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
     client.from("hr_employee_profiles").select("*").eq("school_id",schoolId).limit(100),
     client.from("hr_profile_update_requests").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
     client.from("hr_payroll_entries").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
-    client.from("hr_schedule_overrides").select("*").eq("school_id",schoolId).order("override_date",{ascending:false}).limit(100),\n    client.from("hr_work_schedules").select("*").eq("school_id",schoolId).order("name"),
+    client.from("hr_schedule_overrides").select("*").eq("school_id",schoolId).order("override_date",{ascending:false}).limit(100),
+    client.from("hr_work_schedules").select("*").eq("school_id",schoolId).order("name"),
     client.from("hr_leave_types").select("*").eq("school_id",schoolId).eq("is_active",true).order("name"),
     client.from("hr_payroll_periods").select("*").eq("school_id",schoolId).order("period_start",{ascending:false}).limit(50)
    ]);
