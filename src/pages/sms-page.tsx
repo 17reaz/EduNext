@@ -7,6 +7,20 @@ type Row = { id: string; created_at: string; status: string; requested_credits?:
 const field = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 const date = (s: string) => new Date(s).toLocaleString("en-BD", { dateStyle: "medium", timeStyle: "short" });
 const money = (n: number) => new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" }).format(n);
+type DbError = { message: string };
+type QueryResult<T> = { data: T | null; error: DbError | null };
+type SelectQuery<T> = {
+  eq: (column: string, value: string) => SelectQuery<T>;
+  order: (column: string, options: { ascending: boolean }) => SelectQuery<T>;
+  limit: (count: number) => Promise<QueryResult<T[]>>;
+  maybeSingle: () => Promise<QueryResult<T>>;
+};
+type DbTable = {
+  select: <T = unknown>(columns: string) => SelectQuery<T>;
+  insert: (values: Record<string, unknown>) => Promise<{ error: DbError | null }>;
+};
+type DbClient = { from: (table: string) => DbTable };
+const db = supabase as unknown as DbClient;
 
 export default function SmsPage({ schoolId }: { schoolId: string }) {
   const { user } = useAuth();
@@ -22,16 +36,16 @@ export default function SmsPage({ schoolId }: { schoolId: string }) {
     try {
       const db=supabase as any;
       const [w,l,r]=await Promise.all([
-        db.from("sms_wallets").select("credit_balance").eq("school_id",schoolId).maybeSingle(),
-        db.from("sms_delivery_logs").select("id,created_at,status,recipient,message,sms_units,provider_response").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(50),
-        db.from("sms_recharge_requests").select("id,created_at,status,requested_credits,amount_bdt,payment_method").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(30)
+        db.from("sms_wallets").select<{credit_balance:number}>("credit_balance").eq("school_id",schoolId).maybeSingle(),
+        db.from("sms_delivery_logs").select<Row>("id,created_at,status,recipient,message,sms_units,provider_response").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(50),
+        db.from("sms_recharge_requests").select<Row>("id,created_at,status,requested_credits,amount_bdt,payment_method").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(30)
       ]);
       if(w.error)throw w.error;if(l.error)throw l.error;if(r.error)throw r.error;
       setCredits(Number(w.data?.credit_balance??0));setLogs(l.data??[]);setRequests(r.data??[]);
     } catch(e){setFeedback({error:true,text:e instanceof Error?e.message:"Unable to load SMS wallet."});}
     finally{setLoading(false);}
   },[schoolId]);
-  useEffect(()=>{void load();},[load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes remote wallet data.\n  useEffect(()=>{void load();},[load]);
   async function send(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setFeedback(null);const to=phone.replace(/[ -]/g,"");
     if(!/^01[3-9][0-9]{8}$/.test(to)){setFeedback({error:true,text:"Enter a valid Bangladesh mobile number."});return;}
@@ -45,7 +59,7 @@ export default function SmsPage({ schoolId }: { schoolId: string }) {
   async function recharge(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setBusy(true);setFeedback(null);
     try{if(!user)throw new Error("Please sign in again.");
-      const {error}=await (supabase as any).from("sms_recharge_requests").insert({school_id:schoolId,requested_credits:Number(units),amount_bdt:Number(amount),payment_method:method,transaction_id:trx.trim(),payer_number:payer.trim()||null,note:note.trim()||null,created_by:user.id});
+      const {error}=await db.from("sms_recharge_requests").insert({school_id:schoolId,requested_credits:Number(units),amount_bdt:Number(amount),payment_method:method,transaction_id:trx.trim(),payer_number:payer.trim()||null,note:note.trim()||null,created_by:user.id});
       if(error)throw error;setFeedback({error:false,text:"Recharge request submitted. Credits will be added after EduNex Super Admin verifies the payment."});
       setTrx("");setPayer("");setNote("");setAmount("");setTab("reports");await load();
     }catch(e){setFeedback({error:true,text:e instanceof Error?e.message:"Unable to submit recharge request."});}
