@@ -46,7 +46,9 @@ export default function AdmissionPage({ schoolId }: { schoolId: string }) {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase custom schema client is registered at runtime.
   const admission=(supabase as any).schema("admission");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase custom schema client is registered at runtime.
   const academics=(supabase as any).schema("academics");
 
   const load=useCallback(async()=>{
@@ -68,7 +70,7 @@ export default function AdmissionPage({ schoolId }: { schoolId: string }) {
     setClasses(cl.data??[]);setSessions(se.data??[]);setSubjects(su.data??[]);
     if(st.data)setSettings({admission_open:st.data.admission_open,application_fee:String(st.data.application_fee??0),academic_session_id:st.data.academic_session_id??"",instructions:st.data.instructions??""});
     setLoading(false);
-  },[schoolId]);
+  },[schoolId,admission,academics]);
   useEffect(()=>{void load();},[load]);
 
   const filtered=useMemo(()=>applicants.filter(a=>{
