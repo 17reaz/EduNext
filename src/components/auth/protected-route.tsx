@@ -1,12 +1,13 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/auth-context";
+import AppLoadingSkeleton from "@/components/layout/app-loading-skeleton";
 
 export default function ProtectedRoute() {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
-    return <main className="grid min-h-screen place-items-center text-sm text-muted-foreground">Checking session...</main>;
+    return <AppLoadingSkeleton />;
   }
 
   if (!user) {
