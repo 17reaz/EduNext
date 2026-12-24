@@ -92,15 +92,15 @@ export default function AdmissionPage({ schoolId }: { schoolId: string }) {
   async function saveApplicant(e:FormEvent){
     e.preventDefault();setSaving(true);setError("");setNotice("");
     const payload={...applicantForm,date_of_birth:applicantForm.date_of_birth||null,gender:applicantForm.gender||null,father_name:applicantForm.father_name||null,mother_name:applicantForm.mother_name||null,guardian_name:applicantForm.guardian_name||null,guardian_phone:applicantForm.guardian_phone||null,applicant_phone:applicantForm.applicant_phone||null,applicant_email:applicantForm.applicant_email||null,present_address:applicantForm.present_address||null,previous_school:applicantForm.previous_school||null,applied_class_id:applicantForm.applied_class_id||null,applied_session_id:applicantForm.applied_session_id||null,application_fee:Number(applicantForm.application_fee)||0,remarks:applicantForm.remarks||null};
-    let result;
-    if(editingApplicant) result=await admission.from("applicants").update(payload).eq("id",editingApplicant).eq("school_id",schoolId);
-    else {
-      const number=await admission.rpc("generate_applicant_number",{p_school_id:schoolId});
-      if(number.error){setSaving(false);setError(number.error.message);return;}
-      result=await admission.from("applicants").insert({...payload,school_id:schoolId,applicant_no:number.data,status:"submitted"});
+    if(editingApplicant) {
+      const {error:saveError}=await admission.from("applicants").update(payload).eq("id",editingApplicant).eq("school_id",schoolId);
+      setSaving(false);
+      if(saveError){setError(saveError.message);return;}
+    } else {
+      const {error:createError}=await admission.rpc("create_school_applicant",{p_school_id:schoolId,p_payload:payload});
+      setSaving(false);
+      if(createError){setError(createError.message);return;}
     }
-    setSaving(false);
-    if(result.error){setError(result.error.message);return;}
     setNotice(editingApplicant?"Applicant updated.":"Application received and applicant number generated.");
     setShowApplicantForm(false);setEditingApplicant(null);setApplicantForm(emptyApplicant);await load();
   }
