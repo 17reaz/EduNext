@@ -6,6 +6,12 @@ export async function listSchoolStaff(schoolId:string):Promise<StaffMember[]>{co
 export async function createSchoolStaff(input:{schoolId:string;employeeCode:string;fullName:string;designation?:string;phone?:string;joiningDate?:string}):Promise<string>{const {data,error}=await supabase.rpc("create_school_staff",{p_school_id:input.schoolId,p_employee_code:input.employeeCode.trim(),p_full_name:input.fullName.trim(),p_designation:input.designation?.trim()||undefined,p_phone:input.phone?.trim()||undefined,p_joining_date:input.joiningDate||undefined});if(error)throw error;return data as string}
 export async function listSchoolRoles(id:string):Promise<SchoolRole[]>{const {data,error}=await supabase.rpc("get_invitable_school_roles",{p_school_id:id});if(error)throw error;return(data??[]) as SchoolRole[]}
 export async function listSchoolInvitations(id:string):Promise<SchoolInvitation[]>{const {data,error}=await supabase.rpc("get_school_invitations",{p_school_id:id});if(error)throw error;return(data??[]) as SchoolInvitation[]}
-export async function inviteSchoolStaff(x:{schoolId:string;email:string;fullName:string;employeeCode:string;roleId:string}){const {data,error}=await supabase.functions.invoke("invite-school-member",{body:{action:"invite",school_id:x.schoolId,email:x.email.trim().toLowerCase(),full_name:x.fullName.trim(),employee_code:x.employeeCode.trim(),role_id:x.roleId}});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
+export async function inviteSchoolStaff(x:{schoolId:string;email:string;fullName:string;employeeCode:string;roleId?:string;roleName?:string}){
+ let roleId=x.roleId;
+ if(!roleId){const roles=await listSchoolRoles(x.schoolId);roleId=roles.find(r=>r.role_name.toLowerCase()===(x.roleName??"Staff").toLowerCase())?.role_id;}
+ if(!roleId)throw new Error("Selected school role is unavailable.");
+ const {data,error}=await supabase.functions.invoke("invite-school-member",{body:{action:"invite",school_id:x.schoolId,email:x.email.trim().toLowerCase(),full_name:x.fullName.trim(),employee_code:x.employeeCode.trim(),role_id:roleId}});
+ if(error)throw error;if(data?.error)throw new Error(data.error);return data;
+}
 export async function resendSchoolInvitation(schoolId:string,id:string){const {data,error}=await supabase.functions.invoke("invite-school-member",{body:{action:"resend",school_id:schoolId,invitation_id:id}});if(error)throw error;if(data?.error)throw new Error(data.error)}
 export async function revokeSchoolInvitation(id:string){const {error}=await supabase.rpc("revoke_school_invitation",{p_invitation_id:id});if(error)throw error}

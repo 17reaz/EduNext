@@ -26,6 +26,7 @@ import AssessmentPage from "@/features/assessment/pages/assessment-page";
 import AppTopbar from "@/components/layout/app-topbar";
 import NctbPage from "@/pages/nctb-page";
 import UsersPage from "@/features/acl-system/pages/users-page";
+import AcceptInvitationPage from "@/pages/accept-invitation-page";
 
 interface DashboardStats {
   students: number;

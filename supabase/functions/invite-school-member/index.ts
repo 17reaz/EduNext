@@ -13,6 +13,8 @@ Deno.serve(async(req:Request)=>{
   const {data:u,error:ue}=await caller.auth.getUser(auth.slice(7));
   if(ue||!u.user)return reply({error:"Invalid session"},401);
   const b=await req.json(),school=String(b.school_id??""),action=String(b.action??"invite");
+  const origin=req.headers.get("Origin");
+  const redirectTo=Deno.env.get("INVITE_REDIRECT_URL")??(origin?new URL("/accept-invitation",origin).toString():undefined);
   if(!school)return reply({error:"School is required"},400);
   const {data:allowed,error:pe}=await caller.rpc("can_manage_school_members",{p_school_id:school});
   if(pe||allowed!==true)return reply({error:"You cannot manage school invitations"},403);
@@ -22,7 +24,7 @@ Deno.serve(async(req:Request)=>{
    if(error)return reply({error:"Unable to verify invitation"},400);
    const row=(rows??[]).find((x:{id:string;status:string})=>x.id===String(b.invitation_id)&&x.status==="pending");
    if(!row)return reply({error:"Pending invitation not found or expired"},404);
-   const {data:link,error:le}=await admin.auth.admin.generateLink({type:"invite",email:row.email,options:{data:{full_name:row.full_name}}});
+   const {data:link,error:le}=await admin.auth.admin.generateLink({type:"invite",email:row.email,options:{data:{full_name:row.full_name},...(redirectTo?{redirectTo}:{})}});
    if(le||!link.properties?.action_link)return reply({error:le?.message??"Could not generate invitation link"},400);
    const key=Deno.env.get("RESEND_API_KEY");
    if(!key)return reply({error:"Resend is not configured for invitation delivery"},500);
@@ -35,7 +37,7 @@ Deno.serve(async(req:Request)=>{
   if(!email||!name||!code||!roleId||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"Valid email, name, employee ID and role are required"},400);
   const {data:roles,error:re}=await caller.rpc("get_invitable_school_roles",{p_school_id:school});
   if(re||!(roles??[]).some((r:{role_id:string})=>r.role_id===roleId))return reply({error:"Selected role is not available"},403);
-  const {data:invite,error:ie}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:name},...(Deno.env.get("INVITE_REDIRECT_URL")?{redirectTo:Deno.env.get("INVITE_REDIRECT_URL")}:{})});
+  const {data:invite,error:ie}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:name},...(redirectTo?{redirectTo}:{})});
   if(ie||!invite.user)return reply({error:ie?.message??"Unable to send invitation"},400);
   const {error:provisionError}=await admin.rpc("provision_invited_school_member",{p_school_id:school,p_user_id:invite.user.id,p_full_name:name,p_employee_code:code,p_role_id:roleId,p_invited_by:u.user.id});
   if(provisionError){await admin.auth.admin.deleteUser(invite.user.id);return reply({error:"Invitation setup failed; no school membership was created"},400);}
