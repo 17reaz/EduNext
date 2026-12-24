@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, CornerDownLeft, LayoutGrid, Search, UserRound, X } from "lucide-react";
 import { SCHOOL_MODULES } from "@/config/school-modules";
 
@@ -86,7 +87,7 @@ export default function ControlCenter() {
         <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground xl:inline-flex">Ctrl K</kbd>
       </button>
 
-      {open && (
+      {open && createPortal((
         <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/35 px-2 pt-[8vh] backdrop-blur-[2px] sm:px-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-label="Control center" className="flex max-h-[84vh] w-full max-w-[840px] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl">
             <div className="border-b px-4 pb-3 pt-4 sm:px-5">
@@ -149,7 +150,7 @@ export default function ControlCenter() {
             </footer>
           </section>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }
