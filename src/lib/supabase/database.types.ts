@@ -1748,6 +1748,63 @@ export type Database = {
         }
         Relationships: []
       }
+      school_invitations: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          employee_code: string
+          expires_at: string
+          full_name: string
+          id: string
+          invited_by: string
+          invited_user_id: string | null
+          role_id: string
+          school_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          employee_code: string
+          expires_at?: string
+          full_name: string
+          id?: string
+          invited_by: string
+          invited_user_id?: string | null
+          role_id: string
+          school_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          employee_code?: string
+          expires_at?: string
+          full_name?: string
+          id?: string
+          invited_by?: string
+          invited_user_id?: string | null
+          role_id?: string
+          school_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_invitations_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_memberships: {
         Row: {
           id: string
@@ -2340,269 +2397,6 @@ export type Database = {
       [_ in never]: never
     }
   }
-  platform: {
-    Tables: {
-      audit_logs: {
-        Row: {
-          action: string
-          actor_id: string | null
-          created_at: string | null
-          entity_id: string | null
-          entity_type: string | null
-          id: string
-          metadata: Json | null
-          school_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          actor_id?: string | null
-          created_at?: string | null
-          entity_id?: string | null
-          entity_type?: string | null
-          id?: string
-          metadata?: Json | null
-          school_id?: string | null
-        }
-        Update: {
-          action?: string
-          actor_id?: string | null
-          created_at?: string | null
-          entity_id?: string | null
-          entity_type?: string | null
-          id?: string
-          metadata?: Json | null
-          school_id?: string | null
-        }
-        Relationships: []
-      }
-      billing_transactions: {
-        Row: {
-          amount: number
-          billing_months: number | null
-          created_at: string | null
-          id: string
-          paid_at: string | null
-          payment_method: string | null
-          payment_note: string | null
-          payment_reference: string | null
-          plan_id: string | null
-          reviewed_at: string | null
-          reviewed_by: string | null
-          school_id: string
-          status: string | null
-          subscription_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          amount: number
-          billing_months?: number | null
-          created_at?: string | null
-          id?: string
-          paid_at?: string | null
-          payment_method?: string | null
-          payment_note?: string | null
-          payment_reference?: string | null
-          plan_id?: string | null
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          school_id: string
-          status?: string | null
-          subscription_id?: string | null
-        }
-        Update: {
-          amount?: number
-          billing_months?: number | null
-          created_at?: string | null
-          id?: string
-          paid_at?: string | null
-          payment_method?: string | null
-          payment_note?: string | null
-          payment_reference?: string | null
-          plan_id?: string | null
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          school_id?: string
-          status?: string | null
-          subscription_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "billing_transactions_plan_id_fkey"
-            columns: ["plan_id"]
-            isOneToOne: false
-            referencedRelation: "subscription_plans"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "billing_transactions_subscription_id_fkey"
-            columns: ["subscription_id"]
-            isOneToOne: false
-            referencedRelation: "subscriptions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      platform_admins: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
-      subscription_plans: {
-        Row: {
-          billing_cycle: string
-          created_at: string
-          description: string | null
-          features: Json | null
-          id: string
-          is_active: boolean | null
-          name: string
-          price: number
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          billing_cycle?: string
-          created_at?: string
-          description?: string | null
-          features?: Json | null
-          id?: string
-          is_active?: boolean | null
-          name: string
-          price?: number
-          updated_at?: string
-        }
-        Update: {
-          billing_cycle?: string
-          created_at?: string
-          description?: string | null
-          features?: Json | null
-          id?: string
-          is_active?: boolean | null
-          name?: string
-          price?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      subscriptions: {
-        Row: {
-          cancelled_at: string | null
-          expires_at: string | null
-          grace_period_ends_at: string | null
-          id: string
-          plan_id: string
-          school_id: string
-          started_at: string | null
-          status: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          cancelled_at?: string | null
-          expires_at?: string | null
-          grace_period_ends_at?: string | null
-          id?: string
-          plan_id: string
-          school_id: string
-          started_at?: string | null
-          status?: string | null
-          updated_at?: string
-        }
-        Update: {
-          cancelled_at?: string | null
-          expires_at?: string | null
-          grace_period_ends_at?: string | null
-          id?: string
-          plan_id?: string
-          school_id?: string
-          started_at?: string | null
-          status?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "subscriptions_plan_id_fkey"
-            columns: ["plan_id"]
-            isOneToOne: false
-            referencedRelation: "subscription_plans"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      approve_billing_transaction: {
-        Args: { p_transaction_id: string }
-        Returns: string
-      }
-      get_school_entitlements: { Args: { p_school_id: string }; Returns: Json }
-      reject_billing_transaction: {
-        Args: { p_reason?: string; p_transaction_id: string }
-        Returns: undefined
-      }
-      request_renewal: {
-        Args: {
-          p_billing_months: number
-          p_payment_method: string
-          p_payment_note?: string
-          p_payment_reference?: string
-          p_plan_id: string
-          p_school_id: string
-        }
-        Returns: string
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
-  private: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      can_create_school_resource: {
-        Args: { p_resource: string; p_school_id: string }
-        Returns: boolean
-      }
-      has_school_permission: {
-        Args: { p_permission_key: string; p_school_id: string }
-        Returns: boolean
-      }
-      is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
-      is_school_member: { Args: { target_school_id: string }; Returns: boolean }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       school_directory: {
@@ -2697,6 +2491,15 @@ export type Database = {
         }
         Returns: string
       }
+      get_invitable_school_roles: {
+        Args: { p_school_id: string }
+        Returns: {
+          description: string
+          is_system: boolean
+          role_id: string
+          role_name: string
+        }[]
+      }
       get_my_school_permissions: {
         Args: { p_school_id: string }
         Returns: {
@@ -2716,6 +2519,19 @@ export type Database = {
       get_school_dashboard_stats: {
         Args: { p_school_id: string }
         Returns: Json
+      }
+      get_school_invitations: {
+        Args: { p_school_id: string }
+        Returns: {
+          created_at: string
+          email: string
+          employee_code: string
+          expires_at: string
+          full_name: string
+          id: string
+          role_name: string
+          status: string
+        }[]
       }
       get_school_staff: {
         Args: { p_school_id: string }
@@ -2760,16 +2576,28 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
-      provision_invited_school_member: {
-        Args: {
-          p_employee_code: string
-          p_full_name: string
-          p_role_name: string
-          p_school_id: string
-          p_user_id: string
-        }
-        Returns: string
-      }
+      provision_invited_school_member:
+        | {
+            Args: {
+              p_employee_code: string
+              p_full_name: string
+              p_invited_by: string
+              p_role_id: string
+              p_school_id: string
+              p_user_id: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_employee_code: string
+              p_full_name: string
+              p_role_name: string
+              p_school_id: string
+              p_user_id: string
+            }
+            Returns: string
+          }
       register_student_document: {
         Args: {
           p_document_type: string
@@ -2781,6 +2609,10 @@ export type Database = {
           p_student_id: string
         }
         Returns: string
+      }
+      revoke_school_invitation: {
+        Args: { p_invitation_id: string }
+        Returns: boolean
       }
       save_school_student: {
         Args: {
@@ -3106,12 +2938,6 @@ export const Constants = {
     Enums: {},
   },
   people: {
-    Enums: {},
-  },
-  platform: {
-    Enums: {},
-  },
-  private: {
     Enums: {},
   },
   public: {

@@ -1,91 +1,44 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
-Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
-
-  const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return jsonResponse({ error: "Authentication required" }, 401);
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return jsonResponse({ error: "Server configuration is incomplete" }, 500);
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return reply({error:"Method not allowed"},405);
+ const auth=req.headers.get("Authorization");
+ if(!auth?.startsWith("Bearer "))return reply({error:"Authentication required"},401);
+ const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!url||!anon||!secret)return reply({error:"Server configuration is incomplete"},500);
+ try{
+  const caller=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:u,error:ue}=await caller.auth.getUser(auth.slice(7));
+  if(ue||!u.user)return reply({error:"Invalid session"},401);
+  const b=await req.json(),school=String(b.school_id??""),action=String(b.action??"invite");
+  if(!school)return reply({error:"School is required"},400);
+  const {data:allowed,error:pe}=await caller.rpc("can_manage_school_members",{p_school_id:school});
+  if(pe||allowed!==true)return reply({error:"You cannot manage school invitations"},403);
+  const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
+  if(action==="resend"){
+   const {data:rows,error}=await caller.rpc("get_school_invitations",{p_school_id:school});
+   if(error)return reply({error:"Unable to verify invitation"},400);
+   const row=(rows??[]).find((x:{id:string;status:string})=>x.id===String(b.invitation_id)&&x.status==="pending");
+   if(!row)return reply({error:"Pending invitation not found or expired"},404);
+   const {data:link,error:le}=await admin.auth.admin.generateLink({type:"invite",email:row.email,options:{data:{full_name:row.full_name}}});
+   if(le||!link.properties?.action_link)return reply({error:le?.message??"Could not generate invitation link"},400);
+   const key=Deno.env.get("RESEND_API_KEY");
+   if(!key)return reply({error:"Resend is not configured for invitation delivery"},500);
+   const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({from:Deno.env.get("EMAIL_FROM")??"EduNex <no-reply@no-reply.reaz.shop>",to:[row.email],subject:"Your EduNex school invitation",html:`<p>Hello ${String(row.full_name).replace(/[&<>"]/g,"")},</p><p>You have been invited to join a school on EduNex.</p><p><a href="${link.properties.action_link}">Accept invitation and set up your account</a></p>`}),signal:AbortSignal.timeout(20000)});
+   if(!mail.ok)return reply({error:"Email provider could not send the invitation"},502);
+   return reply({resent:true,email:row.email});
   }
-
-  try {
-    const token = authorization.slice("Bearer ".length);
-    const callerClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: authData, error: authError } = await callerClient.auth.getUser(token);
-    if (authError || !authData.user) return jsonResponse({ error: "Invalid session" }, 401);
-
-    const body = await request.json();
-    const schoolId = String(body.school_id ?? "");
-    const email = String(body.email ?? "").trim().toLowerCase();
-    const fullName = String(body.full_name ?? "").trim();
-    const employeeCode = String(body.employee_code ?? "").trim();
-    const roleName = String(body.role_name ?? "Staff").trim();
-    if (!schoolId || !email || !fullName || !employeeCode || !["Admin", "Staff"].includes(roleName) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return jsonResponse({ error: "A valid email, full name and school are required" }, 400);
-    }
-
-    const { data: allowed, error: permissionError } = await callerClient.rpc(
-      "can_manage_school_members", { p_school_id: schoolId },
-    );
-    if (permissionError || allowed !== true) {
-      return jsonResponse({ error: "You do not have permission to invite staff to this school" }, 403);
-    }
-
-    if (roleName === "Admin") {
-      const { data: canAssign, error: assignError } = await callerClient.rpc(
-        "can_assign_school_roles", { p_school_id: schoolId },
-      );
-      if (assignError || canAssign !== true) {
-        return jsonResponse({ error: "Only the school owner can invite an Admin" }, 403);
-      }
-    }
-
-    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
-      email, { data: { full_name: fullName } },
-    );
-    if (inviteError || !inviteData.user) {
-      return jsonResponse({ error: inviteError?.message ?? "Unable to send invitation" }, 400);
-    }
-
-    const { error: provisionError } = await adminClient.rpc("provision_invited_school_member", {
-      p_school_id: schoolId,
-      p_user_id: inviteData.user.id,
-      p_full_name: fullName,
-      p_employee_code: employeeCode,
-      p_role_name: roleName,
-    });
-    if (provisionError) {
-      return jsonResponse({
-        error: "Invitation was sent, but school membership setup failed. Contact support before retrying.",
-      }, 500);
-    }
-    return jsonResponse({ invited: true, email });
-  } catch (error) {
-    return jsonResponse({ error: error instanceof Error ? error.message : "Unexpected server error" }, 500);
-  }
+  if(action!=="invite")return reply({error:"Unsupported action"},400);
+  const email=String(b.email??"").trim().toLowerCase(),name=String(b.full_name??"").trim(),code=String(b.employee_code??"").trim(),roleId=String(b.role_id??"");
+  if(!email||!name||!code||!roleId||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"Valid email, name, employee ID and role are required"},400);
+  const {data:roles,error:re}=await caller.rpc("get_invitable_school_roles",{p_school_id:school});
+  if(re||!(roles??[]).some((r:{role_id:string})=>r.role_id===roleId))return reply({error:"Selected role is not available"},403);
+  const {data:invite,error:ie}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:name},...(Deno.env.get("INVITE_REDIRECT_URL")?{redirectTo:Deno.env.get("INVITE_REDIRECT_URL")}:{})});
+  if(ie||!invite.user)return reply({error:ie?.message??"Unable to send invitation"},400);
+  const {error:provisionError}=await admin.rpc("provision_invited_school_member",{p_school_id:school,p_user_id:invite.user.id,p_full_name:name,p_employee_code:code,p_role_id:roleId,p_invited_by:u.user.id});
+  if(provisionError){await admin.auth.admin.deleteUser(invite.user.id);return reply({error:"Invitation setup failed; no school membership was created"},400);}
+  return reply({invited:true,email});
+ }catch(e){return reply({error:e instanceof Error?e.message:"Unexpected server error"},500);}
 });
