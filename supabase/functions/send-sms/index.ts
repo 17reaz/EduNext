@@ -9,7 +9,7 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 function getSmsUnits(message: string) {
-  const unicode = /[^\u0000-\u007f]/.test(message);
+  const unicode = Array.from(message).some((character) => character.charCodeAt(0) > 127);
   const single = unicode ? 70 : 160;
   const multipart = unicode ? 67 : 153;
   return message.length <= single ? 1 : Math.ceil(message.length / multipart);
