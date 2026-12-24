@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowDownToLine, CalendarDays, Check, ChevronDown, CircleDollarSign, ClipboardList, FileText, Plus, RefreshCw, Search, Users, X } from "lucide-react";
+import { CalendarDays, CircleDollarSign, ClipboardList, FileText, Plus, RefreshCw, Search, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 
 type Applicant = {
