@@ -77,3 +77,17 @@ USING (private.is_school_member(school_id) AND (private.has_school_permission(sc
 
 COMMENT ON TABLE discipline.student_inspections IS 'School-scoped weekly student bag, uniform, ID-card and grooming inspections.';
 COMMENT ON TABLE discipline.parent_contacts IS 'School-scoped history of parent/guardian contact and follow-up related to student discipline.';
+
+-- Permit students to be selected as references from the three Discipline workflows.
+DROP POLICY IF EXISTS discipline_student_reference_select ON people.students;
+CREATE POLICY discipline_student_reference_select ON people.students
+FOR SELECT TO authenticated
+USING (
+  private.is_school_member(school_id)
+  AND (
+    private.has_school_permission(school_id,'discipline.incident_reports.view')
+    OR private.has_school_permission(school_id,'discipline.weekly_bag_uniform_check.view')
+    OR private.has_school_permission(school_id,'discipline.parent_communications.view')
+    OR private.has_school_permission(school_id,'discipline.manage.manage')
+  )
+);
