@@ -33,11 +33,7 @@ function SchoolDirectory() {
   useEffect(() => {
     async function fetchSchools() {
       try {
-        const { data, error: queryError } = await supabase
-          .from("school_directory")
-          .select("*")
-          .eq("is_published", true)
-          .order("created_at", { ascending: false });
+        const { data, error: queryError } = await supabase.from("school_directory").select("*").eq("is_published", true).order("created_at", { ascending: false });
         if (queryError) throw queryError;
         setSchools(data ?? []);
         setError(null);
@@ -53,10 +49,7 @@ function SchoolDirectory() {
   const filteredSchools = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return schools;
-    return schools.filter((school) =>
-      [school.school_name, school.slug, school.address, school.description]
-        .some((value) => value?.toLowerCase().includes(query)),
-    );
+    return schools.filter((school) => [school.school_name, school.slug, school.address, school.description].some((value) => value?.toLowerCase().includes(query)));
   }, [schools, searchQuery]);
 
   function retryLoading() {
@@ -65,179 +58,90 @@ function SchoolDirectory() {
     setRetryCount((count) => count + 1);
   }
 
+  const featuredSchool = filteredSchools[0];
+  const otherSchools = filteredSchools.slice(1);
+
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-950 dark:bg-background dark:text-foreground">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl dark:border-border dark:bg-background/85">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="group flex items-center gap-3" aria-label="EduNex home">
-            <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
-              <GraduationCap className="size-6" strokeWidth={2.2} />
-            </span>
-            <span>
-              <span className="block text-lg font-bold tracking-tight">EduNex</span>
-              <span className="block text-[10px] font-semibold tracking-[0.2em] text-muted-foreground">SCHOOL NETWORK</span>
-            </span>
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
+        <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-5 sm:px-8">
+          <Link to="/" className="flex items-center gap-2 text-xl font-bold tracking-tight" aria-label="EduNex home">
+            <span className="grid size-9 place-items-center rounded-lg bg-blue-600 text-white"><GraduationCap className="size-5" /></span>EduNex
           </Link>
-          <nav className="flex items-center gap-2">
-            <Link to="/" className="hidden rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground sm:inline-flex">Home</Link>
-            <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground">Sign in</Link>
-            <Link to="/app" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">
-              Open ERP <ArrowUpRight className="size-4" />
-            </Link>
+          <nav className="flex items-center gap-1.5 text-sm">
+            <Link to="/" className="hidden rounded-md px-3 py-2 text-muted-foreground transition hover:bg-muted hover:text-foreground sm:inline-flex">Home</Link>
+            <Link to="/schools" className="hidden rounded-md bg-blue-50 px-3 py-2 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 sm:inline-flex">Schools</Link>
+            <Link to="/login" className="rounded-md px-3 py-2 transition hover:bg-muted">Log in</Link>
+            <Link to="/app" className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white transition hover:bg-blue-700">Open ERP</Link>
           </nav>
         </div>
       </header>
 
-      <section className="relative isolate overflow-hidden bg-slate-950 text-white">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.38),transparent_48%),radial-gradient(ellipse_at_bottom_left,rgba(14,165,233,0.2),transparent_45%)]" />
-        <div className="absolute -right-24 top-10 -z-10 size-80 rounded-full border border-white/10" />
-        <div className="absolute -right-10 top-24 -z-10 size-52 rounded-full border border-white/10" />
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.2fr_0.8fr] lg:items-center lg:px-8 lg:py-24">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold tracking-wide text-sky-200">
-              <Sparkles className="size-3.5" /> THE EDUNEX NETWORK
-            </span>
-            <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
-              Find your school.
-              <span className="mt-2 block bg-gradient-to-r from-sky-300 to-indigo-300 bg-clip-text text-transparent">Discover what’s next.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
-              Explore schools on EduNex and discover a connected place for learning, school operations, and better education experiences.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-300">
-              <span className="inline-flex items-center gap-2"><Building2 className="size-4 text-sky-300" /> School directory</span>
-              <span className="inline-flex items-center gap-2"><Globe2 className="size-4 text-sky-300" /> Public school profiles</span>
+      <section className="relative overflow-hidden bg-gradient-to-b from-blue-50 via-blue-50/70 to-background dark:from-blue-950/40 dark:via-blue-950/20 dark:to-background">
+        <div className="pointer-events-none absolute -right-24 -top-32 size-96 rounded-full border border-blue-200/60 dark:border-blue-800/30" />
+        <div className="pointer-events-none absolute -right-8 -top-16 size-64 rounded-full border border-blue-200/60 dark:border-blue-800/30" />
+        <div className="mx-auto max-w-6xl px-5 pb-16 pt-16 sm:px-8 sm:pb-20 sm:pt-20">
+          <div className="mx-auto max-w-3xl text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-3 py-1.5 text-xs font-semibold tracking-wide text-blue-700 shadow-sm dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"><Sparkles className="size-3.5" /> THE EDUNEX SCHOOL NETWORK</span>
+            <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">Every school has a story.<span className="block text-blue-600 dark:text-blue-400">Find yours on EduNex.</span></h1>
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">Discover schools in the EduNex network, explore their profiles, and find the right place for your learning journey.</p>
+          </div>
+          <div className="mx-auto mt-9 max-w-2xl rounded-2xl border bg-background/95 p-2 shadow-xl shadow-blue-900/10 sm:p-2.5">
+            <label htmlFor="school-directory-search" className="sr-only">Search schools</label>
+            <div className="flex items-center gap-3 px-2">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><Search className="size-5" /></span>
+              <input id="school-directory-search" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search by school name, location or keyword..." className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+              {searchQuery && <button type="button" onClick={() => setSearchQuery("")} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Clear search"><X className="size-4" /></button>}
+              <span className="hidden rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white sm:inline-flex">Explore</span>
             </div>
           </div>
-
-          <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-5 shadow-2xl shadow-black/20 backdrop-blur-xl sm:p-6">
-            <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-xl bg-sky-300/15 text-sky-200"><Search className="size-5" /></span>
-              <div>
-                <h2 className="font-semibold">Explore the directory</h2>
-                <p className="mt-0.5 text-sm text-slate-300">Search by school name or location.</p>
-              </div>
-            </div>
-            <label htmlFor="school-directory-search" className="sr-only">Search schools</label>
-            <div className="mt-5 flex items-center gap-2 rounded-xl border border-white/15 bg-white px-3 py-1.5 text-slate-900 shadow-lg shadow-black/10 focus-within:ring-2 focus-within:ring-sky-300">
-              <Search className="ml-1 size-5 shrink-0 text-slate-400" />
-              <input
-                id="school-directory-search"
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Try a school name or area..."
-                className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
-              />
-              {searchQuery && (
-                <button type="button" onClick={() => setSearchQuery("")} className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Clear search">
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
-            <div className="mt-4 flex items-center justify-between text-xs text-slate-300">
-              <span>{loading ? "Loading directory..." : filteredSchools.length + (filteredSchools.length === 1 ? " school found" : " schools found")}</span>
-              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-emerald-400" /> Public listings</span>
-            </div>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-muted-foreground">
+            <span className="inline-flex items-center gap-2"><Building2 className="size-4 text-blue-600" />{loading ? "Discovering schools..." : schools.length + (schools.length === 1 ? " school" : " schools") + " in the network"}</span>
+            <span className="inline-flex items-center gap-2"><Globe2 className="size-4 text-blue-600" /> Public school profiles</span>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-bold tracking-[0.18em] text-primary">BROWSE DIRECTORY</p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Schools on EduNex</h2>
-            <p className="mt-2 text-sm text-muted-foreground">A growing network of schools building a better learning experience.</p>
-          </div>
-          {!loading && !error && schools.length > 0 && (
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 shadow-sm dark:border-border dark:bg-card dark:text-muted-foreground">
-              <Building2 className="size-4 text-primary" /> {schools.length} listed {schools.length === 1 ? "school" : "schools"}
-            </div>
-          )}
+      <section className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
+        <div className="flex flex-col gap-3 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div><p className="text-xs font-bold tracking-[0.18em] text-blue-600 dark:text-blue-400">DISCOVER & CONNECT</p><h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Explore our schools</h2><p className="mt-2 text-sm text-muted-foreground">Get to know the schools that are part of the EduNex community.</p></div>
+          {!loading && !error && <span className="inline-flex w-fit items-center gap-2 rounded-full border bg-card px-3.5 py-2 text-sm font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500" />{filteredSchools.length} results</span>}
         </div>
 
         {loading ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-card">
-                <div className="flex items-center gap-3">
-                  <div className="size-14 animate-pulse rounded-xl bg-slate-100 dark:bg-muted" />
-                  <div className="flex-1 space-y-2"><div className="h-3 w-2/3 animate-pulse rounded bg-slate-100 dark:bg-muted" /><div className="h-2.5 w-1/3 animate-pulse rounded bg-slate-100 dark:bg-muted" /></div>
-                </div>
-                <div className="mt-6 h-3 w-full animate-pulse rounded bg-slate-100 dark:bg-muted" />
-                <div className="mt-3 h-3 w-4/5 animate-pulse rounded bg-slate-100 dark:bg-muted" />
-                <div className="mt-7 h-9 w-28 animate-pulse rounded-lg bg-slate-100 dark:bg-muted" />
-              </div>
-            ))}
-          </div>
+          <div className="mt-8 space-y-4"><div className="h-56 animate-pulse rounded-2xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /></div>
         ) : error ? (
-          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-950/20">
-            <p className="font-semibold text-red-800 dark:text-red-300">We couldn’t load the school directory.</p>
-            <p className="mt-2 text-sm text-red-700/80 dark:text-red-300/80">{error}</p>
-            <button type="button" onClick={retryLoading} className="mt-5 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">Try again</button>
-          </div>
+          <div role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-950/20"><p className="font-semibold text-red-800 dark:text-red-300">We couldn’t load the school directory.</p><p className="mt-2 text-sm text-red-700/80 dark:text-red-300/80">{error}</p><button type="button" onClick={retryLoading} className="mt-5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">Try again</button></div>
         ) : schools.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-border dark:bg-card">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><SchoolIcon className="size-7" /></span>
-            <h3 className="mt-5 text-lg font-semibold">The directory is just getting started</h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">There are no public school profiles yet. Please check back soon as more schools join EduNex.</p>
-          </div>
+          <div className="mt-8 rounded-2xl border border-dashed bg-card px-6 py-16 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><SchoolIcon className="size-7" /></span><h3 className="mt-5 text-lg font-semibold">Our school community is growing</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">There are no public school profiles yet. Check back soon to discover schools joining EduNex.</p><Link to="/signup" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Bring your school to EduNex <ArrowUpRight className="size-4" /></Link></div>
         ) : filteredSchools.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-border dark:bg-card">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><Search className="size-6" /></span>
-            <h3 className="mt-5 text-lg font-semibold">No schools match “{searchQuery}”</h3>
-            <p className="mt-2 text-sm text-muted-foreground">Try another school name, area, or keyword.</p>
-            <button type="button" onClick={() => setSearchQuery("")} className="mt-4 text-sm font-semibold text-primary hover:underline">Clear search</button>
-          </div>
+          <div className="mt-8 rounded-2xl border border-dashed bg-card px-6 py-14 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><Search className="size-6" /></span><h3 className="mt-5 text-lg font-semibold">No schools found</h3><p className="mt-2 text-sm text-muted-foreground">We couldn’t find a school matching “{searchQuery}”. Try another name or location.</p><button type="button" onClick={() => setSearchQuery("")} className="mt-4 text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400">Clear search</button></div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredSchools.map((school) => (
-              <article key={school.id} className="group flex min-h-[250px] flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-slate-200/60 dark:border-border dark:bg-card dark:hover:shadow-black/20">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50 dark:border-border dark:bg-muted">
-                    {school.logo_url ? (
-                      <img src={school.logo_url} alt={school.school_name + " logo"} loading="lazy" className="size-full object-contain p-1.5" />
-                    ) : (
-                      <SchoolIcon className="size-7 text-primary/80" strokeWidth={1.7} />
-                    )}
-                  </div>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Public profile</span>
+          <div className="mt-8">
+            <article className="group relative overflow-hidden rounded-2xl border bg-card shadow-sm transition hover:shadow-xl hover:shadow-blue-900/5">
+              <div className="absolute inset-y-0 left-0 w-1 bg-blue-600" />
+              <div className="grid gap-7 p-6 sm:p-8 md:grid-cols-[1fr_1.15fr] md:items-center">
+                <div className="flex items-start gap-4">
+                  <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border bg-blue-50 dark:bg-blue-950/50">{featuredSchool.logo_url ? <img src={featuredSchool.logo_url} alt={featuredSchool.school_name + " logo"} loading="lazy" className="size-full object-contain p-2" /> : <SchoolIcon className="size-9 text-blue-600 dark:text-blue-300" strokeWidth={1.6} />}</div>
+                  <div className="min-w-0 pt-1"><span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.16em] text-blue-600 dark:text-blue-400"><Sparkles className="size-3.5" /> FEATURED SCHOOL</span><h3 className="mt-2 text-xl font-bold leading-snug tracking-tight sm:text-2xl">{featuredSchool.school_name}</h3>{featuredSchool.address && <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0 text-blue-600" />{featuredSchool.address}</p>}</div>
                 </div>
-                <div className="mt-5 flex-1">
-                  <h3 className="text-lg font-bold leading-snug tracking-tight text-slate-900 transition group-hover:text-primary dark:text-foreground">{school.school_name}</h3>
-                  {school.address ? (
-                    <p className="mt-2 flex items-start gap-2 text-sm leading-5 text-slate-500 dark:text-muted-foreground">
-                      <MapPin className="mt-0.5 size-4 shrink-0 text-primary/70" /> <span>{school.address}</span>
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-sm text-slate-400 dark:text-muted-foreground">Location not provided</p>
-                  )}
-                  {school.description && <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600 dark:text-muted-foreground">{school.description}</p>}
+                <div className="flex h-full flex-col justify-between gap-5 border-t pt-5 md:border-l md:border-t-0 md:pl-7 md:pt-0">
+                  <p className="text-sm leading-7 text-muted-foreground">{featuredSchool.description || "Discover this school and learn more about its place in the EduNex community."}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">{featuredSchool.phone ? <a href={"tel:" + featuredSchool.phone} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-blue-600"><Phone className="size-4 text-blue-600" />{featuredSchool.phone}</a> : <span className="text-xs text-muted-foreground">Public school profile</span>}<span className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">EduNex Network <ArrowUpRight className="size-4" /></span></div>
                 </div>
-                <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-border">
-                  {school.phone ? (
-                    <a href={"tel:" + school.phone} className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-slate-600 transition hover:text-primary dark:text-muted-foreground">
-                      <Phone className="size-4 shrink-0 text-primary/70" /><span className="truncate">{school.phone}</span>
-                    </a>
-                  ) : <span className="text-xs text-muted-foreground">Contact details unavailable</span>}
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">EduNex <ArrowUpRight className="size-3.5" /></span>
-                </div>
-              </article>
-            ))}
+              </div>
+            </article>
+
+            {otherSchools.length > 0 && <div className="mt-12"><div className="mb-4 flex items-center justify-between gap-3"><h3 className="text-lg font-bold tracking-tight">More schools</h3><span className="text-xs text-muted-foreground">{otherSchools.length} more to discover</span></div><div className="divide-y rounded-2xl border bg-card px-5">
+              {otherSchools.map((school) => <article key={school.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between"><div className="flex min-w-0 items-center gap-4"><div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border bg-muted/40">{school.logo_url ? <img src={school.logo_url} alt={school.school_name + " logo"} loading="lazy" className="size-full object-contain p-1.5" /> : <SchoolIcon className="size-6 text-blue-600 dark:text-blue-300" />}</div><div className="min-w-0"><h4 className="truncate font-semibold">{school.school_name}</h4>{school.address ? <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-muted-foreground"><MapPin className="size-3.5 shrink-0 text-blue-600" />{school.address}</p> : <p className="mt-1 text-xs text-muted-foreground">Location not provided</p>}{school.description && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{school.description}</p>}</div></div><div className="flex shrink-0 items-center gap-4 pl-[4.5rem] sm:pl-0">{school.phone && <a href={"tel:" + school.phone} className="text-xs font-medium text-muted-foreground hover:text-blue-600">{school.phone}</a>}<span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">Listed on EduNex <ArrowUpRight className="size-3.5" /></span></div></article>)}
+            </div></div>}
           </div>
         )}
       </section>
 
-      <footer className="border-t border-slate-200 bg-white dark:border-border dark:bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-7 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>© {new Date().getFullYear()} EduNex. All rights reserved.</span>
-          <div className="flex items-center gap-5">
-            <Link to="/" className="transition hover:text-foreground">Home</Link>
-            <Link to="/login" className="transition hover:text-foreground">School login</Link>
-          </div>
-        </div>
-      </footer>
+      <section className="mx-auto max-w-6xl px-5 pb-16 sm:px-8"><div className="overflow-hidden rounded-3xl bg-gradient-to-r from-blue-700 to-indigo-700 px-6 py-10 text-center text-white sm:px-10 sm:py-12"><p className="text-xs font-bold tracking-[0.18em] text-blue-100">FOR SCHOOL LEADERS</p><h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Is your school ready to join EduNex?</h2><p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-blue-100">Bring your school community and everyday operations into one connected digital workspace.</p><Link to="/signup" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-50">Get started <ArrowUpRight className="size-4" /></Link></div></section>
+
+      <footer className="border-t"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground sm:px-8"><Link to="/" className="flex items-center gap-2 font-semibold text-foreground"><span className="grid size-7 place-items-center rounded-md bg-blue-600 text-white"><GraduationCap className="size-4" /></span>EduNex</Link><span>© {new Date().getFullYear()} EduNex. All rights reserved.</span><div className="flex gap-4"><Link to="/" className="hover:text-foreground">Home</Link><Link to="/login" className="hover:text-foreground">Login</Link></div></div></footer>
     </main>
   );
 }
