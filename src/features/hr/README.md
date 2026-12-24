@@ -14,3 +14,5 @@ The HR workspace is school-scoped and uses the shared `people.staff` directory f
 All HR tables have row-level security enabled. Do not bypass school scoping in client queries; policies use the active school membership and HR permission keys.
 
 The application build and lint are validated through the repository CI workflow before merge.
+
+The dashboard entry point is routed through `DashboardPage` and the active school context.
