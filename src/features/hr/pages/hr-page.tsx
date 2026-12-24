@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Activity, CalendarDays, CheckCircle2, Clock3, Download, FilePlus2, RefreshCw, Search, Users, Wallet } from "lucide-react";
+import { supabase } from "@/lib/supabase/client";
+import { listSchoolStaff, type StaffMember } from "@/features/staff/staff-api";
+
+type Row = Record<string, any> & { id: string };
+type Overview = { employees:number; active_employees:number; present_today:number; pending_leaves:number; pending_profile_requests:number; current_payroll:number };
+const client = supabase as any;
+const today = () => new Date().toISOString().slice(0,10);
+const money = (n:number) => new Intl.NumberFormat("en-BD",{style:"currency",currency:"BDT",maximumFractionDigits:0}).format(n||0);
+const titles:Record<string,string> = {employees:"Employees",attendance:"Attendance",applications:"Leave applications",payroll:"Payroll", "schedule-override":"Work schedules","profile-update-requests":"Profile update requests","data-checks":"Data checks",reports:"HR reports",settings:"HR settings"};
+const statusTone = (s:string) => s==="approved"||s==="paid"||s==="active"||s==="present" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : s==="rejected"||s==="absent"||s==="terminated" ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+
+export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:string}) {
+ const [staff,setStaff]=useState<StaffMember[]>([]);
+ const [rows,setRows]=useState<Row[]>([]);
+ const [overview,setOverview]=useState<Overview>({employees:0,active_employees:0,present_today:0,pending_leaves:0,pending_profile_requests:0,current_payroll:0});
+ const [leaveTypes,setLeaveTypes]=useState<Row[]>([]);
+ const [periods,setPeriods]=useState<Row[]>([]);
+ const [loading,setLoading]=useState(true);
+ const [saving,setSaving]=useState(false);
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const [search,setSearch]=useState("");
+ const [form,setForm]=useState<Record<string,string>>({});
+ const title=titles[pageSlug]??"HR workspace";
+ const canManage=true;
+
+ const load=useCallback(async()=>{
+  if(!schoolId)return;
+  setLoading(true);setError("");
+  try{
+   const [people,summary,leave,attendance,profiles,requests,payroll,schedules,types,periodData]=await Promise.all([
+    listSchoolStaff(schoolId),
+    client.rpc("get_hr_overview",{p_school_id:schoolId}),
+    client.from("hr_leave_applications").select("*,people:staff_id").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
+    client.from("hr_employee_attendance").select("*").eq("school_id",schoolId).order("attendance_date",{ascending:false}).limit(100),
+    client.from("hr_employee_profiles").select("*").eq("school_id",schoolId).limit(100),
+    client.from("hr_profile_update_requests").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
+    client.from("hr_payroll_entries").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
+    client.from("hr_schedule_overrides").select("*").eq("school_id",schoolId).order("override_date",{ascending:false}).limit(100),
+    client.from("hr_leave_types").select("*").eq("school_id",schoolId).eq("is_active",true).order("name"),
+    client.from("hr_payroll_periods").select("*").eq("school_id",schoolId).order("period_start",{ascending:false}).limit(50)
+   ]);
+   if(people) setStaff(people);
+   if(summary.error) throw summary.error;
+   setOverview(summary.data as Overview);
+   const pick:Record<string,any>={employees:profiles,attendance,applications:leave,"profile-update-requests":requests,payroll,scheduleOverride:schedules};
+   const selected=pageSlug==="schedule-override"?schedules:pick[pageSlug];
+   if(selected?.error)throw selected.error;
+   setRows((selected?.data??[]) as Row[]);
+   if(types.error)throw types.error;if(periodData.error)throw periodData.error;
+   setLeaveTypes(types.data??[]);setPeriods(periodData.data??[]);
+   if(types.data?.length===0){
+    await client.from("hr_leave_types").upsert([
+     {school_id:schoolId,name:"Casual Leave",annual_quota:10,is_paid:true},
+     {school_id:schoolId,name:"Medical Leave",annual_quota:14,is_paid:true},
+     {school_id:schoolId,name:"Earned Leave",annual_quota:20,is_paid:true}
+    ],{onConflict:"school_id,name"});
+    const seeded=await client.from("hr_leave_types").select("*").eq("school_id",schoolId).eq("is_active",true);
+    setLeaveTypes(seeded.data??[]);
+   }
+  }catch(e){setError(e instanceof Error?e.message:"Unable to load HR data.");}
+  finally{setLoading(false);}
+ },[schoolId,pageSlug]);
+
+ useEffect(()=>{void load();},[load]);
+ const visible=useMemo(()=>{const q=search.trim().toLowerCase();return q?rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q)):rows;},[rows,search]);
+ const set=(k:string,v:string)=>setForm(p=>({...p,[k]:v}));
+ async function submit(e:FormEvent){
+  e.preventDefault();setSaving(true);setError("");setNotice("");
+  try{
+   let table="hr_employee_profiles";let payload:Record<string,any>={school_id:schoolId};
+   if(pageSlug==="employees"){
+    const staffId=form.staff_id;if(!staffId)throw new Error("Select an employee.");
+    payload={...payload,staff_id:staffId,email:form.email||null,department:form.department||null,employment_type:form.employment_type||"permanent",employment_status:form.employment_status||"active",date_of_birth:form.date_of_birth||null,gender:form.gender||null,emergency_contact_name:form.emergency_contact_name||null,emergency_contact_phone:form.emergency_contact_phone||null};
+   }else if(pageSlug==="attendance"){
+    table="hr_employee_attendance";payload={...payload,staff_id:form.staff_id,attendance_date:form.attendance_date||today(),status:form.status||"present",check_in:form.check_in||null,check_out:form.check_out||null,remarks:form.remarks||null};
+   }else if(pageSlug==="applications"){
+    table="hr_leave_applications";const start=form.start_date;const end=form.end_date;
+    const days=Math.max(1,Math.floor((Date.parse(end)-Date.parse(start))/86400000)+1);
+    payload={...payload,staff_id:form.staff_id,leave_type_id:form.leave_type_id,start_date:start,end_date:end,days,reason:form.reason};
+   }else if(pageSlug==="payroll"){
+    if(form.mode==="period"){
+     table="hr_payroll_periods";payload={...payload,period_name:form.period_name,period_start:form.period_start,period_end:form.period_end,payment_date:form.payment_date||null,status:"draft"};
+    }else{
+     table="hr_payroll_entries";payload={...payload,payroll_period_id:form.payroll_period_id,staff_id:form.staff_id,basic_salary:Number(form.basic_salary||0),allowances:Number(form.allowances||0),deductions:Number(form.deductions||0),bonus:Number(form.bonus||0)};
+    }
+   }else if(pageSlug==="schedule-override"){
+    table="hr_work_schedules";payload={...payload,name:form.name,starts_at:form.starts_at,ends_at:form.ends_at,break_minutes:Number(form.break_minutes||0),working_days:[0,1,2,3,4,5],is_default:false};
+   }else if(pageSlug==="settings"){
+    table="hr_leave_types";payload={...payload,name:form.name,annual_quota:Number(form.annual_quota||0),is_paid:form.is_paid==="true",is_active:true};
+   }else throw new Error("This page does not accept new records.");
+   const {error:saveError}=await client.from(table).insert(payload);if(saveError)throw saveError;
+   setForm({});setNotice("Saved successfully.");await load();
+  }catch(e){setError(e instanceof Error?e.message:"Unable to save record.");}
+  finally{setSaving(false);}
+ }
+ async function review(table:string,id:string,status:string){
+  setError("");const {error:e}=await client.from(table).update({status,reviewed_by:(await supabase.auth.getUser()).data.user?.id,reviewed_at:new Date().toISOString()}).eq("id",id).eq("school_id",schoolId);
+  if(e)setError(e.message);else{setNotice("Request "+status+".");await load();}
+ }
+ const staffName=(id:string)=>staff.find(s=>s.id===id)?.full_name??id?.slice(0,8)??"—";
+ const downloadCsv=()=>{const csv=[Object.keys(rows[0]??{}).join(","),...rows.map(r=>Object.values(r).map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(","))].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="edunex-hr-export.csv";a.click();URL.revokeObjectURL(a.href);};
+
+ return <div className="space-y-5">
+  <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-primary">Human resources</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h2><p className="mt-1 text-sm text-muted-foreground">Employee lifecycle, workforce operations and payroll for this school.</p></div><div className="flex gap-2"><button onClick={()=>void load()} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><RefreshCw className="size-4"/>Refresh</button>{["employees","attendance","applications","payroll","schedule-override","settings"].includes(pageSlug)&&<button onClick={()=>document.getElementById("hr-form")?.scrollIntoView({behavior:"smooth",block:"center"})} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><FilePlus2 className="size-4"/>Add new</button>}</div></div>
+  {error&&<p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}{notice&&<p role="status" className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
+  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+   {[["Employees",overview.employees,Users],["Active",overview.active_employees,CheckCircle2],["Present today",overview.present_today,Clock3],["Pending leave",overview.pending_leaves,CalendarDays],["Payroll total",money(overview.current_payroll),Wallet]].map(([label,value,Icon]:any)=><article key={label} className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between text-sm text-muted-foreground"><span>{label}</span><Icon className="size-4 text-primary"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{value}</p></article>)}
+  </div>
+  {pageSlug==="reports"||pageSlug==="data-checks"?<section className="grid gap-3 md:grid-cols-2"><article className="rounded-lg border bg-card p-5"><h3 className="font-semibold">Workforce snapshot</h3><p className="mt-2 text-sm text-muted-foreground">Active employees: {overview.active_employees} of {overview.employees}. Today's attendance: {overview.present_today} marked present, late or half-day.</p></article><article className="rounded-lg border bg-card p-5"><h3 className="font-semibold">Pending actions</h3><p className="mt-2 text-sm text-muted-foreground">{overview.pending_leaves} leave applications and {overview.pending_profile_requests} profile changes awaiting review.</p></article><button onClick={downloadCsv} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm"><Download className="size-4"/>Export current list (CSV)</button></section>:null}
+  {["employees","attendance","applications","payroll","schedule-override","settings"].includes(pageSlug)&&<form id="hr-form" onSubmit={submit} className="rounded-lg border bg-card p-4"><div className="mb-4"><h3 className="font-semibold">{pageSlug==="employees"?"Employee profile":pageSlug==="attendance"?"Record employee attendance":pageSlug==="applications"?"New leave application":pageSlug==="payroll"?"Create payroll record":pageSlug==="settings"?"Add leave type":"Create work schedule"}</h3><p className="mt-1 text-xs text-muted-foreground">All records are scoped to the active school.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+   {["employees","attendance","applications","payroll"].includes(pageSlug)&&<label className="space-y-1 text-xs font-medium">Employee *<select required value={form.staff_id??""} onChange={e=>set("staff_id",e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select employee</option>{staff.map(s=><option key={s.id} value={s.id}>{s.employee_code} · {s.full_name}</option>)}</select></label>}
+   {pageSlug==="employees"&&<><Field label="Department" value={form.department??""} change={v=>set("department",v)}/><Field label="Email" type="email" value={form.email??""} change={v=>set("email",v)}/><SelectField label="Employment type" value={form.employment_type??"permanent"} change={v=>set("employment_type",v)} options={["permanent","contract","part_time","temporary","intern"]}/><SelectField label="Employment status" value={form.employment_status??"active"} change={v=>set("employment_status",v)} options={["active","probation","on_leave","suspended","resigned","terminated"]}/><Field label="Date of birth" type="date" value={form.date_of_birth??""} change={v=>set("date_of_birth",v)}/><SelectField label="Gender" value={form.gender??""} change={v=>set("gender",v)} options={["male","female","other"]}/><Field label="Emergency contact" value={form.emergency_contact_name??""} change={v=>set("emergency_contact_name",v)}/><Field label="Emergency phone" value={form.emergency_contact_phone??""} change={v=>set("emergency_contact_phone",v)}/></>}
+   {pageSlug==="attendance"&&<><Field label="Date" type="date" value={form.attendance_date??today()} change={v=>set("attendance_date",v)}/><SelectField label="Status" value={form.status??"present"} change={v=>set("status",v)} options={["present","absent","late","half_day","on_leave","holiday"]}/><Field label="Check in" type="time" value={form.check_in??""} change={v=>set("check_in",v)}/><Field label="Check out" type="time" value={form.check_out??""} change={v=>set("check_out",v)}/><Field label="Remarks" value={form.remarks??""} change={v=>set("remarks",v)}/></>}
+   {pageSlug==="applications"&&<><SelectField label="Leave type" value={form.leave_type_id??""} change={v=>set("leave_type_id",v)} options={leaveTypes.map(t=>t.id)} labels={leaveTypes.map(t=>t.name)}/><Field label="Start date" type="date" value={form.start_date??""} change={v=>set("start_date",v)}/><Field label="End date" type="date" value={form.end_date??""} change={v=>set("end_date",v)}/><Field label="Reason" value={form.reason??""} change={v=>set("reason",v)}/></>}
+   {pageSlug==="payroll"&&<><SelectField label="Record type" value={form.mode??"period"} change={v=>set("mode",v)} options={["period","entry"]} labels={["Payroll period","Employee salary"]}/>{form.mode==="entry"?<><SelectField label="Payroll period" value={form.payroll_period_id??""} change={v=>set("payroll_period_id",v)} options={periods.map(p=>p.id)} labels={periods.map(p=>p.period_name)}/><Field label="Basic salary (BDT)" type="number" value={form.basic_salary??""} change={v=>set("basic_salary",v)}/><Field label="Allowances" type="number" value={form.allowances??"0"} change={v=>set("allowances",v)}/><Field label="Bonus" type="number" value={form.bonus??"0"} change={v=>set("bonus",v)}/><Field label="Deductions" type="number" value={form.deductions??"0"} change={v=>set("deductions",v)}/></>:<><Field label="Period name" value={form.period_name??""} change={v=>set("period_name",v)}/><Field label="Start date" type="date" value={form.period_start??""} change={v=>set("period_start",v)}/><Field label="End date" type="date" value={form.period_end??""} change={v=>set("period_end",v)}/><Field label="Payment date" type="date" value={form.payment_date??""} change={v=>set("payment_date",v)}/></>}</>}
+   {pageSlug==="schedule-override"&&<><Field label="Schedule name" value={form.name??""} change={v=>set("name",v)}/><Field label="Starts at" type="time" value={form.starts_at??"09:00"} change={v=>set("starts_at",v)}/><Field label="Ends at" type="time" value={form.ends_at??"17:00"} change={v=>set("ends_at",v)}/><Field label="Break (minutes)" type="number" value={form.break_minutes??"60"} change={v=>set("break_minutes",v)}/></>}
+   {pageSlug==="settings"&&<><Field label="Leave type name" value={form.name??""} change={v=>set("name",v)}/><Field label="Annual quota (days)" type="number" value={form.annual_quota??"0"} change={v=>set("annual_quota",v)}/><SelectField label="Paid leave" value={form.is_paid??"true"} change={v=>set("is_paid",v)} options={["true","false"]} labels={["Paid","Unpaid"]}/></>}
+  </div><button disabled={saving} className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving?"Saving...":"Save record"}</button></form>}
+  <section className="overflow-hidden rounded-lg border bg-card"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">{title} records</h3><p className="mt-1 text-xs text-muted-foreground">{rows.length} records · Current school</p></div><div className="flex gap-2"><div className="relative"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-9 w-48 rounded-md border bg-background pl-8 pr-3 text-sm"/></div><button onClick={downloadCsv} className="rounded-md border px-3 text-sm" title="Export CSV"><Download className="size-4"/></button></div></div>
+   {loading?<p className="p-10 text-center text-sm text-muted-foreground">Loading HR records...</p>:visible.length===0?<p className="p-10 text-center text-sm text-muted-foreground">No records found.</p>:<div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Employee / Record</th><th className="px-4 py-3">Date / Period</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Details</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y">{visible.map(r=><tr key={r.id}><td className="px-4 py-3 font-medium">{staffName(r.staff_id)||r.period_name||r.name||r.id.slice(0,8)}<p className="text-xs text-muted-foreground">{r.employee_code??r.department??r.reason??r.period_name??r.name??""}</p></td><td className="px-4 py-3 text-muted-foreground">{r.attendance_date??r.start_date??r.period_start??r.override_date??r.created_at?.slice(0,10)??"—"}</td><td className="px-4 py-3"><span className={"rounded-full px-2 py-1 text-xs "+statusTone(r.status??r.employment_status??r.payment_status??"pending")}>{r.status??r.employment_status??r.payment_status??"active"}</span></td><td className="px-4 py-3 text-xs text-muted-foreground">{r.reason??r.remarks??r.net_salary!=null?money(Number(r.net_salary)):r.email??r.employment_type??"—"}</td><td className="px-4 py-3">{r.status==="pending"&&["applications","profile-update-requests","schedule-override"].includes(pageSlug)?<div className="flex gap-1"><button onClick={()=>void review(pageSlug==="applications"?"hr_leave_applications":pageSlug==="profile-update-requests"?"hr_profile_update_requests":"hr_schedule_overrides",r.id,"approved")} className="rounded border px-2 py-1 text-xs text-emerald-700">Approve</button><button onClick={()=>void review(pageSlug==="applications"?"hr_leave_applications":pageSlug==="profile-update-requests"?"hr_profile_update_requests":"hr_schedule_overrides",r.id,"rejected")} className="rounded border px-2 py-1 text-xs text-red-700">Reject</button></div>:<span className="text-xs text-muted-foreground">—</span>}</td></tr>)}</tbody></table></div>}
+  </section>
+ </div>;
+}
+
+function Field({label,value,change,type="text"}:{label:string;value:string;change:(v:string)=>void;type?:string}){return <label className="space-y-1 text-xs font-medium">{label}<input type={type} value={value} onChange={e=>change(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm font-normal" /></label>}
+function SelectField({label,value,change,options,labels=options}:{label:string;value:string;change:(v:string)=>void;options:string[];labels?:string[]}){return <label className="space-y-1 text-xs font-medium">{label}<select value={value} onChange={e=>change(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm font-normal"><option value="">Select</option>{options.map((v,i)=><option key={v} value={v}>{labels[i]??v}</option>)}</select></label>}
