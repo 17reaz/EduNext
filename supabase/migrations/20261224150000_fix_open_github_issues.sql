@@ -210,8 +210,7 @@ begin
     raise exception 'Not authorized';
   end if;
   if not (
-    private.has_school_permission(p_school_id,'admission.applicants.view')
-    or private.has_school_permission(p_school_id,'admission.create.create')
+    private.has_school_permission(p_school_id,'admission.create.create')
     or private.has_school_permission(p_school_id,'admission.manage.manage')
   ) then
     raise exception 'You do not have permission to create applicants';
