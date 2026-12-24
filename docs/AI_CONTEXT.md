@@ -69,6 +69,13 @@ EduNex is a multi-tenant School Management SaaS. Multiple schools share one Supa
 ## Current implementation
 Authentication, school onboarding, initial Owner/Admin/Staff RBAC, staff management/invitations, student management foundation and dashboard exist. Academics and assessment are still in progress. Attendance and school fee/expense workflows have an initial implementation. SaaS Billing has an initial implementation documented in `docs/SAAS_BILLING.md`; manual payment review is supported, but automated payment gateway settlement, storage quota enforcement and platform-wide module gating remain incomplete. Do not describe planned work as implemented.
 
+## Planning source of truth
+
+- Read `docs/plan.md` before non-trivial implementation work. It defines the plan-first workflow and required scope, acceptance criteria, database impact and API impact.
+- Before coding a feature or related bug-fix batch, create/update one canonical `specs/<feature>.md` plan (or `docs/plan.md` for cross-cutting work), including acceptance criteria and DB/API impact. Do not keep competing plans in chat or duplicate documents.
+- Get user approval before implementation. If scope or DB/API contracts materially change, update the plan and get approval again.
+- Keep plan status and verification/delivery evidence current. Mark tests, migrations and deployments honestly; never claim unverified success.
+
 ## Working rules to save tokens and protect the codebase
 1. Start from this file; read README only for deeper project/product details.
 2. Inspect only the target file(s), relevant imports/callers and exact dependencies needed for the task.
