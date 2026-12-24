@@ -9,6 +9,7 @@ import SchoolOnboardingPage from "@/pages/school-onboarding-page";
 import StaffPage from "@/pages/staff-page";
 import LandingPage from "@/pages/landing-page";
 import PlatformBillingPage from "@/features/billing/pages/platform-billing-page";
+import SmsRechargeAdminPage from "@/features/sms/pages/sms-recharge-admin-page";
 import AcceptInvitationPage from "@/pages/accept-invitation-page";
 
 interface School {
@@ -89,6 +90,7 @@ function AppRoutes() {
       <Route path="/school" element={<PortalComingSoon title="Parent & Student Portal" description="A dedicated portal for parents and students to access school information." />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/admin" element={<PlatformBillingPage />} />
+        <Route path="/admin/sms" element={<SmsRechargeAdminPage />} />
         <Route path="/app" element={<DashboardPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/app/onboarding" element={<SchoolOnboardingPage />} />
