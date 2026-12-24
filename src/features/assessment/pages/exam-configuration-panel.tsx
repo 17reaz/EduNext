@@ -15,6 +15,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
   const [grades, setGrades] = useState<GradeScale[]>([]);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [staff, setStaff] = useState<StaffOption[]>([]);
+  const [subjectNames, setSubjectNames] = useState<Record<string, string>>({});
   const [grade, setGrade] = useState({ letter_grade: "A+", min_percentage: "80", max_percentage: "100", grade_point: "5", remarks: "Excellent", sort_order: "1" });
   const [routine, setRoutine] = useState({ exam_id: "", exam_subject_id: "", starts_at: "", ends_at: "", room: "", invigilator_id: "", notes: "" });
   const [busy, setBusy] = useState(false);
@@ -26,12 +27,15 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
       client("grade_scales").select("*").eq("school_id", schoolId).order("sort_order"),
       client("exam_routines").select("*").eq("school_id", schoolId).order("starts_at"),
       listStaffOptions(schoolId),
+      (supabase as any).schema("academics").from("subjects").select("id,name").eq("school_id", schoolId),
     ]);
     if (g.error) throw g.error;
     if (r.error) throw r.error;
+    if (s[1].error) throw s[1].error;
     setGrades((g.data ?? []) as GradeScale[]);
     setRoutines((r.data ?? []) as Routine[]);
-    setStaff(s);
+    setStaff(s[0]);
+    setSubjectNames(Object.fromEntries((s[1].data ?? []).map((x: { id: string; name: string }) => [x.id, x.name])));
   }, [schoolId]);
   useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : "Unable to load exam settings.")); }, [load]);
   const saveGrade = async (e: FormEvent) => {
@@ -84,7 +88,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
         <div><h4 className="font-semibold">Exam routine & invigilation</h4><p className="text-xs text-muted-foreground">Schedule a subject paper, room and invigilator.</p></div>
         <form onSubmit={saveRoutine} className="grid gap-2 sm:grid-cols-2">
           <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Examination<select className={field} value={routine.exam_id} onChange={e=>setRoutine(v=>({...v,exam_id:e.target.value,exam_subject_id:""}))} required><option value="">Select exam</option>{exams.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-          <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Subject paper<select className={field} value={routine.exam_subject_id} onChange={e=>setRoutine(v=>({...v,exam_subject_id:e.target.value}))} required><option value="">Select subject</option>{subjectsForExam.map(x=><option key={x.id} value={x.id}>{x.subject_id} · {x.total_marks} marks</option>)}</select></label>
+          <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Subject paper<select className={field} value={routine.exam_subject_id} onChange={e=>setRoutine(v=>({...v,exam_subject_id:e.target.value}))} required><option value="">Select subject</option>{subjectsForExam.map(x=><option key={x.id} value={x.id}>{subjectNames[x.subject_id] ?? "Subject"} · {x.total_marks} marks</option>)}</select></label>
           <label className="space-y-1 text-xs text-muted-foreground">Starts<input className={field} type="datetime-local" value={routine.starts_at} onChange={e=>setRoutine(v=>({...v,starts_at:e.target.value}))} required /></label>
           <label className="space-y-1 text-xs text-muted-foreground">Ends<input className={field} type="datetime-local" value={routine.ends_at} onChange={e=>setRoutine(v=>({...v,ends_at:e.target.value}))} required /></label>
           <label className="space-y-1 text-xs text-muted-foreground">Room<input className={field} value={routine.room} onChange={e=>setRoutine(v=>({...v,room:e.target.value}))} placeholder="Room 101" /></label>
@@ -92,7 +96,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
           <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Notes<input className={field} value={routine.notes} onChange={e=>setRoutine(v=>({...v,notes:e.target.value}))}/></label>
           <button className={primary} disabled={busy || !exams.length}><Plus className="size-4"/>Add routine</button>
         </form>
-        <div className="space-y-2">{routines.map(r=><div key={r.id} className="flex items-start justify-between gap-3 rounded-md border p-3"><div className="min-w-0"><p className="text-sm font-medium">{exams.find(e=>e.id===r.exam_id)?.name ?? "Exam"} · {examSubjects.find(s=>s.id===r.exam_subject_id)?.subject_id ?? "Subject"}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(r.starts_at).toLocaleString()} – {new Date(r.ends_at).toLocaleTimeString()} · {r.room ?? "Room TBD"}</p><p className="text-xs text-muted-foreground">Invigilator: {staff.find(s=>s.id===r.invigilator_id)?.full_name ?? "Not assigned"}</p></div><button type="button" aria-label="Delete routine" className="rounded p-1 text-muted-foreground hover:text-destructive" onClick={()=>void remove("exam_routines",r.id)}><Trash2 className="size-4"/></button></div>)}{!routines.length&&<p className="rounded-md border p-3 text-xs text-muted-foreground">No exam routine entries yet.</p>}</div>
+        <div className="space-y-2">{routines.map(r=><div key={r.id} className="flex items-start justify-between gap-3 rounded-md border p-3"><div className="min-w-0"><p className="text-sm font-medium">{exams.find(e=>e.id===r.exam_id)?.name ?? "Exam"} · {subjectNames[examSubjects.find(s=>s.id===r.exam_subject_id)?.subject_id ?? ""] ?? "Subject"}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(r.starts_at).toLocaleString()} – {new Date(r.ends_at).toLocaleTimeString()} · {r.room ?? "Room TBD"}</p><p className="text-xs text-muted-foreground">Invigilator: {staff.find(s=>s.id===r.invigilator_id)?.full_name ?? "Not assigned"}</p></div><button type="button" aria-label="Delete routine" className="rounded p-1 text-muted-foreground hover:text-destructive" onClick={()=>void remove("exam_routines",r.id)}><Trash2 className="size-4"/></button></div>)}{!routines.length&&<p className="rounded-md border p-3 text-xs text-muted-foreground">No exam routine entries yet.</p>}</div>
       </article>
     </div>
     <button type="button" className={secondary} disabled={busy} onClick={()=>void load().catch(e=>setError(e instanceof Error?e.message:"Refresh failed."))}><RefreshCw className="size-4"/>Refresh configuration</button>
