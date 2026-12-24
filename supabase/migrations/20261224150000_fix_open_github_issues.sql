@@ -203,7 +203,6 @@ begin
   return v_number;
 end;
 $$;
-revoke all on function admission.generate_applicant_number(uuid) from public,anon;
 revoke all on function admission.generate_applicant_number(uuid) from public,anon,authenticated;
 
 -- Allocate the applicant number and insert the applicant in one transaction.
