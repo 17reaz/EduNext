@@ -130,7 +130,7 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
     try {
       const { error: insertError } = await supabase.schema("people").from("student_card_templates").insert({
         school_id: schoolId, name: templateName.trim(), card_type: templateCardType,
-        layout: { ...defaultLayout, heading: templateHeading.trim(), accent: templateAccent } as Json,
+        layout: { ...defaultLayout, heading: templateHeading.trim(), accent: templateAccent } as NonNullable<Json>,
       });
       if (insertError) throw insertError;
       setShowTemplate(false); setNotice("Card template saved."); await load();
