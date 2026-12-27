@@ -86,7 +86,7 @@ begin
   if new.features is null or pg_catalog.jsonb_typeof(new.features) <> 'object' then
     raise exception 'Plan features must be a JSON object.';
   end if;
-  if exists (select 1 from pg_catalog.jsonb_object_keys(new.features) as feature_key where feature_key not in ('limits','modules','trial_days')) then
+  if exists (select 1 from pg_catalog.jsonb_object_keys(new.features) as keys(key) where key not in ('limits','modules','trial_days')) then
     raise exception 'Plan features contain an unsupported property.';
   end if;
   if not (new.features ? 'modules') or pg_catalog.jsonb_typeof(new.features->'modules') <> 'array' then
@@ -95,6 +95,7 @@ begin
   if not (new.features ? 'limits') or pg_catalog.jsonb_typeof(new.features->'limits') <> 'object' then
     raise exception 'Plan features.limits must be an object.';
   end if;
+  if pg_catalog.jsonb_array_length(new.features->'modules') = 0 then raise exception 'At least one module must be enabled.'; end if;
   if (new.features->'modules') @> '["*"]'::jsonb and pg_catalog.jsonb_array_length(new.features->'modules') <> 1 then
     raise exception 'The wildcard module must be used by itself.';
   end if;
@@ -116,8 +117,13 @@ begin
       raise exception 'Plan resource limits must be non-negative integers for students, staff and storage_mb.';
     end if;
   end loop;
-  if new.features ? 'trial_days' and (pg_catalog.jsonb_typeof(new.features->'trial_days') <> 'number' or (new.features->>'trial_days')::numeric < 0 or (new.features->>'trial_days')::numeric <> pg_catalog.trunc((new.features->>'trial_days')::numeric)) then
-    raise exception 'Plan trial_days must be a non-negative integer.';
+  if new.features ? 'trial_days' then
+    if pg_catalog.jsonb_typeof(new.features->'trial_days') <> 'number' then
+      raise exception 'Plan trial_days must be a non-negative integer.';
+    end if;
+    if (new.features->>'trial_days')::numeric < 0 or (new.features->>'trial_days')::numeric <> pg_catalog.trunc((new.features->>'trial_days')::numeric) then
+      raise exception 'Plan trial_days must be a non-negative integer.';
+    end if;
   end if;
   return new;
 end;
