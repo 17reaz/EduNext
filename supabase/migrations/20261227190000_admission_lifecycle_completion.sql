@@ -84,13 +84,13 @@ for each row execute function admission.validate_applicant_payload();
 
 create or replace function admission.create_school_applicant(p_school_id uuid,p_payload jsonb)
 returns uuid language plpgsql security definer set search_path='' as $$
-declare v_id uuid; v_number text; v_year text:=pg_catalog.to_char(current_date,'YYYY'); v_open boolean;
+declare v_id uuid; v_number text; v_year text:=pg_catalog.to_char(current_date,'YYYY'); v_open boolean; v_default_session uuid;
 begin
   if auth.uid() is null or not private.is_school_member(p_school_id) then raise exception 'Active school membership required.'; end if;
   if not (private.has_school_permission(p_school_id,'admission.create.create') or private.has_school_permission(p_school_id,'admission.manage.manage')) then
     raise exception 'You do not have permission to create applicants.';
   end if;
-  select coalesce(admission_open,true) into v_open from admission.school_settings where school_id=p_school_id;
+  select coalesce(admission_open,true),academic_session_id into v_open,v_default_session from admission.school_settings where school_id=p_school_id;
   if not coalesce(v_open,true) then raise exception 'Admissions are currently closed by this school.'; end if;
   if nullif(pg_catalog.btrim(coalesce(p_payload->>'full_name','')),'') is null then raise exception 'Applicant name is required.'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_school_id::text||':'||v_year,0));
