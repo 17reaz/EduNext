@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { BadgeCheck, CreditCard, Printer, Plus, RefreshCw, Search, ShieldCheck, UserRound, X } from "lucide-react";
+import { CreditCard, Printer, Plus, RefreshCw, Search, ShieldCheck, UserRound, X } from "lucide-react";
 import { listSchoolStudents, type StudentRecord } from "@/features/students/student-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
