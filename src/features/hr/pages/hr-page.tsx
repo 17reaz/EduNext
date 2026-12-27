@@ -85,7 +85,14 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
     if(form.mode==="period"){
      table="hr_payroll_periods";payload={...payload,period_name:form.period_name,period_start:form.period_start,period_end:form.period_end,payment_date:form.payment_date||null,status:"draft"};
     }else{
-     table="hr_payroll_entries";payload={...payload,payroll_period_id:form.payroll_period_id,staff_id:form.staff_id,basic_salary:Number(form.basic_salary||0),allowances:Number(form.allowances||0),deductions:Number(form.deductions||0),bonus:Number(form.bonus||0)};
+     const basic=Number(form.basic_salary||0),allowances=Number(form.allowances||0),bonus=Number(form.bonus||0),deductions=Number(form.deductions||0);
+     if(![basic,allowances,bonus,deductions].every(Number.isFinite)||[basic,allowances,bonus,deductions].some(value=>value<0)){
+      throw new Error("Salary components must be valid non-negative amounts.");
+     }
+     if(deductions>basic+allowances+bonus){
+      throw new Error("Deductions cannot exceed basic salary, allowances and bonus.");
+     }
+     table="hr_payroll_entries";payload={...payload,payroll_period_id:form.payroll_period_id,staff_id:form.staff_id,basic_salary:basic,allowances,deductions,bonus};
     }
    }else if(pageSlug==="schedule-override"){
     table="hr_schedule_overrides";payload={...payload,staff_id:form.staff_id,override_date:form.override_date,starts_at:form.starts_at||null,ends_at:form.ends_at||null,reason:form.reason,status:"pending"};

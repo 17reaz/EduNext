@@ -44,7 +44,7 @@ Deno.serve(async(req:Request)=>{
   const {data:invite,error:ie}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:name},...(redirectTo?{redirectTo}:{})});
   if(ie||!invite.user)return reply({error:ie?.message??"Unable to send invitation"},400);
   const {error:provisionError}=await admin.rpc("provision_invited_school_member",{p_school_id:school,p_user_id:invite.user.id,p_full_name:name,p_employee_code:code,p_role_id:roleId,p_invited_by:u.user.id});
-  if(provisionError){await admin.auth.admin.deleteUser(invite.user.id);return reply({error:"Invitation setup failed; no school membership was created"},400);}
+  if(provisionError){return reply({error:"School invitation setup failed. The Auth account was left untouched to protect any pre-existing account; resolve the school membership conflict before retrying."},409);}
   return reply({invited:true,email});
  }catch(e){return reply({error:e instanceof Error?e.message:"Unexpected server error"},500);}
 });
