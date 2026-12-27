@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase/client";
 type Row={id:string;school_id:string;requested_credits:number;amount_bdt:number;payment_method:string;transaction_id:string;payer_number:string|null;note:string|null;created_at:string};
 type ReviewRow={id:string;school_id:string;recipient:string;message:string;sms_units:number;provider_response:string|null;created_at:string};
 const money=(n:number)=>new Intl.NumberFormat("en-BD",{style:"currency",currency:"BDT"}).format(n);
-type AdminDb = { from: (table: string) => { select: <T>(columns: string) => { eq: (column: string, value: string) => { order: (column: string) => { range: (from: number, to: number) => Promise<{ data: T[] | null; error: { message: string } | null }> } } } } };
+type AdminDb = { from: (table: string) => { select: <T>(columns: string) => { eq: (column: string, value: string) => { order: (column: string, options?: { ascending: boolean }) => { range: (from: number, to: number) => Promise<{ data: T[] | null; error: { message: string } | null }> } } } } };
 async function constResult<T>(query: Promise<{data:T[]|null;error:{message:string}|null}>){return query;}
 export default function SmsRechargeAdminPage(){
  const [admin,setAdmin]=useState(false),[rows,setRows]=useState<Row[]>([]),[reviews,setReviews]=useState<ReviewRow[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -13,7 +13,7 @@ export default function SmsRechargeAdminPage(){
  const [rejectionNotes,setRejectionNotes]=useState<Record<string,string>>({});
  const pageSize=25;
  const load=useCallback(async()=>{setLoading(true);setError("");try{const {data:a,error:ae}=await supabase.rpc("is_edunext_platform_admin");if(ae)throw ae;setAdmin(a===true);if(a!==true)return;const client=supabase as unknown as AdminDb;const [rechargeResult,reviewResult]=await Promise.all([
- constResult(client.from("sms_recharge_requests").select<Row>("id,school_id,requested_credits,amount_bdt,payment_method,transaction_id,payer_number,note,created_at").eq("status","pending").order("created_at").range(requestsPage*pageSize,requestsPage*pageSize+pageSize)),
+ constResult(client.from("sms_recharge_requests").select<Row>("id,school_id,requested_credits,amount_bdt,payment_method,transaction_id,payer_number,note,created_at").eq("status","pending").order("created_at",{ascending:false}).range(requestsPage*pageSize,requestsPage*pageSize+pageSize)),
  constResult(client.from("sms_delivery_logs").select<ReviewRow>("id,school_id,recipient,message,sms_units,provider_response,created_at").eq("status","review").order("created_at").range(reviewsPage*pageSize,reviewsPage*pageSize+pageSize))
 ]);if(rechargeResult.error)throw rechargeResult.error;if(reviewResult.error)throw reviewResult.error;const rechargeRows=rechargeResult.data??[],reviewRows=reviewResult.data??[];setRows(rechargeRows.slice(0,pageSize));setReviews(reviewRows.slice(0,pageSize));setRequestsHasMore(rechargeRows.length>pageSize);setReviewsHasMore(reviewRows.length>pageSize);}catch(e){setError(e instanceof Error?e.message:"Unable to load recharge requests.");}finally{setLoading(false);}},[requestsPage,reviewsPage]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes pending requests.
