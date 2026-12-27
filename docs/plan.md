@@ -22,7 +22,7 @@ This file defines the repository's planning contract and is the canonical entry 
 
 ## Approved active plans
 
-There are currently no feature-specific implementation plans approved in this document. Create a feature plan before starting the next non-trivial feature or bug-fix batch.
+Approved active plan: [Complete School Module Rollout](../specs/complete-school-module-rollout.md). Work is delivered in reviewable batches; do not enable RBAC or deploy production migrations without separate approval.
 
 ## Feature plan template
 
