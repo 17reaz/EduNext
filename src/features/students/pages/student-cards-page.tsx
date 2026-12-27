@@ -66,7 +66,8 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
   const [selectedForPrint, setSelectedForPrint] = useState<string[]>([]);
 
   const load = useCallback(async () => {
-    if (!schoolId) return;\n    if (!canViewCards || !canViewStudents) { setLoading(false); return; }
+    if (!schoolId) return;
+    if (!canViewCards || !canViewStudents) { setLoading(false); return; }
     setLoading(true);
     setError("");
     try {
