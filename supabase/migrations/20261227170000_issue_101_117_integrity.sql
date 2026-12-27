@@ -89,10 +89,10 @@ begin
   if exists (select 1 from pg_catalog.jsonb_object_keys(new.features) as keys(key) where key not in ('limits','modules','trial_days')) then
     raise exception 'Plan features contain an unsupported property.';
   end if;
-  if not (new.features ? 'modules') or pg_catalog.jsonb_typeof(new.features->'modules') <> 'array' then
+  if not (new.features ? 'modules') or pg_catalog.jsonb_typeof(new.features->'modules') is distinct from 'array' then
     raise exception 'Plan features.modules must be an array.';
   end if;
-  if not (new.features ? 'limits') or pg_catalog.jsonb_typeof(new.features->'limits') <> 'object' then
+  if not (new.features ? 'limits') or pg_catalog.jsonb_typeof(new.features->'limits') is distinct from 'object' then
     raise exception 'Plan features.limits must be an object.';
   end if;
   if pg_catalog.jsonb_array_length(new.features->'modules') = 0 then raise exception 'At least one module must be enabled.'; end if;
@@ -100,17 +100,17 @@ begin
     raise exception 'The wildcard module must be used by itself.';
   end if;
   for v_module in select pg_catalog.jsonb_array_elements_text(new.features->'modules') loop
-    if v_module <> '*' and v_module not in (
+    if v_module is null or (v_module <> '*' and v_module not in (
       'teaching-self-care','admission','students','discipline','academic','exam','alumni','accounts',
       'inventory','hr','library','transport','material-distribution','admin-service','resources',
       'communications','acl-system','help-support'
-    ) then raise exception 'Unsupported subscription module: %', v_module; end if;
+    )) then raise exception 'Unsupported subscription module: %', v_module; end if;
   end loop;
   if not (new.features->'limits' ? 'students' and new.features->'limits' ? 'staff' and new.features->'limits' ? 'storage_mb') then
     raise exception 'Plan limits must define students, staff and storage_mb.';
   end if;
   for v_limit in select key,value from pg_catalog.jsonb_each(new.features->'limits') loop
-    if v_limit.key not in ('students','staff','storage_mb') or pg_catalog.jsonb_typeof(v_limit.value) <> 'number' then
+    if v_limit.key not in ('students','staff','storage_mb') or pg_catalog.jsonb_typeof(v_limit.value) is distinct from 'number' then
       raise exception 'Plan resource limits must be numeric values for students, staff and storage_mb.';
     end if;
     if (v_limit.value #>> '{}')::numeric < 0 or (v_limit.value #>> '{}')::numeric <> pg_catalog.trunc((v_limit.value #>> '{}')::numeric) then
@@ -118,7 +118,7 @@ begin
     end if;
   end loop;
   if new.features ? 'trial_days' then
-    if pg_catalog.jsonb_typeof(new.features->'trial_days') <> 'number' then
+    if pg_catalog.jsonb_typeof(new.features->'trial_days') is distinct from 'number' then
       raise exception 'Plan trial_days must be a non-negative integer.';
     end if;
     if (new.features->>'trial_days')::numeric < 0 or (new.features->>'trial_days')::numeric <> pg_catalog.trunc((new.features->>'trial_days')::numeric) then
