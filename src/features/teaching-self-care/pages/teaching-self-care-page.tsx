@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase/client";
 type Row = Record<string, any> & { id: string };
 const db = supabase as any;
 const today = () => new Date().toISOString().slice(0, 10);
+const money = (value: unknown) => new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", maximumFractionDigits: 0 }).format(Number(value ?? 0));
 const tabs = [
   { slug: "my-teaching-day", label: "My teaching day", icon: CalendarDays },
   { slug: "my-profile", label: "My profile", icon: UserRound },
