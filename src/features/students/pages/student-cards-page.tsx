@@ -89,7 +89,10 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
   }, [schoolId, canViewCards, canViewStudents]);
 
   useEffect(() => {
-    let cancelled = false;\n    void Promise.resolve().then(() => { if (!cancelled) return load(); });\n    return () => { cancelled = true; };\n  }, [load]);
+    let cancelled = false;
+    void Promise.resolve().then(() => { if (!cancelled) return load(); });
+    return () => { cancelled = true; };
+  }, [load]);
 
   const studentById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
   const filteredCards = useMemo(() => {
