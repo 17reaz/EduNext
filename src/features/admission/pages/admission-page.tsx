@@ -122,8 +122,8 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
     const {error:e}=await admission.rpc("review_applicant",{p_school_id:schoolId,p_applicant_id:id,p_status:status});
     setSaving(false);if(e)setError(e.message);else{setNotice("Application status updated.");await load();}
   }
-  async function enrollApplicant(e:FormEvent){
-    e.preventDefault();if(!conversionApplicant)return;setSaving(true);setError("");
+  async function enrollApplicant(event:FormEvent){
+    event.preventDefault();if(!conversionApplicant)return;setSaving(true);setError("");
     const {error:e}=await admission.rpc("review_applicant",{p_school_id:schoolId,p_applicant_id:conversionApplicant.id,p_status:"enrolled",p_student_code:conversionForm.student_code,p_section_id:conversionForm.section_id,p_roll_number:conversionForm.roll_number||null});
     setSaving(false);if(e){setError(e.message);return;}
     setNotice("Applicant enrolled and student record created.");setConversionApplicant(null);await load();
@@ -161,8 +161,8 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
     const {data,error:e2}=await admission.rpc("record_collection",{p_school_id:schoolId,p_applicant_id:collectionForm.applicant_id,p_amount:Number(collectionForm.amount),p_payment_method:collectionForm.payment_method,p_transaction_reference:collectionForm.transaction_reference||null,p_notes:collectionForm.notes||null});
     setSaving(false);if(e2){setError(e2.message);return;}const receipt=Array.isArray(data)?data[0]?.receipt_no:data?.receipt_no;setNotice("Payment received. Receipt: "+(receipt??"generated"));setShowCollectionForm(false);await load();
   }
-  async function reverseCollection(e:FormEvent){
-    e.preventDefault();if(!reversalCollection)return;setSaving(true);setError("");
+  async function reverseCollection(event:FormEvent){
+    event.preventDefault();if(!reversalCollection)return;setSaving(true);setError("");
     const {error:e}=await admission.rpc("reverse_collection",{p_school_id:schoolId,p_collection_id:reversalCollection.id,p_action:reversalForm.action,p_reason:reversalForm.reason});
     setSaving(false);if(e){setError(e.message);return;}setNotice("Collection reversal recorded.");setReversalCollection(null);await load();
   }
