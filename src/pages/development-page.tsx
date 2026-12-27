@@ -18,10 +18,10 @@ const moduleProgress: Record<string, {
   next: string;
 }> = {
   admission: {
-    progress: 60, status: "In progress", batch: 1,
-    summary: "Admission workspace has real applicant and admission workflow foundations, but the full intake lifecycle is not complete.",
-    delivered: ["Applicant intake workspace and applicant data connection", "Overview, assessments, question papers and collections sections", "Route-aware tabs and settings navigation"],
-    next: "Finish validation, admission decisions, student conversion, collection reconciliation, reporting and settings.",
+    progress: 82, status: "In progress", batch: 1,
+    summary: "Admission now validates applicant data and academic-session scope, scores assessments safely, verifies private question-paper PDFs, converts accepted applicants into enrolled students, and records audited collection reversals.",
+    delivered: ["Applicant field validation and school/session integrity enforced in the database", "Default academic session applied to new applications; server-side admission-open check", "Assessment scheduling and score validation, including completed-score requirements", "Private PDF upload with school/paper object identity and publish-time verification", "Accepted applicant conversion creates the student, guardian link and academic enrollment in one transaction", "Server-allocated payment receipts plus permission-checked refund/void reason and reviewer audit"],
+    next: "Complete admission reporting and exports, large-list pagination, applicant communications, and end-to-end school acceptance testing.",
   },
   students: {
     progress: 62, status: "In progress", batch: 1,
