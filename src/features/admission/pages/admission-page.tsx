@@ -21,8 +21,14 @@ const money = (value: number) => new Intl.NumberFormat("en-BD",{style:"currency"
 const today = () => new Date().toISOString().slice(0,10);
 const emptyApplicant = { full_name:"", date_of_birth:"", gender:"", father_name:"", mother_name:"", guardian_name:"", guardian_phone:"", applicant_phone:"", applicant_email:"", present_address:"", previous_school:"", applied_class_id:"", applied_session_id:"", application_fee:"", remarks:"" };
 
-export default function AdmissionPage({ schoolId }: { schoolId: string }) {
-  const [tab,setTab]=useState<Tab>("overview");
+export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { schoolId: string; pageSlug?: string }) {
+  const [tab,setTab]=useState<Tab>(pageSlug as Tab);
+  useEffect(() => {
+    const nextTab = (["overview", "applicants", "assessments", "question-papers", "collections", "settings"] as const).includes(pageSlug as Tab)
+      ? pageSlug as Tab
+      : "overview";
+    setTab(nextTab);
+  }, [pageSlug]);
   const [applicants,setApplicants]=useState<Applicant[]>([]);
   const [assessments,setAssessments]=useState<Assessment[]>([]);
   const [papers,setPapers]=useState<Paper[]>([]);
