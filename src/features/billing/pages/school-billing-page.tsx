@@ -38,12 +38,12 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
   }, [selectedPlan, months]);
   const limits = entitlements?.plan.features?.limits;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (page = transactionsPage) => {
     if (!schoolId) return;
     try {
       const [planRows, entitlement, usageRows, transactionPageData] = await Promise.all([
         listActiveBillingPlans(), getSchoolEntitlements(schoolId), getSchoolUsage(schoolId),
-        listSchoolBillingTransactions(schoolId, transactionsPage),
+        listSchoolBillingTransactions(schoolId, page),
       ]);
       setPlans(planRows);
       setEntitlements(entitlement);
