@@ -809,47 +809,262 @@ export type Database = {
     Tables: {
       applicants: {
         Row: {
+          applicant_email: string | null
           applicant_no: string
+          applicant_phone: string | null
+          application_fee: number
           applied_at: string
           applied_class_id: string | null
+          applied_session_id: string | null
+          converted_student_id: string | null
           created_at: string
           date_of_birth: string | null
+          father_name: string | null
           full_name: string
           gender: string | null
           guardian_name: string | null
           guardian_phone: string | null
           id: string
+          mother_name: string | null
+          present_address: string | null
+          previous_school: string | null
+          remarks: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
           school_id: string
           status: string
         }
         ComputedFields: never
         Insert: {
+          applicant_email?: string | null
           applicant_no: string
+          applicant_phone?: string | null
+          application_fee?: number
           applied_at?: string
           applied_class_id?: string | null
+          applied_session_id?: string | null
+          converted_student_id?: string | null
           created_at?: string
           date_of_birth?: string | null
+          father_name?: string | null
           full_name: string
           gender?: string | null
           guardian_name?: string | null
           guardian_phone?: string | null
           id?: string
+          mother_name?: string | null
+          present_address?: string | null
+          previous_school?: string | null
+          remarks?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           school_id: string
           status?: string
         }
         Update: {
+          applicant_email?: string | null
           applicant_no?: string
+          applicant_phone?: string | null
+          application_fee?: number
           applied_at?: string
           applied_class_id?: string | null
+          applied_session_id?: string | null
+          converted_student_id?: string | null
           created_at?: string
           date_of_birth?: string | null
+          father_name?: string | null
           full_name?: string
           gender?: string | null
           guardian_name?: string | null
           guardian_phone?: string | null
           id?: string
+          mother_name?: string | null
+          present_address?: string | null
+          previous_school?: string | null
+          remarks?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           school_id?: string
           status?: string
+        }
+        Relationships: []
+      }
+      assessments: {
+        Row: {
+          applicant_id: string
+          assessment_date: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          obtained_marks: number | null
+          school_id: string
+          status: string
+          title: string
+          total_marks: number
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_id: string
+          assessment_date?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          obtained_marks?: number | null
+          school_id: string
+          status?: string
+          title: string
+          total_marks?: number
+        }
+        Update: {
+          applicant_id?: string
+          assessment_date?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          obtained_marks?: number | null
+          school_id?: string
+          status?: string
+          title?: string
+          total_marks?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessments_school_id_applicant_id_fkey"
+            columns: ["school_id", "applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      collections: {
+        Row: {
+          amount: number
+          applicant_id: string
+          collected_by: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          paid_at: string
+          payment_method: string
+          payment_status: string
+          receipt_no: string
+          school_id: string
+          transaction_reference: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          applicant_id: string
+          collected_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          paid_at?: string
+          payment_method?: string
+          payment_status?: string
+          receipt_no: string
+          school_id: string
+          transaction_reference?: string | null
+        }
+        Update: {
+          amount?: number
+          applicant_id?: string
+          collected_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          paid_at?: string
+          payment_method?: string
+          payment_status?: string
+          receipt_no?: string
+          school_id?: string
+          transaction_reference?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collections_school_id_applicant_id_fkey"
+            columns: ["school_id", "applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      question_papers: {
+        Row: {
+          academic_session_id: string | null
+          applied_class_id: string | null
+          created_at: string
+          duration_minutes: number
+          exam_date: string | null
+          id: string
+          instructions: string | null
+          school_id: string
+          status: string
+          storage_path: string | null
+          subject_id: string | null
+          title: string
+          total_marks: number
+        }
+        ComputedFields: never
+        Insert: {
+          academic_session_id?: string | null
+          applied_class_id?: string | null
+          created_at?: string
+          duration_minutes?: number
+          exam_date?: string | null
+          id?: string
+          instructions?: string | null
+          school_id: string
+          status?: string
+          storage_path?: string | null
+          subject_id?: string | null
+          title: string
+          total_marks?: number
+        }
+        Update: {
+          academic_session_id?: string | null
+          applied_class_id?: string | null
+          created_at?: string
+          duration_minutes?: number
+          exam_date?: string | null
+          id?: string
+          instructions?: string | null
+          school_id?: string
+          status?: string
+          storage_path?: string | null
+          subject_id?: string | null
+          title?: string
+          total_marks?: number
+        }
+        Relationships: []
+      }
+      school_settings: {
+        Row: {
+          academic_session_id: string | null
+          admission_open: boolean
+          application_fee: number
+          instructions: string | null
+          school_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_session_id?: string | null
+          admission_open?: boolean
+          application_fee?: number
+          instructions?: string | null
+          school_id: string
+          updated_at?: string
+        }
+        Update: {
+          academic_session_id?: string | null
+          admission_open?: boolean
+          application_fee?: number
+          instructions?: string | null
+          school_id?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -858,7 +1073,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_school_applicant: {
+        Args: { p_payload: Json; p_school_id: string }
+        Returns: string
+      }
+      generate_applicant_number: {
+        Args: { p_school_id: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
@@ -1329,9 +1551,16 @@ export type Database = {
           description: string
           id: string
           incident_date: string
+          location: string | null
+          reported_by: string | null
+          resolution_notes: string | null
+          resolved_at: string | null
           school_id: string
+          severity: string
           status: string
           student_id: string
+          updated_at: string
+          witnesses: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1341,9 +1570,16 @@ export type Database = {
           description: string
           id?: string
           incident_date?: string
+          location?: string | null
+          reported_by?: string | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
           school_id: string
+          severity?: string
           status?: string
           student_id: string
+          updated_at?: string
+          witnesses?: string | null
         }
         Update: {
           action_taken?: string | null
@@ -1352,9 +1588,131 @@ export type Database = {
           description?: string
           id?: string
           incident_date?: string
+          location?: string | null
+          reported_by?: string | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          school_id?: string
+          severity?: string
+          status?: string
+          student_id?: string
+          updated_at?: string
+          witnesses?: string | null
+        }
+        Relationships: []
+      }
+      parent_contacts: {
+        Row: {
+          contact_method: string
+          contact_person: string
+          contacted_at: string
+          contacted_by: string | null
+          created_at: string
+          follow_up_date: string | null
+          id: string
+          incident_id: string | null
+          notes: string | null
+          outcome: string
+          school_id: string
+          student_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_method: string
+          contact_person: string
+          contacted_at?: string
+          contacted_by?: string | null
+          created_at?: string
+          follow_up_date?: string | null
+          id?: string
+          incident_id?: string | null
+          notes?: string | null
+          outcome?: string
+          school_id: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          contact_method?: string
+          contact_person?: string
+          contacted_at?: string
+          contacted_by?: string | null
+          created_at?: string
+          follow_up_date?: string | null
+          id?: string
+          incident_id?: string | null
+          notes?: string | null
+          outcome?: string
+          school_id?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_contacts_school_id_incident_id_fkey"
+            columns: ["school_id", "incident_id"]
+            isOneToOne: false
+            referencedRelation: "incidents"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      student_inspections: {
+        Row: {
+          action_taken: string | null
+          bag_status: string
+          created_at: string
+          findings: string | null
+          follow_up_date: string | null
+          grooming_status: string
+          id: string
+          id_card_status: string
+          inspected_by: string | null
+          inspection_date: string
+          inspection_type: string
+          school_id: string
+          status: string
+          student_id: string
+          uniform_status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_taken?: string | null
+          bag_status?: string
+          created_at?: string
+          findings?: string | null
+          follow_up_date?: string | null
+          grooming_status?: string
+          id?: string
+          id_card_status?: string
+          inspected_by?: string | null
+          inspection_date?: string
+          inspection_type?: string
+          school_id: string
+          status?: string
+          student_id: string
+          uniform_status?: string
+          updated_at?: string
+        }
+        Update: {
+          action_taken?: string | null
+          bag_status?: string
+          created_at?: string
+          findings?: string | null
+          follow_up_date?: string | null
+          grooming_status?: string
+          id?: string
+          id_card_status?: string
+          inspected_by?: string | null
+          inspection_date?: string
+          inspection_type?: string
           school_id?: string
           status?: string
           student_id?: string
+          uniform_status?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2180,6 +2538,116 @@ export type Database = {
         }
         Relationships: []
       }
+      student_access_cards: {
+        Row: {
+          card_number: string
+          card_type: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          issued_at: string
+          issued_by: string | null
+          notes: string | null
+          qr_token: string
+          revoked_at: string | null
+          school_id: string
+          status: string
+          student_id: string
+          template_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_number: string
+          card_type: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          notes?: string | null
+          qr_token?: string
+          revoked_at?: string | null
+          school_id: string
+          status?: string
+          student_id: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          card_number?: string
+          card_type?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          notes?: string | null
+          qr_token?: string
+          revoked_at?: string | null
+          school_id?: string
+          status?: string
+          student_id?: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_access_cards_student_fk"
+            columns: ["school_id", "student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "student_access_cards_template_fk"
+            columns: ["school_id", "template_id"]
+            isOneToOne: false
+            referencedRelation: "student_card_templates"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      student_card_templates: {
+        Row: {
+          card_type: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          is_default: boolean
+          layout: NonNullable<Json>
+          name: string
+          school_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_type: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          layout?: NonNullable<Json>
+          name: string
+          school_id: string
+          updated_at?: string
+        }
+        Update: {
+          card_type?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          layout?: NonNullable<Json>
+          name?: string
+          school_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       student_documents: {
         Row: {
           created_at: string
@@ -2650,6 +3118,15 @@ export type Database = {
         Args: { p_permission_key: string; p_school_id: string }
         Returns: boolean
       }
+      has_school_table_permission: {
+        Args: {
+          p_action: string
+          p_schema_name: string
+          p_school_id: string
+          p_table_name: string
+        }
+        Returns: boolean
+      }
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_school_member: { Args: { target_school_id: string }; Returns: boolean }
     }
@@ -2662,6 +3139,596 @@ export type Database = {
   }
   public: {
     Tables: {
+      cache: {
+        Row: {
+          expiration: string
+          key: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          expiration: string
+          key: string
+          value: string
+        }
+        Update: {
+          expiration?: string
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      cache_locks: {
+        Row: {
+          expiration: string
+          key: string
+          owner: string
+        }
+        ComputedFields: never
+        Insert: {
+          expiration: string
+          key: string
+          owner: string
+        }
+        Update: {
+          expiration?: string
+          key?: string
+          owner?: string
+        }
+        Relationships: []
+      }
+      failed_jobs: {
+        Row: {
+          connection: string
+          error: string
+          failed_at: string
+          id: number
+          job_id: string
+          payload: string
+          queue: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection: string
+          error: string
+          failed_at: string
+          id?: number
+          job_id: string
+          payload: string
+          queue: string
+        }
+        Update: {
+          connection?: string
+          error?: string
+          failed_at?: string
+          id?: number
+          job_id?: string
+          payload?: string
+          queue?: string
+        }
+        Relationships: []
+      }
+      hr_employee_attendance: {
+        Row: {
+          attendance_date: string
+          check_in: string | null
+          check_out: string | null
+          created_at: string
+          id: string
+          recorded_by: string | null
+          remarks: string | null
+          school_id: string
+          staff_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendance_date?: string
+          check_in?: string | null
+          check_out?: string | null
+          created_at?: string
+          id?: string
+          recorded_by?: string | null
+          remarks?: string | null
+          school_id: string
+          staff_id: string
+          status?: string
+        }
+        Update: {
+          attendance_date?: string
+          check_in?: string | null
+          check_out?: string | null
+          created_at?: string
+          id?: string
+          recorded_by?: string | null
+          remarks?: string | null
+          school_id?: string
+          staff_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      hr_employee_profiles: {
+        Row: {
+          bank_account_name: string | null
+          bank_account_number: string | null
+          bank_name: string | null
+          confirmation_date: string | null
+          contract_end_date: string | null
+          created_at: string
+          date_of_birth: string | null
+          department: string | null
+          email: string | null
+          emergency_contact_name: string | null
+          emergency_contact_phone: string | null
+          employment_status: string
+          employment_type: string
+          gender: string | null
+          id: string
+          national_id: string | null
+          permanent_address: string | null
+          present_address: string | null
+          school_id: string
+          staff_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bank_account_name?: string | null
+          bank_account_number?: string | null
+          bank_name?: string | null
+          confirmation_date?: string | null
+          contract_end_date?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          department?: string | null
+          email?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          employment_status?: string
+          employment_type?: string
+          gender?: string | null
+          id?: string
+          national_id?: string | null
+          permanent_address?: string | null
+          present_address?: string | null
+          school_id: string
+          staff_id: string
+          updated_at?: string
+        }
+        Update: {
+          bank_account_name?: string | null
+          bank_account_number?: string | null
+          bank_name?: string | null
+          confirmation_date?: string | null
+          contract_end_date?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          department?: string | null
+          email?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          employment_status?: string
+          employment_type?: string
+          gender?: string | null
+          id?: string
+          national_id?: string | null
+          permanent_address?: string | null
+          present_address?: string | null
+          school_id?: string
+          staff_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      hr_leave_applications: {
+        Row: {
+          created_at: string
+          days: number
+          end_date: string
+          id: string
+          leave_type_id: string
+          reason: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string
+          staff_id: string
+          start_date: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          days: number
+          end_date: string
+          id?: string
+          leave_type_id: string
+          reason: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id: string
+          staff_id: string
+          start_date: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          days?: number
+          end_date?: string
+          id?: string
+          leave_type_id?: string
+          reason?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string
+          staff_id?: string
+          start_date?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hr_leave_applications_school_id_leave_type_id_fkey"
+            columns: ["school_id", "leave_type_id"]
+            isOneToOne: false
+            referencedRelation: "hr_leave_types"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      hr_leave_types: {
+        Row: {
+          annual_quota: number
+          created_at: string
+          id: string
+          is_active: boolean
+          is_paid: boolean
+          name: string
+          school_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          annual_quota?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_paid?: boolean
+          name: string
+          school_id: string
+        }
+        Update: {
+          annual_quota?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_paid?: boolean
+          name?: string
+          school_id?: string
+        }
+        Relationships: []
+      }
+      hr_payroll_entries: {
+        Row: {
+          allowances: number
+          basic_salary: number
+          bonus: number
+          created_at: string
+          deductions: number
+          id: string
+          net_salary: number | null
+          paid_at: string | null
+          payment_reference: string | null
+          payment_status: string
+          payroll_period_id: string
+          school_id: string
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowances?: number
+          basic_salary?: number
+          bonus?: number
+          created_at?: string
+          deductions?: number
+          id?: string
+          net_salary?: never
+          paid_at?: string | null
+          payment_reference?: string | null
+          payment_status?: string
+          payroll_period_id: string
+          school_id: string
+          staff_id: string
+        }
+        Update: {
+          allowances?: number
+          basic_salary?: number
+          bonus?: number
+          created_at?: string
+          deductions?: number
+          id?: string
+          net_salary?: never
+          paid_at?: string | null
+          payment_reference?: string | null
+          payment_status?: string
+          payroll_period_id?: string
+          school_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hr_payroll_entries_school_id_payroll_period_id_fkey"
+            columns: ["school_id", "payroll_period_id"]
+            isOneToOne: false
+            referencedRelation: "hr_payroll_periods"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      hr_payroll_periods: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          payment_date: string | null
+          period_end: string
+          period_name: string
+          period_start: string
+          school_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          payment_date?: string | null
+          period_end: string
+          period_name: string
+          period_start: string
+          school_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          payment_date?: string | null
+          period_end?: string
+          period_name?: string
+          period_start?: string
+          school_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      hr_profile_update_requests: {
+        Row: {
+          created_at: string
+          id: string
+          reason: string | null
+          requested_changes: NonNullable<Json>
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string
+          staff_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          requested_changes?: NonNullable<Json>
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id: string
+          staff_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          requested_changes?: NonNullable<Json>
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string
+          staff_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      hr_schedule_overrides: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          ends_at: string | null
+          id: string
+          override_date: string
+          reason: string
+          school_id: string
+          staff_id: string
+          starts_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          override_date: string
+          reason: string
+          school_id: string
+          staff_id: string
+          starts_at?: string | null
+          status?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          override_date?: string
+          reason?: string
+          school_id?: string
+          staff_id?: string
+          starts_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      hr_work_schedules: {
+        Row: {
+          break_minutes: number
+          created_at: string
+          ends_at: string
+          id: string
+          is_active: boolean
+          is_default: boolean
+          name: string
+          school_id: string
+          starts_at: string
+          working_days: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          break_minutes?: number
+          created_at?: string
+          ends_at: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name: string
+          school_id: string
+          starts_at: string
+          working_days?: number[]
+        }
+        Update: {
+          break_minutes?: number
+          created_at?: string
+          ends_at?: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name?: string
+          school_id?: string
+          starts_at?: string
+          working_days?: number[]
+        }
+        Relationships: []
+      }
+      job_batch_jobs: {
+        Row: {
+          batch_id: string
+          job_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          job_id: string
+          status: string
+        }
+        Update: {
+          batch_id?: string
+          job_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      job_batches: {
+        Row: {
+          cancelled_at: string | null
+          created_at: string
+          failed_jobs: number
+          finished_at: string | null
+          id: string
+          name: string | null
+          options: string
+          pending_jobs: number
+          total_jobs: number
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          created_at: string
+          failed_jobs: number
+          finished_at?: string | null
+          id: string
+          name?: string | null
+          options: string
+          pending_jobs: number
+          total_jobs: number
+        }
+        Update: {
+          cancelled_at?: string | null
+          created_at?: string
+          failed_jobs?: number
+          finished_at?: string | null
+          id?: string
+          name?: string | null
+          options?: string
+          pending_jobs?: number
+          total_jobs?: number
+        }
+        Relationships: []
+      }
+      jobs: {
+        Row: {
+          attempts: number
+          available_at: string
+          created_at: string
+          id: number
+          payload: string
+          queue: string
+          reserved_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          available_at: string
+          created_at: string
+          id?: number
+          payload: string
+          queue: string
+          reserved_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          available_at?: string
+          created_at?: string
+          id?: number
+          payload?: string
+          queue?: string
+          reserved_at?: string | null
+        }
+        Relationships: []
+      }
+      migrations: {
+        Row: {
+          batch: number
+          id: number
+          migration: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch: number
+          id?: number
+          migration: string
+        }
+        Update: {
+          batch?: number
+          id?: number
+          migration?: string
+        }
+        Relationships: []
+      }
       school_directory: {
         Row: {
           address: string | null
@@ -2705,16 +3772,221 @@ export type Database = {
         }
         Relationships: []
       }
+      sessions: {
+        Row: {
+          id: string
+          ip_address: string | null
+          last_activity: string
+          payload: string
+          user_agent: string | null
+          user_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          ip_address?: string | null
+          last_activity: string
+          payload: string
+          user_agent?: string | null
+          user_id?: number | null
+        }
+        Update: {
+          id?: string
+          ip_address?: string | null
+          last_activity?: string
+          payload?: string
+          user_agent?: string | null
+          user_id?: number | null
+        }
+        Relationships: []
+      }
+      sms_credit_ledger: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          credits: number
+          id: string
+          note: string | null
+          reference_id: string | null
+          school_id: string
+          transaction_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          credits: number
+          id?: string
+          note?: string | null
+          reference_id?: string | null
+          school_id: string
+          transaction_type: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          credits?: number
+          id?: string
+          note?: string | null
+          reference_id?: string | null
+          school_id?: string
+          transaction_type?: string
+        }
+        Relationships: []
+      }
+      sms_delivery_logs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          finalized_at: string | null
+          id: string
+          message: string
+          provider_response: string | null
+          recipient: string
+          school_id: string
+          sms_units: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          finalized_at?: string | null
+          id?: string
+          message: string
+          provider_response?: string | null
+          recipient: string
+          school_id: string
+          sms_units?: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          finalized_at?: string | null
+          id?: string
+          message?: string
+          provider_response?: string | null
+          recipient?: string
+          school_id?: string
+          sms_units?: number
+          status?: string
+        }
+        Relationships: []
+      }
+      sms_recharge_requests: {
+        Row: {
+          amount_bdt: number
+          created_at: string
+          created_by: string
+          id: string
+          note: string | null
+          payer_number: string | null
+          payment_method: string
+          requested_credits: number
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string
+          status: string
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_bdt: number
+          created_at?: string
+          created_by: string
+          id?: string
+          note?: string | null
+          payer_number?: string | null
+          payment_method: string
+          requested_credits: number
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id: string
+          status?: string
+          transaction_id: string
+        }
+        Update: {
+          amount_bdt?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          note?: string | null
+          payer_number?: string | null
+          payment_method?: string
+          requested_credits?: number
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string
+          status?: string
+          transaction_id?: string
+        }
+        Relationships: []
+      }
+      sms_wallets: {
+        Row: {
+          created_at: string
+          credit_balance: number
+          school_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credit_balance?: number
+          school_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          credit_balance?: number
+          school_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      users: {
+        Row: {
+          created_at: string | null
+          email: string
+          email_verified_at: string | null
+          id: number
+          name: string
+          password: string
+          remember_token: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          email: string
+          email_verified_at?: string | null
+          id?: number
+          name: string
+          password: string
+          remember_token?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          email?: string
+          email_verified_at?: string | null
+          id?: number
+          name?: string
+          password?: string
+          remember_token?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      sms_resolve_send_review: { Args: { p_delivered: boolean; p_log_id: string; p_provider_response?: string | null }; Returns: undefined }
-      delete_school_role: { Args: { p_role_id: string; p_school_id: string }; Returns: undefined }
-      get_school_permission_catalog: { Args: { p_school_id: string }; Returns: { description: string | null; permission_group: string; permission_key: string }[] }
-      get_school_role_configuration: { Args: { p_school_id: string }; Returns: { description: string | null; is_system: boolean; permission_keys: string[]; role_id: string; role_name: string }[] }
-      save_school_role: { Args: { p_description: string; p_permission_keys: string[]; p_role_id: string | null; p_role_name: string; p_school_id: string }; Returns: string }
       can_assign_school_roles: {
         Args: { p_school_id: string }
         Returns: boolean
@@ -2759,6 +4031,11 @@ export type Database = {
         }
         Returns: string
       }
+      delete_school_role: {
+        Args: { p_role_id: string; p_school_id: string }
+        Returns: undefined
+      }
+      get_hr_overview: { Args: { p_school_id: string }; Returns: Json }
       get_invitable_school_roles: {
         Args: { p_school_id: string }
         Returns: {
@@ -2799,6 +4076,24 @@ export type Database = {
           id: string
           role_name: string
           status: string
+        }[]
+      }
+      get_school_permission_catalog: {
+        Args: { p_school_id: string }
+        Returns: {
+          description: string
+          permission_group: string
+          permission_key: string
+        }[]
+      }
+      get_school_role_configuration: {
+        Args: { p_school_id: string }
+        Returns: {
+          description: string
+          is_system: boolean
+          permission_keys: string[]
+          role_id: string
+          role_name: string
         }[]
       }
       get_school_staff: {
@@ -2882,6 +4177,16 @@ export type Database = {
         Args: { p_invitation_id: string }
         Returns: boolean
       }
+      save_school_role: {
+        Args: {
+          p_description: string
+          p_permission_keys: string[]
+          p_role_id: string | null
+          p_role_name: string
+          p_school_id: string
+        }
+        Returns: string
+      }
       save_school_student: {
         Args: {
           p_guardians?: Json
@@ -2896,6 +4201,49 @@ export type Database = {
           p_photo_path: string
           p_school_id: string
           p_student_id: string
+        }
+        Returns: undefined
+      }
+      sms_approve_recharge: {
+        Args: {
+          p_approve: boolean
+          p_request_id: string
+          p_review_note: string
+          p_reviewed_by: string
+        }
+        Returns: undefined
+      }
+      sms_finalize_send: {
+        Args: {
+          p_log_id: string
+          p_provider_response: string
+          p_success: boolean
+        }
+        Returns: undefined
+      }
+      sms_mark_send_review: {
+        Args: { p_log_id: string; p_provider_response: string }
+        Returns: undefined
+      }
+      sms_mark_stale_processing_for_review: {
+        Args: { p_older_than_minutes?: number }
+        Returns: number
+      }
+      sms_reserve_credit: {
+        Args: {
+          p_message: string
+          p_recipient: string
+          p_school_id: string
+          p_sms_units: number
+          p_user_id: string
+        }
+        Returns: string
+      }
+      sms_resolve_send_review: {
+        Args: {
+          p_delivered: boolean
+          p_log_id: string
+          p_provider_response?: string
         }
         Returns: undefined
       }
