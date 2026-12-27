@@ -203,7 +203,7 @@ begin
 end $$;
 revoke all on function admission.reverse_collection(uuid,uuid,text,text) from public,anon;
 grant execute on function admission.reverse_collection(uuid,uuid,text,text) to authenticated;
-revoke insert, update on admission.collections from authenticated;
+revoke insert, update, delete on admission.collections from authenticated;
 
 -- Private question-paper bucket. Object keys are <school UUID>/<paper UUID>/<filename>.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -246,7 +246,7 @@ for each row execute function admission.validate_question_paper_file();
 revoke all on function admission.validate_question_paper_file() from public,anon,authenticated;
 
 -- Refund/void status can only be changed by the audited RPC above.
-revoke insert, update on admission.collections from anon,authenticated;
+revoke insert, update, delete on admission.collections from anon,authenticated;
 
 
 -- Applicant edits and status reviews are server-controlled so reviewed_by cannot be spoofed.
