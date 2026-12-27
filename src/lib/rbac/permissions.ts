@@ -5,6 +5,10 @@ export const SCHOOL_PERMISSIONS = {
   studentsView: "students.view",
   studentsCreate: "students.create",
   studentsUpdate: "students.update",
+  studentCardsView: "students.id_access_cards.view",
+  studentCardsCreate: "students.create.create",
+  studentCardsUpdate: "students.update.update",
+  studentCardsManage: "students.manage.manage",
   rolesAssign: "roles.assign",
   dashboardView: "dashboard.view",
 } as const;

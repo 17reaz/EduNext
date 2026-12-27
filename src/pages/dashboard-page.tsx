@@ -5,7 +5,7 @@ import {
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
   Users, Wallet, UserRound, UserRoundPlus, LockKeyhole, Landmark,
   Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
-  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare,
+  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare, Activity,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
@@ -17,14 +17,22 @@ import ModulePageView from "@/components/modules/module-page-view";
 import SmsPage from "@/pages/sms-page";
 import EmailPage from "@/pages/email-page";
 import StudentsPage from "@/pages/students-page";
-import StaffPage from "@/pages/staff-page";
+import StudentCardsPage from "@/features/students/pages/student-cards-page";
+import HRPage from "@/features/hr/pages/hr-page";
 import AcademicCorePage from "@/features/academic/pages/academic-core-page";
 import AcademicWorkspacePage from "@/features/academic/pages/academic-workspace-page";
 import SchoolOperationsPage from "@/features/operations/pages/school-operations-page";
 import SchoolBillingPage from "@/features/billing/pages/school-billing-page";
 import AssessmentPage from "@/features/assessment/pages/assessment-page";
 import AppTopbar from "@/components/layout/app-topbar";
+import AppLoadingSkeleton from "@/components/layout/app-loading-skeleton";
 import NctbPage from "@/pages/nctb-page";
+import UsersPage from "@/features/acl-system/pages/users-page";
+import RolesPage from "@/features/acl-system/pages/roles-page";
+import AdmissionPage from "@/features/admission/pages/admission-page";
+import DisciplinePage from "@/features/discipline/pages/discipline-page";
+import TeachingSelfCarePage from "@/features/teaching-self-care/pages/teaching-self-care-page";
+import HelpSupportPage from "@/features/help-support/pages/help-support-page";
 
 interface DashboardStats {
   students: number;
@@ -56,6 +64,7 @@ const menuGroups: MenuGroup[] = [
   { items: [
     { label: "Dashboard", icon: LayoutDashboard, path: "/app" },
     { label: "SMS", icon: MessageSquare, path: "/app?module=sms&page=send" },
+    { label: "Development", icon: Activity, path: "/development" },
   ] },
   { items: visibleModules.map((module) => ({
     label: module.title, icon: moduleIconMap[module.iconKey] ?? LayoutDashboard,
@@ -96,6 +105,7 @@ export default function DashboardPage() {
   const modulePage = findModulePage(searchParams.get("module") ?? "", searchParams.get("page") ?? "")
     ?? (routeStudentId ? findModulePage("students", "records") : null);
   const isSmsPage = searchParams.get("module") === "sms" && searchParams.get("page") === "send";
+  const isUsersPage = searchParams.get("module") === "acl-system" && searchParams.get("page") === "users";
   const isEmailPage = modulePage?.module.slug === "communications" && ["new-message", "messages", "delivery-logs"].includes(modulePage.page.slug);
   const isSaasBillingPage = modulePage?.module.slug === "acl-system" && modulePage.page.slug === "saas-subscription";
   const isAssessmentPage = modulePage?.module.slug === "exam";
@@ -183,8 +193,10 @@ export default function DashboardPage() {
     }
   }
 
+  if (loading) return <AppLoadingSkeleton />;
+
   if (schools.length === 0 && !error) {
-    return <main className="p-6 text-sm text-muted-foreground">Opening school setup...</main>;
+    return <AppLoadingSkeleton />;
   }
 
   const handleSidebarToggle = () => {
@@ -207,7 +219,7 @@ export default function DashboardPage() {
             <School className="size-5" />
           </span>
           <div className={sidebarCollapsed ? "lg:hidden" : ""}>
-            <p className="font-semibold tracking-tight">EduNex</p>
+            <p className="font-semibold tracking-tight">EduNext</p>
             <p className="text-[11px] text-muted-foreground">School management</p>
           </div>
         </div>
@@ -217,7 +229,7 @@ export default function DashboardPage() {
             <div key={groupIndex} className={groupIndex === 0 ? "px-2 pb-2" : "border-t px-2 py-2"}>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = item.label === "Dashboard" ? !modulePage && !isSmsPage : item.label === "SMS" ? isSmsPage : modulePage?.module.slug === item.slug;
+                const active = item.label === "Dashboard" ? !modulePage && !isSmsPage : item.label === "SMS" ? isSmsPage : item.label === "Development" ? window.location.pathname === "/development" : modulePage?.module.slug === item.slug;
                 const hasSubmenu = Boolean(item.children?.length);
                 const expanded = expandedMenus.includes(item.label);
                 const classes = active
@@ -262,6 +274,7 @@ export default function DashboardPage() {
         <AppTopbar
           user={user}
           roleName={selectedSchool?.role_name ?? "Member"}
+          schoolName={selectedSchool?.school_name ?? ""}
           onMenuClick={handleSidebarToggle}
           onLogout={() => void handleLogout()}
           busy={busy}
@@ -271,7 +284,7 @@ export default function DashboardPage() {
 
 
         <main className={`mx-auto space-y-6 p-4 sm:p-6 lg:p-8 ${wideContent ? "max-w-none" : "max-w-7xl"}`}>
-          {modulePage?.module.slug === "library" && modulePage.page.slug === "nctb" ? <NctbPage /> : isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : isEmailPage ? <EmailPage schoolId={selectedSchoolId} /> : isSaasBillingPage ? <SchoolBillingPage schoolId={selectedSchoolId} /> : isAssessmentPage ? <AssessmentPage schoolId={selectedSchoolId} /> : operationsTab ? <SchoolOperationsPage key={operationsTab} schoolId={selectedSchoolId} initialTab={operationsTab} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "academic" ? <AcademicWorkspacePage schoolId={selectedSchoolId} pageSlug={modulePage.page.slug} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "hr" && modulePage.page.slug === "employees" ? <StaffPage schoolId={selectedSchoolId} embedded /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
+          {modulePage?.module.slug === "help-support" ? <HelpSupportPage schoolId={selectedSchoolId} pageSlug={modulePage.page.slug} /> : modulePage?.module.slug === "teaching-self-care" ? <TeachingSelfCarePage schoolId={selectedSchoolId} pageSlug={modulePage.page.slug} /> : modulePage?.module.slug === "admission" ? <AdmissionPage schoolId={selectedSchoolId} pageSlug={modulePage.page.slug} /> : modulePage?.module.slug === "discipline" ? <DisciplinePage schoolId={selectedSchoolId} module={modulePage.module} page={modulePage.page} /> : modulePage?.module.slug === "library" && modulePage.page.slug === "nctb" ? <NctbPage /> : isUsersPage ? <UsersPage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "acl-system" && ["roles","permission-catalog"].includes(modulePage.page.slug) ? <RolesPage schoolId={selectedSchoolId} /> : isSmsPage ? <SmsPage schoolId={selectedSchoolId} /> : isEmailPage ? <EmailPage schoolId={selectedSchoolId} /> : isSaasBillingPage ? <SchoolBillingPage schoolId={selectedSchoolId} /> : isAssessmentPage ? <AssessmentPage schoolId={selectedSchoolId} /> : operationsTab ? <SchoolOperationsPage key={operationsTab} schoolId={selectedSchoolId} initialTab={operationsTab} /> : modulePage?.module.slug === "academic" && modulePage.page.slug === "overview" ? <AcademicCorePage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "academic" ? <AcademicWorkspacePage schoolId={selectedSchoolId} pageSlug={modulePage.page.slug} /> : modulePage?.module.slug === "students" && modulePage.page.slug === "records" ? <StudentsPage schoolId={selectedSchoolId} embedded /> : modulePage?.module.slug === "students" && modulePage.page.slug === "id-access-cards" ? <StudentCardsPage schoolId={selectedSchoolId} /> : modulePage?.module.slug === "hr" ? <HRPage key={modulePage.page.slug} schoolId={selectedSchoolId} pageSlug={modulePage.page.slug} /> : modulePage ? <ModulePageView module={modulePage.module} page={modulePage.page} schoolId={selectedSchoolId} /> : <>
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">Welcome back, {user?.user_metadata?.full_name || "Administrator"}</p>

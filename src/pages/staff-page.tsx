@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { FormSurface } from "@/components/ui/form-surface";
 import { Link } from "react-router-dom";
 import { ArrowLeft, MailPlus, Plus, School, Users } from "lucide-react";
 import { getMySchools } from "@/features/schools/school-api";
@@ -172,16 +173,16 @@ export default function StaffPage({ schoolId: workspaceSchoolId, embedded = fals
         {notice && <p role="status" className="rounded-md border border-emerald-600/20 bg-emerald-600/5 p-3 text-sm text-emerald-700">{notice}</p>}
         {access.error && <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">Permission check failed: {access.error}</p>}
 
-        {showInviteForm && canInvite && <form onSubmit={handleInvite} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
+        {showInviteForm && canInvite && <FormSurface open={showInviteForm} onOpenChange={setShowInviteForm} size="default"><form onSubmit={handleInvite} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
           <div className="sm:col-span-2"><h3 className="font-semibold">Invite a staff member</h3><p className="mt-1 text-xs text-muted-foreground">An email invitation will be sent. The new account receives the selected workspace role in this school.</p></div>
           <label className="space-y-1.5 text-sm font-medium">Full name *<input required maxLength={150} value={inviteName} onChange={(e) => setInviteName(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="Staff full name" /></label>
           <label className="space-y-1.5 text-sm font-medium">Email address *<input required type="email" maxLength={254} value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="staff@example.com" /></label>
           <label className="space-y-1.5 text-sm font-medium">Employee ID *<input required maxLength={40} value={inviteEmployeeCode} onChange={(e) => setInviteEmployeeCode(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" placeholder="e.g. EMP-002" /></label>
           {canAssignRoles && <label className="space-y-1.5 text-sm font-medium">Workspace role<select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "Admin" | "Staff")} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal"><option value="Staff">Staff</option><option value="Admin">Admin</option></select></label>}
           <div className="flex gap-2 sm:col-span-2"><button disabled={inviting} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{inviting ? "Sending..." : "Send invitation"}</button><button type="button" onClick={() => setShowInviteForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
-        </form>}
+        </form></FormSurface>}
 
-        {showForm && canCreate && <form onSubmit={handleCreate} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
+        {showForm && canCreate && <FormSurface open={showForm} onOpenChange={setShowForm} size="default"><form onSubmit={handleCreate} className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
           <h3 className="font-semibold sm:col-span-2">New staff record</h3>
           <label className="space-y-1.5 text-sm font-medium">Employee ID *<input required maxLength={40} value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} placeholder="e.g. EMP-001" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
           <label className="space-y-1.5 text-sm font-medium">Full name *<input required maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Staff full name" className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
@@ -189,7 +190,7 @@ export default function StaffPage({ schoolId: workspaceSchoolId, embedded = fals
           <label className="space-y-1.5 text-sm font-medium">Phone<input type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+880..." className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
           <label className="space-y-1.5 text-sm font-medium">Joining date<input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal" /></label>
           <div className="flex items-center gap-2 sm:col-span-2"><button disabled={saving} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving ? "Saving..." : "Save staff record"}</button><button type="button" onClick={() => setShowForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
-        </form>}
+        </form></FormSurface>}
 
         <div className="overflow-hidden rounded-lg border bg-card">
           <div className="flex items-center justify-between border-b px-5 py-4"><div className="flex items-center gap-2"><Users className="size-4 text-muted-foreground" /><h3 className="font-semibold">All staff</h3></div><span className="text-sm text-muted-foreground">{staff.length} members</span></div>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent, type FormEvent } from "react";
+import { FormSurface } from "@/components/ui/form-surface";
 import { ArrowLeft, Search, Plus, GraduationCap, UserRound, Phone, Mail, MapPin, Pencil, X, Upload, FileText, Users, BookOpen } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
@@ -26,6 +27,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [schoolId, setSchoolId] = useState(workspaceSchoolId ?? "");
   const [students, setStudents] = useState<StudentRecord[]>([]);
+  const directoryRequest = useRef(0);
   const [selectedIdState, setSelectedId] = useState("");
   const selectedId = routeStudentId ?? selectedIdState;
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -51,8 +53,10 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
 
   const loadStudents = useCallback(async () => {
     if (!schoolId || !canView) return;
-    const rows = await listSchoolStudents(schoolId);
-    setStudents(rows);
+    const requestId = ++directoryRequest.current;
+    const requestedSchoolId = schoolId;
+    const rows = await listSchoolStudents(requestedSchoolId);
+    if (requestId === directoryRequest.current) setStudents(rows);
   }, [schoolId, canView]);
 
   useEffect(() => {
@@ -78,10 +82,11 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   useEffect(() => {
     if (!schoolId || access.loading || access.error || !canView) return;
     let active = true;
-    listSchoolStudents(schoolId).then((rows) => { if (active) setStudents(rows); })
-      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Unable to load students."); });
-    return () => { active = false; };
-  }, [schoolId, access.loading, access.error, canView]);
+    void loadStudents().catch((err: unknown) => {
+      if (active) setError(err instanceof Error ? err.message : "Unable to load students.");
+    });
+    return () => { active = false; directoryRequest.current += 1; };
+  }, [schoolId, access.loading, access.error, canView, loadStudents]);
 
   useEffect(() => {
     if (!schoolId || !selectedId) return;
@@ -206,7 +211,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         {error && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>}
         {notice && <div role="status" className="rounded-md border border-emerald-600/20 bg-emerald-600/5 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
 
-        {showForm && <form onSubmit={handleSave} className="space-y-5 rounded-xl border bg-card p-4 sm:p-6">
+        {showForm && <FormSurface open={showForm} onOpenChange={setShowForm} size="wide"><form onSubmit={handleSave} className="space-y-5 rounded-xl border bg-card p-4 sm:p-6">
           <div className="flex items-center justify-between"><div><h3 className="font-semibold">{selectedId ? "Edit student profile" : "New student admission"}</h3><p className="text-xs text-muted-foreground">Complete the relevant information and save.</p></div><button type="button" onClick={() => { setShowForm(false); }} className="rounded-md p-2 hover:bg-muted" aria-label="Close form"><X className="size-4" /></button></div>
           <div><h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><UserRound className="size-4" />Personal information</h4><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {([["student_code","Student ID *"],["first_name","First name *"],["last_name","Last name"],["date_of_birth","Date of birth"],["gender","Gender"],["admission_date","Admission date"],["blood_group","Blood group"],["status","Status"]] as const).map(([key,title]) => <label key={key}><span className={labelClass}>{title}</span>{key === "gender" ? <select required={false} value={draft[key]} onChange={(e) => updateDraft(key,e.target.value)} className={fieldClass}><option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select> : key === "status" ? <select value={draft.status} onChange={(e) => updateDraft("status",e.target.value)} className={fieldClass}><option value="active">Active</option><option value="inactive">Inactive</option><option value="transferred">Transferred</option><option value="graduated">Graduated</option></select> : key === "date_of_birth" || key === "admission_date" ? <input type="date" value={draft[key]} onChange={(e) => updateDraft(key,e.target.value)} className={fieldClass} /> : <input required={key === "student_code" || key === "first_name"} value={draft[key]} onChange={(e) => updateDraft(key,e.target.value)} className={fieldClass} />}</label>)}
@@ -229,22 +234,61 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
           </div></div>
           <div><h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><BookOpen className="size-4" />Previous education & notes</h4><div className="grid gap-3 sm:grid-cols-2"><label><span className={labelClass}>Previous school</span><input value={draft.previous_school} onChange={(e) => updateDraft("previous_school",e.target.value)} className={fieldClass} /></label><label><span className={labelClass}>Documents (PDF/images)</span><input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={onDocuments} className="block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2" /></label><label className="sm:col-span-2"><span className={labelClass}>Internal notes</span><textarea rows={2} value={draft.notes} onChange={(e) => updateDraft("notes",e.target.value)} className={fieldClass} /></label></div></div>
           <div className="flex flex-wrap gap-2 border-t pt-4"><button disabled={saving} className="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving ? "Saving..." : "Save student profile"}</button><button type="button" onClick={() => setShowForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
-        </form>}
+        </form></FormSurface>}
 
         {!routeStudentId ?           <section className="overflow-hidden rounded-xl border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">Student directory</h3><p className="text-xs text-muted-foreground">{students.length} registered students</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, ID, guardian..." className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" /></div></div>
             {!canView ? <p className="p-6 text-sm text-muted-foreground">You do not have permission to view student records.</p> : visibleStudents.length === 0 ? <div className="p-10 text-center"><GraduationCap className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 text-sm font-medium">No students found</p><p className="mt-1 text-xs text-muted-foreground">Add a student to get started.</p></div> :
-              <div className="divide-y">{visibleStudents.map((student) => <button key={student.id} onClick={() => { navigate("/app/students/" + student.id); setShowForm(false); setError(""); setNotice(""); }} className={"flex w-full items-center gap-3 p-3 text-left transition hover:bg-muted/50 " + (selectedId === student.id ? "bg-muted/70" : "")}>
-                <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">{student.photo_path ? <UserRound className="size-5" /> : <span className="text-sm font-semibold">{student.first_name.slice(0,1)}{student.last_name?.slice(0,1) ?? ""}</span>}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{student.first_name} {student.last_name ?? ""}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{student.student_code} · {student.class_name ? student.class_name + (student.section_name ? " / " + student.section_name : "") : "Class not assigned"}</span></span>
-                <span className="hidden text-right sm:block"><span className="block text-xs">{student.guardian_name ?? "No guardian"}</span><span className="text-[11px] text-muted-foreground">{student.phone ?? student.guardian_phone ?? "No contact"}</span></span>
-                <span className="rounded-full bg-muted px-2 py-1 text-[10px] capitalize">{student.status}</span>
-              </button>)}</div>}
+              <>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[760px] text-sm">
+                    <thead className="bg-muted/40 text-xs text-muted-foreground">
+                      <tr className="border-b text-left">
+                        <th scope="col" className="px-4 py-3 font-medium">Student</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Student ID</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Class / Section</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Guardian</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Contact</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {visibleStudents.map((student) => (
+                        <tr key={student.id} className={"transition-colors hover:bg-muted/40 " + (selectedId === student.id ? "bg-muted/50" : "")}>
+                          <td className="px-4 py-3">
+                            <button onClick={() => { navigate("/app/students/" + student.id); setShowForm(false); setError(""); setNotice(""); }} className="flex min-w-0 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md">
+                              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{student.first_name.slice(0,1)}{student.last_name?.slice(0,1) ?? ""}</span>
+                              <span className="min-w-0"><span className="block truncate font-medium text-foreground">{student.first_name} {student.last_name ?? ""}</span><span className="block text-xs text-muted-foreground">Student record</span></span>
+                            </button>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{student.student_code}</td>
+                          <td className="px-4 py-3">{student.class_name ? student.class_name + (student.section_name ? " / " + student.section_name : "") : <span className="text-muted-foreground">Not assigned</span>}</td>
+                          <td className="px-4 py-3">{student.guardian_name ?? <span className="text-muted-foreground">—</span>}</td>
+                          <td className="px-4 py-3 text-muted-foreground">{student.phone ?? student.guardian_phone ?? "—"}</td>
+                          <td className="px-4 py-3"><span className="inline-flex rounded-full border px-2 py-1 text-[11px] capitalize text-foreground">{student.status}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="divide-y md:hidden">
+                  {visibleStudents.map((student) => (
+                    <button key={student.id} onClick={() => { navigate("/app/students/" + student.id); setShowForm(false); setError(""); setNotice(""); }} className={"flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-muted/40 " + (selectedId === student.id ? "bg-muted/50" : "")}>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{student.first_name.slice(0,1)}{student.last_name?.slice(0,1) ?? ""}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2"><span className="truncate text-sm font-medium">{student.first_name} {student.last_name ?? ""}</span><span className="rounded-full border px-2 py-0.5 text-[10px] capitalize">{student.status}</span></span>
+                        <span className="mt-1 block text-xs text-muted-foreground">{student.student_code} · {student.class_name ? student.class_name + (student.section_name ? " / " + student.section_name : "") : "Class not assigned"}</span>
+                        <span className="mt-1 block truncate text-xs text-muted-foreground">{student.guardian_name ?? "No guardian"} · {student.phone ?? student.guardian_phone ?? "No contact"}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>}
           </section>
         : <div className="space-y-4">
             <Link to="/app/students" className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm transition hover:bg-muted"><ArrowLeft className="size-4" />Back to students</Link>
             <section className="overflow-hidden rounded-xl border bg-card">
-            {profileLoading || !profile ? <div className="p-8 text-sm text-muted-foreground">Loading student profile...</div>
+            {profileLoading || !profile || profile.student.id !== routeStudentId ? <div className="p-8 text-sm text-muted-foreground">Loading student profile...</div>
             : <div>
               <div className="border-b p-5"><div className="flex items-start gap-3"><div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-lg font-semibold">{photoUrl ? <img src={photoUrl} alt="Student" className="size-full object-cover" /> : profile.student.first_name.slice(0,1)}</div><div className="min-w-0 flex-1"><h3 className="text-lg font-semibold">{profile.student.first_name} {profile.student.last_name ?? ""}</h3><p className="text-xs text-muted-foreground">{profile.student.student_code} · {profile.student.status}</p><p className="mt-1 text-xs text-muted-foreground">{profile.student.class_name ?? "Class not assigned"}{profile.student.section_name ? " / " + profile.student.section_name : ""}</p></div>{canUpdate && <button onClick={startEdit} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-2 text-xs hover:bg-muted"><Pencil className="size-3.5" />Edit</button>}</div></div>
               <div className="space-y-5 p-5">

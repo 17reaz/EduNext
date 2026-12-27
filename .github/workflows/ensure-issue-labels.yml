@@ -1,0 +1,49 @@
+name: Ensure issue triage labels
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ensure-issue-labels.yml"
+
+permissions:
+  issues: write
+
+jobs:
+  ensure-labels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create missing triage labels
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const labels = [
+              { name: "ai-triage", color: "7057ff", description: "Created by or awaiting review from AI-assisted repository triage" },
+              { name: "bug", color: "d73a4a", description: "Confirmed defect or incorrect behavior" },
+              { name: "security", color: "b60205", description: "Security, authentication, authorization, or data-isolation risk" },
+              { name: "performance", color: "fbca04", description: "Demonstrable performance bottleneck" },
+              { name: "tech-debt", color: "c5def5", description: "Actionable dead code or maintainability issue" },
+              { name: "priority:high", color: "b60205", description: "High or critical impact" },
+              { name: "priority:medium", color: "fbca04", description: "Medium impact" },
+              { name: "priority:low", color: "0e8a16", description: "Low impact" },
+            ];
+
+            for (const label of labels) {
+              try {
+                await github.rest.issues.getLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label.name,
+                });
+                core.info(`Label already exists: ${label.name}`);
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ...label,
+                });
+                core.info(`Created label: ${label.name}`);
+              }
+            }
