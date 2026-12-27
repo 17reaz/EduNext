@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { CalendarDays, CheckCircle2, Clock3, Inbox, RefreshCw, Send, UserRound, Wallet } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
 type Row = Record<string, any> & { id: string };
 const db = supabase as any;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -115,6 +116,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
     }
   }, [schoolId]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs asynchronous Supabase requests before updating state.
   useEffect(() => { void load(); }, [load]);
 
   const submitLeave = async (event: FormEvent) => {
