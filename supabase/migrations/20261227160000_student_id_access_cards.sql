@@ -34,7 +34,7 @@ create table people.student_access_cards (
   constraint student_access_cards_student_fk
     foreign key (school_id, student_id) references people.students (school_id, id) on delete cascade,
   constraint student_access_cards_template_fk
-    foreign key (school_id, template_id) references people.student_card_templates (school_id, id) on delete set null,
+    foreign key (school_id, template_id) references people.student_card_templates (school_id, id) on delete restrict,
   constraint student_access_cards_school_number_unique unique (school_id, card_number),
   constraint student_access_cards_school_qr_unique unique (school_id, qr_token)
 );
