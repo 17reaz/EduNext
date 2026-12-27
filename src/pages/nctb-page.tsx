@@ -6,28 +6,30 @@ const BUCKET = "nctb-books";
 type NctbFile = { name: string; path: string; size: number; updatedAt: string | null; url: string };
 
 async function listPdfFiles(prefix = "", depth = 0): Promise<NctbFile[]> {
-  if (depth > 5) return [];
-  const { data, error } = await supabase.storage.from(BUCKET).list(prefix, {
-    limit: 1000,
-    sortBy: { column: "name", order: "asc" },
-  });
-  if (error) throw error;
-
+  if (depth > 32) throw new Error("NCTB folder nesting exceeds the supported safety limit.");
   const files: NctbFile[] = [];
-  for (const item of data ?? []) {
-    const path = prefix ? `${prefix}/${item.name}` : item.name;
-    if (item.id === null) {
-      files.push(...await listPdfFiles(path, depth + 1));
-    } else if (item.name.toLowerCase().endsWith(".pdf")) {
-      const { data: publicUrl } = supabase.storage.from(BUCKET).getPublicUrl(path);
-      files.push({
-        name: item.name,
-        path,
-        size: Number(item.metadata?.size ?? 0),
-        updatedAt: item.updated_at ?? item.created_at ?? null,
-        url: publicUrl.publicUrl,
-      });
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(prefix, {
+      limit: pageSize,
+      offset,
+      sortBy: { column: "name", order: "asc" },
+    });
+    if (error) throw error;
+    const entries = data ?? [];
+    for (const item of entries) {
+      const path = prefix ? `${prefix}/${item.name}` : item.name;
+      if (item.id === null) {
+        files.push(...await listPdfFiles(path, depth + 1));
+      } else if (item.name.toLowerCase().endsWith(".pdf")) {
+        const { data: publicUrl } = supabase.storage.from(BUCKET).getPublicUrl(path);
+        files.push({
+          name: item.name, path, size: Number(item.metadata?.size ?? 0),
+          updatedAt: item.updated_at ?? item.created_at ?? null, url: publicUrl.publicUrl,
+        });
+      }
     }
+    if (entries.length < pageSize) break;
   }
   return files;
 }
