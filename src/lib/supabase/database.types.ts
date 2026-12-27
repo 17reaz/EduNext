@@ -4181,7 +4181,7 @@ export type Database = {
         Args: {
           p_description: string
           p_permission_keys: string[]
-          p_role_id: string
+          p_role_id: string | null
           p_role_name: string
           p_school_id: string
         }
