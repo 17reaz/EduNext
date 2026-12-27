@@ -98,7 +98,13 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
   finally{setSaving(false);}
  }
  async function review(table:string,id:string,status:string){
-  setError("");const reviewer=(await supabase.auth.getUser()).data.user?.id;const reviewPayload=table==="hr_schedule_overrides"?{status,approved_by:reviewer,approved_at:new Date().toISOString()}:{status,reviewed_by:reviewer,reviewed_at:new Date().toISOString()};const {error:e}=await client.from(table).update(reviewPayload).eq("id",id).eq("school_id",schoolId);
+  setError("");setNotice("");
+  const {error:e}=await client.rpc("review_hr_request",{
+   p_school_id:schoolId,
+   p_request_id:id,
+   p_request_type:table,
+   p_status:status
+  });
   if(e)setError(e.message);else{setNotice("Request "+status+".");await load();}
  }
  const staffName=(id:string)=>staff.find(s=>s.id===id)?.full_name??id?.slice(0,8)??"—";
