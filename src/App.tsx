@@ -6,6 +6,7 @@ import { AuthProvider } from "@/contexts/auth-context";
 import ProtectedRoute from "@/components/auth/protected-route";
 import AuthPage from "@/pages/auth-page";
 import DashboardPage from "@/pages/dashboard-page";
+import DevelopmentPage from "@/pages/development-page";
 import SchoolOnboardingPage from "@/pages/school-onboarding-page";
 import StaffPage from "@/pages/staff-page";
 import LandingPage from "@/pages/landing-page";
@@ -170,6 +171,7 @@ function AppRoutes() {
         <Route path="/admin" element={<PlatformBillingPage />} />
         <Route path="/admin/sms" element={<SmsRechargeAdminPage />} />
         <Route path="/app" element={<DashboardPage />} />
+        <Route path="/development" element={<DevelopmentPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/app/onboarding" element={<SchoolOnboardingPage />} />
         <Route path="/app/staff" element={<StaffPage />} />
