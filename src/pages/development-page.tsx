@@ -48,10 +48,10 @@ const moduleProgress: Record<string, {
     next: "Complete marking schemes, evaluation, result processing, approvals, report cards, exam documents and reports.",
   },
   "teaching-self-care": {
-    progress: 5, status: "Not started", batch: 2,
-    summary: "The module is registered in navigation, but its teacher and employee self-service workflows are not implemented yet.",
-    delivered: ["Module definition and navigation entries"],
-    next: "Build teacher profile, teaching day, attendance and leave, salary/payslips, inbox and employee directory.",
+    progress: 68, status: "In progress", batch: 2,
+    summary: "A dedicated employee workspace now connects teaching schedules, staff profile, self check-in, leave applications, personal payslips, employee directory and private staff messaging.",
+    delivered: ["Teacher timetable, assignments and lesson-plan overview", "Self profile with HR-reviewed profile correction requests", "Self attendance check-in and leave application workflow", "Employee-only payroll and payslip listing", "School-scoped employee directory", "Private one-to-one inbox with recipient/read status and server-validated sending"],
+    next: "Add lesson-plan authoring and richer timetable context, leave balance calculations, payslip document generation, attendance check-out and notification delivery.",
   },
   accounts: {
     progress: 55, status: "In progress", batch: 3,
