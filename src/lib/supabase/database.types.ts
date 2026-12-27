@@ -1,13 +1,6 @@
 // Composed Supabase database types. Schema definitions are split into ./database.types/.
 import type { AcademicsSchema, AdminServiceSchema, AdmissionSchema, AlumniSchema, AssessmentSchema, CommunicationsSchema, CoreSchema, DisciplineSchema, FinanceSchema, IdentitySchema, InventorySchema, LibrarySchema, OperationsSchema, PeopleSchema, PlatformSchema, PrivateSchema, PublicSchema, ResourcesSchema, TransportSchema } from "./database.types/index"
-
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+export type { Json } from "./database.types/json.types"
 
 export type Database = {
   __InternalSupabase: {

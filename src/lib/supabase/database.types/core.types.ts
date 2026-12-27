@@ -1,4 +1,7 @@
 // Generated Supabase schema types. Keep schema definitions separated by database schema.
+import type { Json } from "./json.types"
+export type { Json }
+
 export type CoreSchema = {
     Tables: {
       school_settings: {
