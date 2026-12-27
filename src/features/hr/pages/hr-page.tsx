@@ -52,15 +52,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
    setRows((selected?.data??[]) as Row[]);
    if(types.error)throw types.error;if(periodData.error)throw periodData.error;
    setLeaveTypes(types.data??[]);setPeriods(periodData.data??[]);
-   if(types.data?.length===0){
-    await client.from("hr_leave_types").upsert([
-     {school_id:schoolId,name:"Casual Leave",annual_quota:10,is_paid:true},
-     {school_id:schoolId,name:"Medical Leave",annual_quota:14,is_paid:true},
-     {school_id:schoolId,name:"Earned Leave",annual_quota:20,is_paid:true}
-    ],{onConflict:"school_id,name"});
-    const seeded=await client.from("hr_leave_types").select("*").eq("school_id",schoolId).eq("is_active",true);
-    setLeaveTypes(seeded.data??[]);
-   }
+
   }catch(e){setError(e instanceof Error?e.message:"Unable to load HR data.");}
   finally{setLoading(false);}
  },[schoolId,pageSlug]);
