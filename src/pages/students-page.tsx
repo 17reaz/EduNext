@@ -284,7 +284,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         : <div className="space-y-4">
             <Link to="/app/students" className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm transition hover:bg-muted"><ArrowLeft className="size-4" />Back to students</Link>
             <section className="overflow-hidden rounded-xl border bg-card">
-            {profileLoading || !profile ? <div className="p-8 text-sm text-muted-foreground">Loading student profile...</div>
+            {profileLoading || !profile || profile.student.id !== routeStudentId ? <div className="p-8 text-sm text-muted-foreground">Loading student profile...</div>
             : <div>
               <div className="border-b p-5"><div className="flex items-start gap-3"><div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-lg font-semibold">{photoUrl ? <img src={photoUrl} alt="Student" className="size-full object-cover" /> : profile.student.first_name.slice(0,1)}</div><div className="min-w-0 flex-1"><h3 className="text-lg font-semibold">{profile.student.first_name} {profile.student.last_name ?? ""}</h3><p className="text-xs text-muted-foreground">{profile.student.student_code} · {profile.student.status}</p><p className="mt-1 text-xs text-muted-foreground">{profile.student.class_name ?? "Class not assigned"}{profile.student.section_name ? " / " + profile.student.section_name : ""}</p></div>{canUpdate && <button onClick={startEdit} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-2 text-xs hover:bg-muted"><Pencil className="size-3.5" />Edit</button>}</div></div>
               <div className="space-y-5 p-5">
