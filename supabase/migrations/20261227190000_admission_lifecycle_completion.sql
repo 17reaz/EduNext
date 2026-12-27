@@ -243,6 +243,7 @@ end $$;
 drop trigger if exists admission_question_paper_file_guard on admission.question_papers;
 create trigger admission_question_paper_file_guard before insert or update on admission.question_papers
 for each row execute function admission.validate_question_paper_file();
+revoke all on function admission.validate_question_paper_file() from public,anon,authenticated;
 
 -- Refund/void status can only be changed by the audited RPC above.
 revoke insert, update on admission.collections from anon,authenticated;
