@@ -203,7 +203,7 @@ begin
 end $$;
 revoke all on function admission.reverse_collection(uuid,uuid,text,text) from public,anon;
 grant execute on function admission.reverse_collection(uuid,uuid,text,text) to authenticated;
-revoke update on admission.collections from authenticated;
+revoke insert, update on admission.collections from authenticated;
 
 -- Private question-paper bucket. Object keys are <school UUID>/<paper UUID>/<filename>.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -245,7 +245,7 @@ create trigger admission_question_paper_file_guard before insert or update on ad
 for each row execute function admission.validate_question_paper_file();
 
 -- Refund/void status can only be changed by the audited RPC above.
-revoke update on admission.collections from anon,authenticated;
+revoke insert, update on admission.collections from anon,authenticated;
 
 
 -- Applicant edits and status reviews are server-controlled so reviewed_by cannot be spoofed.
@@ -277,7 +277,7 @@ begin
 end $$;
 revoke all on function admission.update_school_applicant(uuid,uuid,jsonb) from public,anon;
 grant execute on function admission.update_school_applicant(uuid,uuid,jsonb) to authenticated;
-revoke update on admission.applicants from authenticated;
+revoke insert, update on admission.applicants from authenticated;
 
 -- A published question-paper object cannot be deleted while its record remains published.
 drop policy if exists admission_papers_storage_delete on storage.objects;
