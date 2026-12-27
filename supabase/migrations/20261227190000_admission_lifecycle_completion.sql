@@ -115,7 +115,7 @@ create or replace function admission.review_applicant(
   p_school_id uuid,p_applicant_id uuid,p_status text,p_student_code text default null,
   p_section_id uuid default null,p_roll_number text default null
 ) returns uuid language plpgsql security definer set search_path='' as $$
-declare v_app admission.applicants%rowtype; v_student_id uuid; v_class_id uuid; v_session_id uuid;
+declare v_app admission.applicants%rowtype; v_student_id uuid; v_class_id uuid; v_guardian_id uuid;
 begin
   if auth.uid() is null or not private.has_school_permission(p_school_id,'admission.update.update')
     and not private.has_school_permission(p_school_id,'admission.manage.manage') then
@@ -142,6 +142,13 @@ begin
     insert into people.student_enrollments(school_id,student_id,session_id,class_id,section_id,roll_number,enrollment_status,enrolled_at)
     values(p_school_id,v_student_id,v_app.applied_session_id,v_app.applied_class_id,p_section_id,
       nullif(pg_catalog.btrim(coalesce(p_roll_number,'')),''),'active',now());
+    if nullif(pg_catalog.btrim(coalesce(v_app.guardian_name,'')),'') is not null then
+      insert into people.guardians(school_id,full_name,phone)
+      values(p_school_id,pg_catalog.btrim(v_app.guardian_name),nullif(pg_catalog.btrim(coalesce(v_app.guardian_phone,'')),''))
+      returning id into v_guardian_id;
+      insert into people.student_guardians(school_id,student_id,guardian_id,relationship,is_primary)
+      values(p_school_id,v_student_id,v_guardian_id,'Guardian',true);
+    end if;
     update admission.applicants set status='enrolled',converted_student_id=v_student_id,reviewed_at=now(),reviewed_by=auth.uid()
       where id=p_applicant_id and school_id=p_school_id;
     return v_student_id;
@@ -236,3 +243,43 @@ for each row execute function admission.validate_question_paper_file();
 
 -- Refund/void status can only be changed by the audited RPC above.
 revoke update on admission.collections from anon,authenticated;
+
+
+-- Applicant edits and status reviews are server-controlled so reviewed_by cannot be spoofed.
+create or replace function admission.update_school_applicant(p_school_id uuid,p_applicant_id uuid,p_payload jsonb)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+  if auth.uid() is null or not (private.has_school_permission(p_school_id,'admission.update.update')
+    or private.has_school_permission(p_school_id,'admission.manage.manage')) then
+    raise exception 'You do not have permission to update applicants.';
+  end if;
+  update admission.applicants set
+    full_name=coalesce(p_payload->>'full_name',full_name),
+    date_of_birth=nullif(p_payload->>'date_of_birth','')::date,
+    gender=nullif(p_payload->>'gender',''),
+    guardian_name=nullif(p_payload->>'guardian_name',''),
+    guardian_phone=nullif(p_payload->>'guardian_phone',''),
+    applicant_phone=nullif(p_payload->>'applicant_phone',''),
+    applicant_email=nullif(p_payload->>'applicant_email',''),
+    father_name=nullif(p_payload->>'father_name',''),
+    mother_name=nullif(p_payload->>'mother_name',''),
+    present_address=nullif(p_payload->>'present_address',''),
+    previous_school=nullif(p_payload->>'previous_school',''),
+    applied_class_id=nullif(p_payload->>'applied_class_id','')::uuid,
+    applied_session_id=nullif(p_payload->>'applied_session_id','')::uuid,
+    application_fee=coalesce(nullif(p_payload->>'application_fee','')::numeric,0),
+    remarks=nullif(p_payload->>'remarks','')
+  where id=p_applicant_id and school_id=p_school_id;
+  if not found then raise exception 'Applicant not found in this school.'; end if;
+end $$;
+revoke all on function admission.update_school_applicant(uuid,uuid,jsonb) from public,anon;
+grant execute on function admission.update_school_applicant(uuid,uuid,jsonb) to authenticated;
+revoke update on admission.applicants from authenticated;
+
+-- A published question-paper object cannot be deleted while its record remains published.
+drop policy if exists admission_papers_storage_delete on storage.objects;
+create policy admission_papers_storage_delete on storage.objects for delete to authenticated
+using(bucket_id='admission-question-papers'
+  and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+  and private.has_school_permission(((storage.foldername(name))[1])::uuid,'admission.question_papers.view')
+  and not exists(select 1 from admission.question_papers p where p.storage_path=name and p.school_id=((storage.foldername(name))[1])::uuid and p.status='published'));
