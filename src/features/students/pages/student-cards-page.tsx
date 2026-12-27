@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { BadgeCheck, CreditCard, Printer, Plus, RefreshCw, Search, ShieldCheck, UserRound, X } from "lucide-react";
 import { listSchoolStudents, type StudentRecord } from "@/features/students/student-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
@@ -66,7 +66,7 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
   const [selectedForPrint, setSelectedForPrint] = useState<string[]>([]);
 
   const load = useCallback(async () => {
-    if (!schoolId || !canViewCards || !canViewStudents) return;
+    if (!schoolId) return;\n    if (!canViewCards || !canViewStudents) { setLoading(false); return; }
     setLoading(true);
     setError("");
     try {
@@ -103,7 +103,7 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
   const activeCount = cards.filter((card) => card.status === "active").length;
   const selectedCards = cards.filter((card) => selectedForPrint.includes(card.id));
 
-  async function issueCard(event: React.FormEvent<HTMLFormElement>) {
+  async function issueCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!studentId || !canIssue) return;
     setSaving(true); setError(""); setNotice("");
@@ -122,7 +122,7 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
     finally { setSaving(false); }
   }
 
-  async function saveTemplate(event: React.FormEvent<HTMLFormElement>) {
+  async function saveTemplate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
     setSaving(true); setError(""); setNotice("");
