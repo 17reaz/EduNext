@@ -72,7 +72,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
         db.schema("academics").from("class_routines").select("*").eq("school_id", schoolId).eq("staff_id", ownStaff.id).order("weekday").order("period_no"),
         db.schema("academics").from("teacher_assignments").select("*").eq("school_id", schoolId).eq("staff_id", ownStaff.id).limit(100),
         db.schema("academics").from("lesson_plans").select("*").eq("school_id", schoolId).eq("staff_id", ownStaff.id).order("planned_date", { ascending: true }).limit(100),
-        db.schema("people").from("staff").select("id,employee_code,full_name,designation,phone,email:user_id,status").eq("school_id", schoolId).eq("status", "active").order("full_name").limit(200),
+        db.schema("people").from("staff").select("id,user_id,employee_code,full_name,designation,phone,status").eq("school_id", schoolId).eq("status", "active").order("full_name").limit(200),
         db.schema("communications").from("message_recipients").select("id,message_id,read_at,created_at").eq("school_id", schoolId).eq("recipient_user_id", uid).order("created_at", { ascending: false }).limit(100),
         db.schema("communications").from("messages").select("id,subject,body,created_by,created_at").eq("school_id", schoolId).eq("created_by", uid).order("created_at", { ascending: false }).limit(100),
       ]);
