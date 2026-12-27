@@ -5,7 +5,7 @@ import {
   ClipboardList, GraduationCap, LayoutDashboard, LogOut, School,
   Users, Wallet, UserRound, UserRoundPlus, LockKeyhole, Landmark,
   Boxes, BriefcaseBusiness, LibraryBig, Bus, Package, FileText,
-  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare,
+  FolderOpen, MessagesSquare, CircleHelp, ShieldCheck, MessageSquare, Activity,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
@@ -62,6 +62,7 @@ const menuGroups: MenuGroup[] = [
   { items: [
     { label: "Dashboard", icon: LayoutDashboard, path: "/app" },
     { label: "SMS", icon: MessageSquare, path: "/app?module=sms&page=send" },
+    { label: "Development", icon: Activity, path: "/development" },
   ] },
   { items: visibleModules.map((module) => ({
     label: module.title, icon: moduleIconMap[module.iconKey] ?? LayoutDashboard,
@@ -226,7 +227,7 @@ export default function DashboardPage() {
             <div key={groupIndex} className={groupIndex === 0 ? "px-2 pb-2" : "border-t px-2 py-2"}>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = item.label === "Dashboard" ? !modulePage && !isSmsPage : item.label === "SMS" ? isSmsPage : modulePage?.module.slug === item.slug;
+                const active = item.label === "Dashboard" ? !modulePage && !isSmsPage : item.label === "SMS" ? isSmsPage : item.label === "Development" ? window.location.pathname === "/development" : modulePage?.module.slug === item.slug;
                 const hasSubmenu = Boolean(item.children?.length);
                 const expanded = expandedMenus.includes(item.label);
                 const classes = active
