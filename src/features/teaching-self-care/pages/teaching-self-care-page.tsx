@@ -72,12 +72,12 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
         db.schema("academics").from("class_routines").select("*").eq("school_id", schoolId).eq("staff_id", ownStaff.id).order("weekday").order("period_no"),
         db.schema("academics").from("teacher_assignments").select("*").eq("school_id", schoolId).eq("staff_id", ownStaff.id).limit(100),
         db.schema("academics").from("lesson_plans").select("*").eq("school_id", schoolId).eq("staff_id", ownStaff.id).order("planned_date", { ascending: true }).limit(100),
-        db.schema("people").from("staff").select("id,user_id,employee_code,full_name,designation,phone,status").eq("school_id", schoolId).eq("status", "active").order("full_name").limit(200),
+        db.rpc("get_school_staff_directory", { p_school_id: schoolId }),
         db.schema("communications").from("message_recipients").select("id,message_id,read_at,created_at").eq("school_id", schoolId).eq("recipient_user_id", uid).order("created_at", { ascending: false }).limit(100),
         db.schema("communications").from("messages").select("id,subject,body,created_by,created_at").eq("school_id", schoolId).eq("created_by", uid).order("created_at", { ascending: false }).limit(100),
       ]);
       const [profileResult, attendanceResult, leaveResult, leaveTypeResult, payrollResult, periodResult, routineResult, assignmentResult, lessonResult, directoryResult, recipientResult, sentResult] = results;
-      for (const result of results) if (result.error) throw result.error;
+      for (let index = 0; index < results.length; index += 1) { if (index !== 9 && results[index].error) throw results[index].error; }
       setProfile(profileResult.data);
       setProfileChanges({
         phone: ownStaff.phone ?? "", email: profileResult.data?.email ?? "",
@@ -93,7 +93,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
       setRoutines(routineResult.data ?? []);
       setAssignments(assignmentResult.data ?? []);
       setLessons(lessonResult.data ?? []);
-      setDirectory(directoryResult.data ?? []);
+      setDirectory(directoryResult.error ? [] : directoryResult.data ?? []);
       const recipientRows = recipientResult.data ?? [];
       const messageIds = recipientRows.map((row: Row) => row.message_id);
       let receivedMessages: Row[] = [];
@@ -176,7 +176,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
 
   const filteredDirectory = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return directory.filter((person) => [person.full_name, person.employee_code, person.designation, person.phone].some((value) => String(value ?? "").toLowerCase().includes(needle)));
+    return directory.filter((person) => [person.full_name, person.employee_code, person.designation].some((value) => String(value ?? "").toLowerCase().includes(needle)));
   }, [directory, search]);
   const pageTitle = tabs.find((tab) => tab.slug === pageSlug)?.label ?? "Teaching & Self-Care";
   const periodName = (id: string) => periods.find((period) => period.id === id)?.period_name ?? "Payroll period";
@@ -224,6 +224,6 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
       <div className="space-y-4"><form onSubmit={sendMessage} className="space-y-3 rounded-lg border bg-card p-5"><h3 className="font-semibold">Send a staff message</h3><label className="block text-sm">Employee<select required value={messageForm.recipient} onChange={(event) => setMessageForm((v) => ({...v,recipient:event.target.value}))} className="mt-1 h-10 w-full rounded-md border bg-background px-3"><option value="">Choose employee</option>{directory.filter((person) => person.user_id && person.user_id !== userId).map((person) => <option key={person.user_id} value={person.user_id}>{person.full_name} · {person.designation ?? person.employee_code}</option>)}</select></label><label className="block text-sm">Subject<input required maxLength={180} value={messageForm.subject} onChange={(event) => setMessageForm((v) => ({...v,subject:event.target.value}))} className="mt-1 h-10 w-full rounded-md border bg-background px-3" /></label><label className="block text-sm">Message<textarea required maxLength={10000} rows={4} value={messageForm.body} onChange={(event) => setMessageForm((v) => ({...v,body:event.target.value}))} className="mt-1 w-full rounded-md border bg-background p-3" /></label><button disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"><Send className="size-4" />Send message</button></form><section className="rounded-lg border bg-card p-5"><h3 className="font-semibold">Sent messages</h3>{sent.map((row) => <article key={row.id} className="border-b py-3 last:border-0"><p className="text-sm font-medium">{row.subject}</p><p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{row.body}</p></article>)}{!sent.length && <p className="mt-3 text-sm text-muted-foreground">No messages sent yet.</p>}</section></div>
     </div>}
 
-    {pageSlug === "employee-directory" && <section className="rounded-lg border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">School employee directory</h3><p className="mt-1 text-xs text-muted-foreground">Active colleagues in your school.</p></div><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, code or role…" className="h-9 rounded-md border bg-background px-3 text-sm" /></div><div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{filteredDirectory.map((person) => <article key={person.id} className="rounded-md border p-3"><p className="text-sm font-medium">{person.full_name}</p><p className="mt-1 text-xs text-muted-foreground">{person.designation ?? "School employee"} · {person.employee_code}</p><p className="mt-2 text-xs text-muted-foreground">{person.phone ?? "No phone listed"}</p></article>)}</div>{!filteredDirectory.length && <p className="py-6 text-sm text-muted-foreground">No matching employee records.</p>}</section>}
+    {pageSlug === "employee-directory" && <section className="rounded-lg border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">School employee directory</h3><p className="mt-1 text-xs text-muted-foreground">Active colleagues in your school.</p></div><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, code or role…" className="h-9 rounded-md border bg-background px-3 text-sm" /></div><div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{filteredDirectory.map((person) => <article key={person.id} className="rounded-md border p-3"><p className="text-sm font-medium">{person.full_name}</p><p className="mt-1 text-xs text-muted-foreground">{person.designation ?? "School employee"} · {person.employee_code}</p><p className="mt-2 text-xs text-muted-foreground">{person.user_id ? "Can receive internal messages" : "No linked login"}</p></article>)}</div>{!filteredDirectory.length && <p className="py-6 text-sm text-muted-foreground">No matching employee records.</p>}</section>}
   </div>;
 }
