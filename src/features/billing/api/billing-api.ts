@@ -69,23 +69,26 @@ export async function listActiveBillingPlans(): Promise<BillingPlan[]> {
   if (error) throw error;
   return (data ?? []) as BillingPlan[];
 }
-export async function listSchoolBillingTransactions(schoolId: string): Promise<BillingTransaction[]> {
+export async function listSchoolBillingTransactions(schoolId: string, page = 0, pageSize = 25): Promise<{ rows: BillingTransaction[]; hasMore: boolean }> {
+  const from = Math.max(0, page) * pageSize;
   const { data, error } = await platform().from("billing_transactions")
     .select("id,school_id,subscription_id,plan_id,billing_months,amount,status,payment_method,payment_reference,payment_note,created_at,paid_at")
-    .eq("school_id", schoolId).order("created_at", { ascending: false });
+    .eq("school_id", schoolId).order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(from, from + pageSize);
   if (error) throw error;
-  return (data ?? []) as BillingTransaction[];
+  const rows = (data ?? []) as BillingTransaction[];
+  return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
 }
 export async function requestSubscriptionRenewal(input: {
   schoolId: string; planId: string; months: number; paymentMethod: string; reference: string; note: string;
-}) {
+}): Promise<{ transaction_id: string; amount: number }> {
   const { data, error } = await platform().rpc("request_renewal", {
     p_school_id: input.schoolId, p_plan_id: input.planId, p_billing_months: input.months,
     p_payment_method: input.paymentMethod, p_payment_reference: input.reference || null,
     p_payment_note: input.note || null,
   });
   if (error) throw error;
-  return data as string;
+  return data as { transaction_id: string; amount: number };
 }
 export async function getSchoolUsage(schoolId: string): Promise<SchoolUsage> {
   const [students, staff] = await Promise.all([
@@ -133,6 +136,15 @@ export async function createBillingPlan(input: {
   name: string; description: string; price: number; billingCycle: string;
   studentLimit: number; staffLimit: number; storageLimitMb: number; modules: string[];
 }) {
+  const allowedModules = new Set(["*","teaching-self-care","admission","students","discipline","academic","exam","alumni","accounts","inventory","hr","library","transport","material-distribution","admin-service","resources","communications","acl-system","help-support"]);
+  const limits = [input.studentLimit, input.staffLimit, input.storageLimitMb];
+  if (!input.name.trim() || !Number.isFinite(input.price) || input.price < 0 || !limits.every((value) => Number.isInteger(value) && value >= 0)) {
+    throw new Error("Plan name, price and resource limits must be valid non-negative values.");
+  }
+  if (!["monthly","quarterly","yearly"].includes(input.billingCycle)) throw new Error("Unsupported billing cycle.");
+  if (!input.modules.length || input.modules.some((module) => !allowedModules.has(module))) {
+    throw new Error("Select only modules supported by EduNex.");
+  }
   const { error } = await platform().from("subscription_plans").insert({
     name: input.name.trim(), description: input.description.trim() || null,
     price: input.price, billing_cycle: input.billingCycle, is_active: true,

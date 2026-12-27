@@ -99,6 +99,7 @@ export async function listFeeStructures(schoolId: string): Promise<FeeStructure[
   return (data ?? []) as FeeStructure[];
 }
 export async function createFeeStructure(input: { schoolId: string; categoryId: string; classId: string; amount: number }) {
+  if (!Number.isFinite(input.amount) || input.amount < 0) throw new Error("Fee amount must be a finite non-negative number.");
   const { error } = await financeTable("fee_structures").insert({ school_id: input.schoolId, fee_category_id: input.categoryId, class_id: input.classId, amount: input.amount });
   if (error) throw error;
 }
@@ -168,6 +169,7 @@ export async function listSchoolExpenses(schoolId: string): Promise<SchoolExpens
   return (data ?? []) as SchoolExpense[];
 }
 export async function createSchoolExpense(input: { schoolId: string; description: string; amount: number; date: string }) {
+  if (!Number.isFinite(input.amount) || input.amount < 0) throw new Error("Expense amount must be a finite non-negative number.");
   const { error } = await financeTable("expenses").insert({ school_id: input.schoolId, description: input.description.trim(), amount: input.amount, expense_date: input.date });
   if (error) throw error;
 }

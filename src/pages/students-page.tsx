@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent, type FormEvent } from "react";
 import { FormSurface } from "@/components/ui/form-surface";
 import { ArrowLeft, Search, Plus, GraduationCap, UserRound, Phone, Mail, MapPin, Pencil, X, Upload, FileText, Users, BookOpen } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -27,6 +27,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [schoolId, setSchoolId] = useState(workspaceSchoolId ?? "");
   const [students, setStudents] = useState<StudentRecord[]>([]);
+  const directoryRequest = useRef(0);
   const [selectedIdState, setSelectedId] = useState("");
   const selectedId = routeStudentId ?? selectedIdState;
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -52,8 +53,10 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
 
   const loadStudents = useCallback(async () => {
     if (!schoolId || !canView) return;
-    const rows = await listSchoolStudents(schoolId);
-    setStudents(rows);
+    const requestId = ++directoryRequest.current;
+    const requestedSchoolId = schoolId;
+    const rows = await listSchoolStudents(requestedSchoolId);
+    if (requestId === directoryRequest.current) setStudents(rows);
   }, [schoolId, canView]);
 
   useEffect(() => {
@@ -79,10 +82,11 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   useEffect(() => {
     if (!schoolId || access.loading || access.error || !canView) return;
     let active = true;
-    listSchoolStudents(schoolId).then((rows) => { if (active) setStudents(rows); })
-      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Unable to load students."); });
-    return () => { active = false; };
-  }, [schoolId, access.loading, access.error, canView]);
+    void loadStudents().catch((err: unknown) => {
+      if (active) setError(err instanceof Error ? err.message : "Unable to load students.");
+    });
+    return () => { active = false; directoryRequest.current += 1; };
+  }, [schoolId, access.loading, access.error, canView, loadStudents]);
 
   useEffect(() => {
     if (!schoolId || !selectedId) return;
