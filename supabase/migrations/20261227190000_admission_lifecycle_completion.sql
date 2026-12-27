@@ -126,6 +126,9 @@ begin
   end if;
   select * into v_app from admission.applicants where id=p_applicant_id and school_id=p_school_id for update;
   if not found then raise exception 'Applicant not found in this school.'; end if;
+  if v_app.converted_student_id is not null and p_status<>'enrolled' then
+    raise exception 'An enrolled applicant cannot be moved back to the application pipeline.';
+  end if;
   if p_status='enrolled' then
     if v_app.converted_student_id is not null then return v_app.converted_student_id; end if;
     if v_app.status not in ('accepted','waitlisted') then raise exception 'Accept the applicant before enrollment.'; end if;
