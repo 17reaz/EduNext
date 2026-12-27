@@ -75,7 +75,13 @@ export async function registerStudentDocument(
     p_file_name: file.name, p_storage_path: storagePath, p_mime_type: file.type || undefined,
     p_file_size: file.size,
   });
-  if (error) throw error;
+  if (error) {
+    const { error: cleanupError } = await supabase.storage.from("student-files").remove([storagePath]);
+    if (cleanupError) {
+      throw new Error(error.message + " The uploaded file could not be cleaned up: " + cleanupError.message);
+    }
+    throw error;
+  }
   return data as string;
 }
 
