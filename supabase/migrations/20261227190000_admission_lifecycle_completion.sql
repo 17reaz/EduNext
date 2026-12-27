@@ -217,7 +217,7 @@ drop policy if exists admission_papers_storage_insert on storage.objects;
 create policy admission_papers_storage_insert on storage.objects for insert to authenticated
 with check(bucket_id='admission-question-papers' and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
   and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
-  and private.has_school_permission(((storage.foldername(name))[1])::uuid,'admission.question_papers.view')
+  and private.has_school_table_permission(((storage.foldername(name))[1])::uuid,'admission','question_papers','create')
   and exists(select 1 from admission.question_papers p where p.school_id=((storage.foldername(name))[1])::uuid and p.id=((storage.foldername(name))[2])::uuid));
 drop policy if exists admission_papers_storage_delete on storage.objects;
 create policy admission_papers_storage_delete on storage.objects for delete to authenticated
@@ -284,5 +284,5 @@ drop policy if exists admission_papers_storage_delete on storage.objects;
 create policy admission_papers_storage_delete on storage.objects for delete to authenticated
 using(bucket_id='admission-question-papers'
   and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
-  and private.has_school_permission(((storage.foldername(name))[1])::uuid,'admission.question_papers.view')
+  and private.has_school_table_permission(((storage.foldername(name))[1])::uuid,'admission','question_papers','delete')
   and not exists(select 1 from admission.question_papers p where p.storage_path=name and p.school_id=((storage.foldername(name))[1])::uuid and p.status='published'));
