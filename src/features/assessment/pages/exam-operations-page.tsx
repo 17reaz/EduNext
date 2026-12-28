@@ -212,7 +212,7 @@ function DataChecksPage({ schoolId }: { schoolId: string }) {
       }
       if (!exams.length) items.push({ title: "No examinations configured", detail: "Create an examination for an academic session and class.", severity: "warning" });
       setChecks(items);
-    } catch (e) { throw e; }
+    }
     finally { setBusy(false); }
   }, [schoolId, exams]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- async validation updates the check results.
@@ -241,6 +241,7 @@ function SettingsWorkspace({ schoolId }: { schoolId: string }) {
     try { const rows = await listExams(schoolId); setExams(rows); const all = await Promise.all(rows.map((x) => listExamSubjects(schoolId, x.id))); setSubjects(all.flat()); }
     catch (e) { setError(e instanceof Error ? e.message : "Unable to load exam settings."); }
   }, [schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- async settings loader synchronizes persisted configuration.
   useEffect(() => { void load(); }, [load]);
   return <div className="space-y-4"><WorkspaceHeader title="Exam settings" description="Configure school grading bands and exam timetable/invigilation." onRefresh={() => void load()} busy={false} />{error && <Notice error={error} notice="" />}<ExamConfigurationPanel schoolId={schoolId} exams={exams} examSubjects={subjects} /></div>;
 }
