@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { ArrowLeft, ArrowUpRight, FileText, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ModuleConfig, ModulePageConfig } from "@/config/school-modules";
+import AdminServicePage from "@/features/admin-service/pages/admin-service-page";
 import { supabase } from "@/lib/supabase/client";
 
 type Resource = { schema: string; table: string; label: string };
@@ -52,6 +53,7 @@ function PageHeading({ module, page }: { module: ModuleConfig; page: ModulePageC
 }
 
 export default function ModulePageView({ module, page, schoolId }: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
+  if (module.slug === "admin-service") return <AdminServicePage schoolId={schoolId} pageSlug={page.slug} />;
   const resource = resources[module.slug]?.[page.slug];
   const [rows, setRows] = useState<RowData[]>([]);
   const [json, setJson] = useState("{}");
