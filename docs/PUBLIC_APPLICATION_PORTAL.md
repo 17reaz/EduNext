@@ -53,5 +53,6 @@ Alumni → Directory lists tenant-scoped records. Public directory visibility is
 - `alumni.records.view` — view alumni records and directory.
 - `alumni.update.update` — update alumni profile visibility.
 - `alumni.events.manage` — manage events and registrations.
+- `communications.email.send` / `communications.sms.send` — send queued email/SMS using existing communication services; SMS also requires available school wallet credits.
 
 All records are scoped by `school_id`. Private documents remain in the private Storage bucket.
