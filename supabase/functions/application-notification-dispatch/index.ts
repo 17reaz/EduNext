@@ -31,12 +31,13 @@ Deno.serve(async (request: Request) => {
       const { data: auth, error } = await caller.auth.getUser(authorization!.replace(/^Bearer /, ""));
       if (error || !auth.user) return json({ error: "Session is invalid." }, 401);
     }
-    const { data, error: contextError } = await caller.rpc("get_application_notification_context", {
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const contextClient = event === "application_submitted" ? admin : caller;
+    const { data, error: contextError } = await contextClient.rpc("get_application_notification_context", {
       p_submission_id: submissionId, p_upload_token: token,
     });
     if (contextError || !data) return json({ error: "Not authorized to send this application notification." }, 403);
     const context = data as Context;
-    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const isNew = event === "application_submitted";
     const status = String(context.status ?? "submitted").replaceAll("_", " ");
     const subject = isNew ? `Application received — ${context.application_no}` : `Application update — ${context.application_no}`;
