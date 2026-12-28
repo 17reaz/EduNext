@@ -10,7 +10,7 @@ type ServiceRequest = {
   id: string; request_no: string; service_id: string | null; title: string; description: string | null;
   requester_name: string | null; requester_contact: string | null; requested_for: string;
   status: string; priority: string; due_date: string | null; fee_amount: number;
-  created_at: string; completed_at: string | null;
+  created_at: string; completed_at: string | null; assigned_to: string | null;
 };
 type Collection = {
   id: string; request_id: string; receipt_no: string; amount: number; payment_method: string;
@@ -85,7 +85,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     setError("");
     const [serviceResult, requestResult, collectionResult, eventResult, settingsResult] = await Promise.all([
       db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name"),
-      db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
+      db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
       db.from("collections").select("id,request_id,receipt_no,amount,payment_method,transaction_reference,status,collected_at,reversal_reason").eq("school_id", schoolId).order("collected_at", { ascending: false }).limit(500),
       db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000),
       db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle(),
@@ -169,6 +169,18 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
       status: service.requires_approval ? "waiting" : "open",
     }), "Service request created.");
     setRequestDraft(emptyRequest);
+  }
+
+  async function assignToMe(request: ServiceRequest) {
+    if (!canUpdate) return;
+    const { data, error: userError } = await supabase.auth.getUser();
+    if (userError || !data.user) {
+      setError(userError?.message || "Sign in again to assign this request.");
+      return;
+    }
+    await run(async () => db.from("requests").update({
+      assigned_to: data.user.id, updated_at: new Date().toISOString(),
+    }).eq("school_id", schoolId).eq("id", request.id), "Request assigned to you.");
   }
 
   async function updateStatus(request: ServiceRequest, status: string) {
@@ -314,7 +326,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
             <td className="px-4 py-3"><p>{money(Number(request.fee_amount))}</p><p className="text-xs text-muted-foreground">Paid {money(collectedFor(request.id))}</p></td>
             <td className="px-4 py-3">{request.due_date || "—"}</td>
             <td className="px-4 py-3"><span className="rounded-full border px-2 py-1 text-xs">{readable(request.status)}</span></td>
-            <td className="px-4 py-3"><select aria-label={"Update status for " + request.request_no} disabled={!canUpdate || saving} value={request.status} onChange={(event) => void updateStatus(request, event.target.value)} className="h-9 rounded-md border bg-background px-2 text-xs"><option value={request.status}>{readable(request.status)}</option>{["open","in_progress","waiting","completed","rejected","cancelled","closed"].filter((value) => value !== request.status).map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></td>
+            <td className="px-4 py-3"><div className="flex flex-col items-start gap-2"><select aria-label={"Update status for " + request.request_no} disabled={!canUpdate || saving} value={request.status} onChange={(event) => void updateStatus(request, event.target.value)} className="h-9 rounded-md border bg-background px-2 text-xs"><option value={request.status}>{readable(request.status)}</option>{["open","in_progress","waiting","completed","rejected","cancelled","closed"].filter((value) => value !== request.status).map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></td>
           </tr>)}
           {filteredRequests.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground">No service requests found. Create a request or change the filters.</td></tr>}</tbody>
         </table></div>
