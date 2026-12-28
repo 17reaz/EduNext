@@ -173,7 +173,7 @@ declare v_result jsonb;
 begin
   select jsonb_build_object('application_no',s.application_no,'application_type',s.application_type,
     'full_name',s.full_name,'status',case when s.admission_applicant_id is not null then a.status else s.status end,
-    'submitted_at',s.created_at,'review_note',s.review_note)
+    'submitted_at',s.created_at)
   into v_result
   from public.application_submissions s join core.schools c on c.id=s.school_id
   left join admission.applicants a on a.school_id=s.school_id and a.id=s.admission_applicant_id
@@ -183,6 +183,31 @@ begin
 end; $function$;
 revoke all on function public.track_public_application(text,text,text) from public;
 grant execute on function public.track_public_application(text,text,text) to anon,authenticated;
+
+create or replace function public.sync_admission_status_to_public_application()
+returns trigger language plpgsql security definer set search_path='' as $function$
+begin
+  if new.status is distinct from old.status then
+    update public.application_submissions set status=case new.status
+      when 'submitted' then 'submitted'
+      when 'under_review' then 'under_review'
+      when 'assessment_scheduled' then 'under_review'
+      when 'waitlisted' then 'shortlisted'
+      when 'accepted' then 'approved'
+      when 'enrolled' then 'approved'
+      when 'rejected' then 'rejected'
+      when 'withdrawn' then 'withdrawn'
+      else status end,
+      updated_at=now()
+    where admission_applicant_id=new.id and school_id=new.school_id;
+  end if;
+  return new;
+end; $function$;
+revoke all on function public.sync_admission_status_to_public_application() from public,anon,authenticated;
+drop trigger if exists admission_status_sync_public_application on admission.applicants;
+create trigger admission_status_sync_public_application
+after update of status on admission.applicants
+for each row execute function public.sync_admission_status_to_public_application();
 
 create or replace function public.review_public_application(
   p_school_id uuid,p_submission_id uuid,p_status text,p_review_note text default null
