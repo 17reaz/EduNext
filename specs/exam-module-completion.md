@@ -87,7 +87,7 @@ The assessment foundation already supports exam setup, subject mapping, marks en
 
 ## 10. Verification plan
 
-- [x] Supabase migration applied; both new tables, composite foreign keys, RLS enablement and all eight CRUD policies verified against the live EduNext project.
+- [x] Supabase migration applied; both new tables, composite foreign keys, RLS enablement and all eight CRUD policies verified; schedule-overlap and grade-band triggers also verified against the live EduNext project.
 - [ ] `bun run typecheck`
 - [ ] `bun run lint`
 - [ ] `bun run test`
@@ -104,9 +104,9 @@ The assessment foundation already supports exam setup, subject mapping, marks en
 
 ## 12. Delivery record
 
-- **Implemented commit:** `20128752c59c7725391311058b3a611377457b12` (latest Exam implementation commit on `main`)
-- **Files changed:** `src/features/assessment/pages/exam-operations-page.tsx`, `src/features/assessment/pages/assessment-page.tsx` (existing workflow retained), `src/features/assessment/pages/exam-configuration-panel.tsx`, `src/pages/dashboard-page.tsx`, `src/pages/development-page.tsx`, `supabase/migrations/20261228170000_assessment_operational_workflows.sql`
-- **Migration:** `20261228170000_assessment_operational_workflows.sql` committed and applied successfully to Supabase project `yabxfipentvmsrdjqbfg`.
+- **Implemented commit:** `e5e3373381abd293419cabaa6adf78b9e05dc1d6` (latest functional Exam workspace commit on `main`; subsequent plan update follows)
+- **Files changed:** `src/features/assessment/pages/exam-operations-page.tsx`, `src/features/assessment/pages/assessment-page.tsx`, `src/features/assessment/pages/exam-configuration-panel.tsx`, `src/pages/dashboard-page.tsx`, `src/pages/development-page.tsx`, `supabase/migrations/20261228170000_assessment_operational_workflows.sql`, `supabase/migrations/20261228171000_assessment_configuration_integrity.sql`
+- **Migration:** `20261228170000_assessment_operational_workflows.sql` and `20261228171000_assessment_configuration_integrity.sql` committed and applied successfully to Supabase project `yabxfipentvmsrdjqbfg`.
 - **Supabase application:** Applied successfully; live schema confirms `exam_remarks` and `exam_documents` with RLS enabled and SELECT/INSERT/UPDATE/DELETE policies.
-- **CI:** Not run/returned for the latest direct `main` commits. GitHub workflow-run lookup returned no run; the Vercel status check reports a build-rate-limit failure. Typecheck, lint, Vitest and production build remain unverified.
+- **CI:** Not run/returned for the latest direct `main` commits. GitHub Actions run `52283512377` is pending with no jobs returned yet; the Vercel status check reports a build-rate-limit failure. Typecheck, lint, Vitest and production build remain unverified.
 - **Manual UX verification:** Not run.\n- **Production deployment:** Not verified.
