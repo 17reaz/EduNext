@@ -110,7 +110,7 @@ declare
   v_student_id uuid; v_session uuid; v_fee numeric:=0; v_year text:=to_char(current_date,'YYYY');
 begin
   if coalesce(p_honeypot,'') <> '' then raise exception 'Unable to process this application.'; end if;
-  if jsonb_typeof(p_payload) <> 'object' then raise exception 'Invalid application details.'; end if;
+  if jsonb_typeof(p_payload) <> 'object' or pg_catalog.octet_length(p_payload::text)>32768 then raise exception 'Invalid application details.'; end if;
   if p_application_type not in ('student','teacher','staff','alumni') then raise exception 'Unsupported application type.'; end if;
   select * into v_school from core.schools where slug=lower(btrim(p_school_slug)) and status <> 'suspended';
   if not found then raise exception 'School not found.'; end if;
@@ -137,7 +137,7 @@ begin
     raise exception 'A recent application was already received. Please wait before trying again.';
   end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(v_school.id::text||':'||p_application_type||':'||v_year,0));
+  perform pg_advisory_xact_lock(hashtextextended(case when p_application_type='student' then v_school.id::text||':'||v_year else v_school.id::text||':'||p_application_type||':'||v_year end,0));
   if p_application_type='student' then
       select academic_session_id,application_fee into v_session,v_fee
       from admission.school_settings where school_id=v_school.id;
