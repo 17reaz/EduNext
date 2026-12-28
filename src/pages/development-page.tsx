@@ -54,10 +54,10 @@ const moduleProgress: Record<string, {
     next: "Add lesson-plan authoring and richer timetable context, leave balance calculations, payslip document generation, attendance check-out and notification delivery.",
   },
   accounts: {
-    progress: 82, status: "In progress", batch: 3,
-    summary: "Fee operations now connect to a school-scoped double-entry ledger with a seeded chart of accounts, fiscal years, balanced vouchers, immutable posting, bank registers, reconciliation and trial-balance reporting.",
-    delivered: ["Fee structures, student invoices, payment allocation and expense recording", "Atomic invoice and payment workflows with server-side discount and balance validation", "Six school-scoped accounting tables: fiscal years, chart of accounts, journal entries/lines, bank accounts and statement lines", "Standard 16-account school chart and current fiscal-year provisioning", "Balanced journal voucher creation with active-account and open-period validation", "Voucher posting validates debit/credit equality and locks posted journal lines", "Posted journal entries are immutable; corrections use a new voucher", "Bank account register with masked account-number storage", "Bank statement line register and amount-based journal matching workflow", "Trial balance, income and expenditure summaries with CSV export", "New fee invoices, completed payments and expenses automatically post accounting journal entries", "School-scoped RLS and dynamic role grants for accounting tables"],
-    next: "Complete fee concession approval and bulk group invoicing, multi-line voucher editor, bank statement CSV import and strict account/date matching, supplier payables, payroll and inventory journal integration, fiscal-year overlap/closing controls and browser acceptance tests.",
+    progress: 90, status: "In progress", batch: 3,
+    summary: "Accounts now has a school-scoped double-entry ledger, fiscal-year controls, journal vouchers, bank registers and reconciliation, automated fee/payment/expense posting, fee concession approvals and atomic group invoicing.",
+    delivered: ["Fee structures, student invoices, payment allocation and expense recording", "Atomic invoice and payment workflows with server-side discount and balance validation", "Double-entry ledger tables for fiscal years, chart of accounts, journal entries/lines, bank accounts and statement lines", "Standard 16-account school chart, current-year provisioning and automatic defaults for newly created schools", "Balanced journal voucher creation with active-account and open-period validation", "Voucher posting validates debit/credit equality; posted entries and lines are immutable", "Fiscal-year overlap prevention and controlled close that blocks outstanding draft vouchers", "Bank account creation with masked account-number storage and atomic opening-balance journal posting", "Bank statement register with matching restricted to the linked ledger account and exact signed amount", "Trial balance, income and expenditure summaries with CSV export", "New fee invoices, completed payments and expenses automatically post accounting journal entries", "Atomic group invoice issuance for up to 500 school students", "Fee concession request and approval/rejection workflow with receivable and income adjustment journal", "School-scoped RLS and dynamic role grants for accounting tables"],
+    next: "Complete multi-line voucher editing, bank statement CSV import, supplier payables, payroll and inventory journal integration, period-specific financial statements, audit/void workflows and browser acceptance tests with accountant and school-admin roles.",
   },
   hr: {
     progress: 95, status: "In progress", batch: 3,
@@ -162,7 +162,6 @@ const pageAuditGroups = [
       { name: "ACL & System", pages: ["Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
       { name: "Library", pages: ["Browse books", "Patrons", "Overdue", "Reports", "Settings"] },
       { name: "Transport", pages: ["Fuel", "Maintenance", "Reports", "Settings"] },
-      { name: "Accounts", pages: ["Fee concessions", "Group invoices"] },
       { name: "Communications", pages: ["Templates", "Newsletters", "Settings"] },
       { name: "Material Distribution", pages: ["Reports", "Settings"] },
       { name: "Alumni", pages: ["Applications"] },
@@ -177,7 +176,7 @@ const recentDeliveries = [
   { title: "Transactional and security hardening", detail: "Issues #19, #25–#29 and #31–#33 fixed and merged to main; CI passed (build, Vitest and ESLint).", modules: "Academic · Students · Exam · Accounts · Communications · ACL & System" },
   { title: "Student service workspace", detail: "Student submodule workspaces and completion hardening are in main; remaining service workflows are still tracked separately.", modules: "Students" },
   { title: "Admin Service", detail: "Core request, approval, collection, receipt, SLA and audit workflows are implemented; end-to-end school acceptance checks remain.", modules: "Admin Service · 95% estimated" },
-  { title: "Accounts accounting foundation", detail: "School-scoped double-entry ledger, 16 default accounts, fiscal years, vouchers, bank register, reconciliation and trial balance added; fee/payment/expense events now sync to the journal.", modules: "Accounts · 82% estimated" },
+  { title: "Accounts accounting foundation", detail: "Double-entry ledger, fiscal-year controls, vouchers, bank reconciliation, automatic journal posting, approved fee concessions and atomic group invoices are implemented.", modules: "Accounts · 90% estimated" },
 ];
 
 const modules = SCHOOL_MODULES.map((module) => ({
@@ -335,12 +334,12 @@ export default function DevelopmentPage() {
           <p className="mt-1 text-sm text-muted-foreground">The menu has pages that look complete but are still shared generic CRUD screens or prototype workspaces. These are separated here so progress is not overstated.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">8</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">33</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">6</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">25</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Dedicated Exam destinations</p><p className="mt-2 text-2xl font-semibold tabular-nums">9</p><p className="mt-1 text-xs text-muted-foreground">Core, reports, documents, checks and settings</p></article>
         </div>
         <div className="rounded-lg border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
-          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 41 pages still use generic CRUD/prototype implementations. They must not be counted as fully delivered domain workflows.
+          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 31 pages still use generic CRUD/prototype implementations. They must not be counted as fully delivered domain workflows.
         </div>
         <div className="space-y-3">
           {pageAuditGroups.map((group) => (
