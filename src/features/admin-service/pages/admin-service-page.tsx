@@ -11,6 +11,8 @@ type ServiceRequest = {
   requester_name: string | null; requester_contact: string | null; requested_for: string;
   status: string; priority: string; due_date: string | null; fee_amount: number;
   created_at: string; completed_at: string | null; assigned_to: string | null;
+  approver_id: string | null; approval_status: string; approved_by: string | null;
+  approved_at: string | null; approval_note: string | null;
 };
 type Collection = {
   id: string; request_id: string; receipt_no: string; amount: number; payment_method: string;
@@ -24,6 +26,8 @@ type Settings = {
   allow_external_requesters: boolean; default_priority: string;
   require_collection_before_completion: boolean;
 };
+type StaffUser = { user_id: string; full_name: string; employee_code: string; designation: string | null };
+type SlaAlert = { id: string; request_id: string; alert_type: "due_soon" | "overdue"; due_date: string; acknowledged_at: string | null };
 type Props = { schoolId: string; pageSlug: string };
 
 const emptyRequest = {
@@ -44,6 +48,9 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [events, setEvents] = useState<RequestEvent[]>([]);
+  const [staff, setStaff] = useState<StaffUser[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [slaAlerts, setSlaAlerts] = useState<SlaAlert[]>([]);
   const [settings, setSettings] = useState<Settings>({
     allow_external_requesters: true, default_priority: "normal",
     require_collection_before_completion: false,
@@ -80,12 +87,17 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     if (!schoolId || !canView) { setLoading(false); return; }
     setLoading(true);
     setError("");
-    const [serviceResult, requestResult, collectionResult, eventResult, settingsResult] = await Promise.all([
+    const { data: authData } = await supabase.auth.getUser();
+    setCurrentUserId(authData.user?.id ?? null);
+    await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
+    const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult] = await Promise.all([
       db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name"),
-      db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
+      db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to,approver_id,approval_status,approved_by,approved_at,approval_note").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
       db.from("collections").select("id,request_id,receipt_no,amount,payment_method,transaction_reference,status,collected_at,reversal_reason").eq("school_id", schoolId).order("collected_at", { ascending: false }).limit(500),
       db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000),
       db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle(),
+      supabase.rpc("get_admin_service_staff", { p_school_id: schoolId }),
+      db.from("sla_alerts").select("id,request_id,alert_type,due_date,acknowledged_at").eq("school_id", schoolId).is("acknowledged_at", null).order("due_date").limit(100),
     ]);
     const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult].find((result) => result.error);
     if (failed?.error) setError(failed.error.message);
@@ -93,6 +105,8 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     setRequests((requestResult.data ?? []) as ServiceRequest[]);
     setCollections((collectionResult.data ?? []) as Collection[]);
     setEvents((eventResult.data ?? []) as RequestEvent[]);
+    setStaff((staffResult.data ?? []) as StaffUser[]);
+    setSlaAlerts((alertResult.data ?? []) as SlaAlert[]);
     if (settingsResult.data?.settings) {
       setSettings((current) => ({ ...current, ...(settingsResult.data.settings as Partial<Settings>) }));
     }
@@ -178,6 +192,43 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     await run(async () => db.from("requests").update({
       assigned_to: data.user.id, updated_at: new Date().toISOString(),
     }).eq("school_id", schoolId).eq("id", request.id), "Request assigned to you.");
+  }
+
+  async function assignStaff(request: ServiceRequest, field: "assigned_to" | "approver_id", userId: string) {
+    if (!canUpdate) return;
+    await run(async () => db.from("requests").update({ [field]: userId || null, updated_at: new Date().toISOString() }).eq("school_id", schoolId).eq("id", request.id), field === "approver_id" ? "Approver updated." : "Staff assignment updated.");
+  }
+
+  async function decideApproval(request: ServiceRequest, decision: "approved" | "rejected") {
+    const currentUser = (await supabase.auth.getUser()).data.user?.id;
+    if (!canUpdate && request.approver_id !== currentUser) return;
+    const note = window.prompt(decision === "rejected" ? "Enter a reason for rejecting this request:" : "Approval note (optional):");
+    if (note === null) return;
+    if (decision === "rejected" && !note.trim()) { setError("A rejection reason is required."); return; }
+    await run(async () => { const { error } = await db.rpc("decide_request_approval", { p_school_id: schoolId, p_request_id: request.id, p_decision: decision, p_note: note.trim() || null }); return { error }; }, decision === "approved" ? "Request approved." : "Request rejected.");
+  }
+
+  async function acknowledgeAlert(alert: SlaAlert) {
+    await run(async () => db.from("sla_alerts").update({ acknowledged_at: new Date().toISOString() }).eq("school_id", schoolId).eq("id", alert.id), "SLA alert acknowledged.");
+  }
+
+  function exportCsv(kind: "requests" | "collections") {
+    const rows = kind === "requests" ? filteredRequests.map((request) => ({ request_no: request.request_no, title: request.title, requester: request.requester_name ?? "", status: request.status, priority: request.priority, due_date: request.due_date ?? "", fee_bdt: request.fee_amount, paid_bdt: collectedFor(request.id), assigned_to: staff.find((member) => member.user_id === request.assigned_to)?.full_name ?? "", approval_status: request.approval_status ?? "" })) : collections.map((item) => ({ receipt_no: item.receipt_no, request_no: requestById.get(item.request_id)?.request_no ?? "", amount_bdt: item.amount, payment_method: item.payment_method, status: item.status, transaction_reference: item.transaction_reference ?? "", collected_at: item.collected_at, reversal_reason: item.reversal_reason ?? "" }));
+    if (!rows.length) { setNotice("There are no rows to export."); return; }
+    const columns = Object.keys(rows[0]);
+    const cell = (value: unknown) => { const raw = String(value ?? ""); const safe = ["=", "+", "-", "@"].some((prefix) => raw.startsWith(prefix)) ? "'" + raw : raw; return `"${safe.replaceAll('"','""')}"`; };
+    const csv = [columns.join(","), ...rows.map((row) => columns.map((key) => cell(row[key as keyof typeof row])).join(","))].join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a"); link.href = url; link.download = `admin-service-${kind}-${new Date().toISOString().slice(0,10)}.csv`; link.click(); URL.revokeObjectURL(url);
+  }
+
+  function printReceipt(item: Collection) {
+    const request = requestById.get(item.request_id);
+    const safe = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+    const popup = window.open("", "_blank", "width=760,height=800");
+    if (!popup) { setError("Allow pop-ups to print the receipt."); return; }
+    popup.document.write(`<!doctype html><html><head><title>${safe(item.receipt_no)}</title><style>body{font:14px Arial,sans-serif;color:#111;padding:36px;max-width:680px;margin:auto}h1{font-size:22px}.muted{color:#555}.line{border-top:1px solid #ddd;margin:22px 0}dl{display:grid;grid-template-columns:180px 1fr;gap:12px}dt{color:#555}dd{margin:0;font-weight:600}.amount{font-size:26px;font-weight:700;margin:24px 0}@media print{button{display:none}}</style></head><body><h1>Payment receipt</h1><p class="muted">Admin Service · School copy</p><div class="line"></div><dl><dt>Receipt number</dt><dd>${safe(item.receipt_no)}</dd><dt>Request number</dt><dd>${safe(request?.request_no ?? "—")}</dd><dt>Requester</dt><dd>${safe(request?.requester_name ?? "—")}</dd><dt>Service</dt><dd>${safe(request?.title ?? "—")}</dd><dt>Payment method</dt><dd>${safe(readable(item.payment_method))}</dd><dt>Transaction reference</dt><dd>${safe(item.transaction_reference ?? "—")}</dd><dt>Date</dt><dd>${safe(new Date(item.collected_at).toLocaleString())}</dd><dt>Status</dt><dd>${safe(readable(item.status))}</dd></dl><p class="amount">${safe(money(Number(item.amount)))}</p><p class="muted">Thank you. Keep this receipt for your records.</p><div class="line"></div><button onclick="window.print()">Print receipt</button></body></html>`);
+    popup.document.close();
   }
 
   async function updateStatus(request: ServiceRequest, status: string) {
@@ -284,11 +335,13 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
         <h2 className="mt-1 text-2xl font-semibold tracking-tight">{pageTitle}</h2>
         <p className="mt-1 text-sm text-muted-foreground">Manage school service requests, approvals, payments and service configuration.</p>
       </div>
-      <button type="button" onClick={() => void load()} disabled={loading} className="rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Refresh</button>
+      <div className="flex flex-wrap gap-2"><button type="button" onClick={() => exportCsv(pageSlug === "collections" ? "collections" : "requests")} className="rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted">Export CSV</button><button type="button" onClick={() => void load()} disabled={loading} className="rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Refresh</button></div>
     </header>
 
     {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
+
+    {slaAlerts.length > 0 && <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">SLA reminders</h3><p className="text-xs text-muted-foreground">Requests due today/tomorrow or already overdue.</p></div><span className="text-xs font-medium">{slaAlerts.length} pending</span></div><div className="mt-3 divide-y">{slaAlerts.map((alert) => <div key={alert.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span><strong>{requestById.get(alert.request_id)?.request_no ?? "Request"}</strong> · {alert.alert_type === "overdue" ? "Overdue" : "Due soon"} · {alert.due_date}</span><button type="button" onClick={() => void acknowledgeAlert(alert)} className="text-xs text-primary hover:underline">Acknowledge</button></div>)}</div></section>}
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Total requests</p><p className="mt-2 text-2xl font-semibold tabular-nums">{requests.length}</p></article>
@@ -323,7 +376,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
             <td className="px-4 py-3"><p>{money(Number(request.fee_amount))}</p><p className="text-xs text-muted-foreground">Paid {money(collectedFor(request.id))}</p></td>
             <td className="px-4 py-3">{request.due_date || "—"}</td>
             <td className="px-4 py-3"><span className="rounded-full border px-2 py-1 text-xs">{readable(request.status)}</span></td>
-            <td className="px-4 py-3"><div className="flex flex-col items-start gap-2"><select aria-label={"Update status for " + request.request_no} disabled={!canUpdate || saving} value={request.status} onChange={(event) => void updateStatus(request, event.target.value)} className="h-9 rounded-md border bg-background px-2 text-xs"><option value={request.status}>{readable(request.status)}</option>{["open","in_progress","waiting","completed","rejected","cancelled","closed"].filter((value) => value !== request.status).map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select>{canUpdate && <button type="button" onClick={() => void assignToMe(request)} className="text-xs text-primary hover:underline">Assign to me</button>}</div></td>
+            <td className="px-4 py-3"><div className="flex flex-col items-start gap-2"><select aria-label={"Update status for " + request.request_no} disabled={!canUpdate || saving} value={request.status} onChange={(event) => void updateStatus(request, event.target.value)} className="h-9 rounded-md border bg-background px-2 text-xs"><option value={request.status}>{readable(request.status)}</option>{["open","in_progress","waiting","completed","rejected","cancelled","closed"].filter((value) => value !== request.status).map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select>{canUpdate && <><button type="button" onClick={() => void assignToMe(request)} className="text-xs text-primary hover:underline">Assign to me</button><select aria-label={"Assign staff for " + request.request_no} disabled={saving} value={request.assigned_to ?? ""} onChange={(event) => void assignStaff(request,"assigned_to",event.target.value)} className="h-8 w-full rounded-md border bg-background px-2 text-xs"><option value="">Unassigned</option>{staff.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name} · {member.employee_code}</option>)}</select>{request.approval_status !== "approved" && request.approval_status !== "rejected" && <select aria-label={"Assign approver for " + request.request_no} disabled={saving} value={request.approver_id ?? ""} onChange={(event) => void assignStaff(request,"approver_id",event.target.value)} className="h-8 w-full rounded-md border bg-background px-2 text-xs"><option value="">No approver</option>{staff.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name} · {member.employee_code}</option>)}</select>}</>}{request.approval_status === "pending" && (canUpdate || request.approver_id === currentUserId) && <div className="flex w-full gap-2"><button type="button" onClick={() => void decideApproval(request,"approved")} className="text-xs text-emerald-700 hover:underline">Approve</button><button type="button" onClick={() => void decideApproval(request,"rejected")} className="text-xs text-destructive hover:underline">Reject</button></div>}</div></td>
           </tr>)}
           {filteredRequests.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground">No service requests found. Create a request or change the filters.</td></tr>}</tbody>
         </table></div>
@@ -341,7 +394,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
         <div className="flex items-end"><button disabled={saving || requests.length === 0} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Record collection"}</button></div>
       </form>}
       <div className="overflow-hidden rounded-lg border bg-card"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Receipt</th><th className="px-4 py-3">Request</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Method</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y">
-        {collections.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.receipt_no}</td><td className="px-4 py-3">{requestById.get(item.request_id)?.request_no || "—"}<p className="text-xs text-muted-foreground">{requestById.get(item.request_id)?.title || "Service request"}</p></td><td className="px-4 py-3">{money(Number(item.amount))}</td><td className="px-4 py-3">{readable(item.payment_method)}</td><td className="px-4 py-3">{new Date(item.collected_at).toLocaleDateString()}</td><td className="px-4 py-3">{readable(item.status)}</td><td className="px-4 py-3">{item.status === "collected" && canUpdate ? <div className="flex gap-2"><button type="button" onClick={() => void reverseCollection(item,"void")} className="text-xs text-destructive hover:underline">Void</button><button type="button" onClick={() => void reverseCollection(item,"refunded")} className="text-xs text-destructive hover:underline">Refund</button></div> : item.reversal_reason || "—"}</td></tr>)}
+        {collections.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium"><button type="button" onClick={() => printReceipt(item)} className="text-primary hover:underline">{item.receipt_no}</button></td><td className="px-4 py-3">{requestById.get(item.request_id)?.request_no || "—"}<p className="text-xs text-muted-foreground">{requestById.get(item.request_id)?.title || "Service request"}</p></td><td className="px-4 py-3">{money(Number(item.amount))}</td><td className="px-4 py-3">{readable(item.payment_method)}</td><td className="px-4 py-3">{new Date(item.collected_at).toLocaleDateString()}</td><td className="px-4 py-3">{readable(item.status)}</td><td className="px-4 py-3"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => printReceipt(item)} className="text-xs text-primary hover:underline">Print</button>{item.status === "collected" && canUpdate && <><button type="button" onClick={() => void reverseCollection(item,"void")} className="text-xs text-destructive hover:underline">Void</button><button type="button" onClick={() => void reverseCollection(item,"refunded")} className="text-xs text-destructive hover:underline">Refund</button></>}{item.status !== "collected" && <span className="text-xs text-muted-foreground">{item.reversal_reason || "—"}</span>}</div></td></tr>)}
         {collections.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">No collections recorded yet.</td></tr>}
       </tbody></table></div></div>
     </>}
