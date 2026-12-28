@@ -22,13 +22,13 @@ Deno.serve(async (request: Request) => {
     if (!/^[0-9a-f-]{36}$/i.test(submissionId) || !["application_submitted", "application_reviewed"].includes(event)) return json({ error: "Invalid notification request." }, 400);
     const authorization = request.headers.get("Authorization");
     const caller = createClient(url, anon, {
-      global: authorization ? { headers: { Authorization: authorization } } : undefined,
+      global: event === "application_reviewed" && authorization ? { headers: { Authorization: authorization } } : undefined,
       auth: { persistSession: false, autoRefreshToken: false },
     });
     if (event === "application_reviewed" && !authorization?.startsWith("Bearer ")) return json({ error: "Authentication required." }, 401);
     if (event === "application_submitted" && !token) return json({ error: "Upload authorization is required." }, 403);
-    if (authorization) {
-      const { data: auth, error } = await caller.auth.getUser(authorization.replace(/^Bearer /, ""));
+    if (event === "application_reviewed") {
+      const { data: auth, error } = await caller.auth.getUser(authorization!.replace(/^Bearer /, ""));
       if (error || !auth.user) return json({ error: "Session is invalid." }, 401);
     }
     const { data, error: contextError } = await caller.rpc("get_application_notification_context", {
