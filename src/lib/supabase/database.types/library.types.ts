@@ -32,6 +32,7 @@ export type LibrarySchema = {
   Views: { [_ in never]: never }
   Functions: {
     get_library_students: { Args: { p_school_id: string }; Returns: { first_name: string; id: string; last_name: string | null; status: string; student_code: string }[] }
+    create_book_with_copies: { Args: { p_accession_prefix: string; p_author?: string | null; p_category?: string | null; p_copy_count?: number; p_description?: string | null; p_edition?: string | null; p_isbn?: string | null; p_language?: string | null; p_publication_year?: number | null; p_publisher?: string | null; p_school_id: string; p_shelf_location?: string | null; p_title: string }; Returns: string }
     issue_book: { Args: { p_book_copy_id: string; p_due_at?: string | null; p_school_id: string; p_student_id: string }; Returns: string }
     renew_loan: { Args: { p_due_at?: string | null; p_loan_id: string; p_school_id: string }; Returns: string }
     return_book: { Args: { p_loan_id: string; p_school_id: string }; Returns: number }
