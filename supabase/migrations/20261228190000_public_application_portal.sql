@@ -117,12 +117,12 @@ begin
   select * into v_settings from public.application_portal_settings where school_id=v_school.id;
   if not coalesce(v_settings.is_published,false) then raise exception 'This school is not accepting public applications yet.'; end if;
   if p_application_type='student' and not coalesce((select admission_open from admission.school_settings where school_id=v_school.id),true) then raise exception 'Student admissions are currently closed.'; end if;
-  if case p_application_type
-    when 'student' then not coalesce(v_settings.student_enabled,true)
-    when 'teacher' then not coalesce(v_settings.teacher_enabled,true)
-    when 'staff' then not coalesce(v_settings.staff_enabled,true)
-    when 'alumni' then not coalesce(v_settings.alumni_enabled,true)
-    else true end then raise exception 'This application type is currently closed.'; end if;
+  if (p_application_type='student' and not coalesce(v_settings.student_enabled,true))
+    or (p_application_type='teacher' and not coalesce(v_settings.teacher_enabled,true))
+    or (p_application_type='staff' and not coalesce(v_settings.staff_enabled,true))
+    or (p_application_type='alumni' and not coalesce(v_settings.alumni_enabled,true)) then
+    raise exception 'This application type is currently closed.';
+  end if;
 
   v_name:=btrim(coalesce(p_payload->>'full_name',''));
   v_email:=nullif(lower(btrim(coalesce(p_payload->>'email',p_payload->>'applicant_email',''))),'');
