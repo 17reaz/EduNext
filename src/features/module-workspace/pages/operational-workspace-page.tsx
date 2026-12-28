@@ -108,12 +108,21 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
       if (queryError) setError(queryError.message);
       else { const saved = (data?.settings as Record<string, unknown> | undefined) ?? {}; setSettings(saved); setDraft(saved); }
     } else {
-      let query = supabase.schema("operations").from(definition.audit ? "module_workspace_events" : "module_workspace_records").select("*")
-        .eq("school_id", schoolId).eq("module_key", moduleKey).eq("page_key", pageKey).order("created_at", { ascending: false }).limit(200);
-      if (definition.report) query = query.neq("status", "archived");
-      const { data, error: queryError } = await query;
-      if (queryError) setError(queryError.message);
-      else setRows((data ?? []) as WorkspaceRow[]);
+      if (definition.audit) {
+        const { data, error: queryError } = await supabase.schema("operations").from("module_workspace_events").select("*")
+          .eq("school_id", schoolId).eq("module_key", moduleKey).eq("page_key", pageKey)
+          .order("created_at", { ascending: false }).limit(200);
+        if (queryError) setError(queryError.message);
+        else setRows((data ?? []) as WorkspaceRow[]);
+      } else {
+        let query = supabase.schema("operations").from("module_workspace_records").select("*")
+          .eq("school_id", schoolId).eq("module_key", moduleKey).order("created_at", { ascending: false })
+          .limit(200).is("archived_at", null);
+        if (!definition.report) query = query.eq("page_key", pageKey);
+        const { data, error: queryError } = await query;
+        if (queryError) setError(queryError.message);
+        else setRows((data ?? []) as WorkspaceRow[]);
+      }
     }
     setLoading(false);
   }, [definition, schoolId, moduleKey, pageKey]);
