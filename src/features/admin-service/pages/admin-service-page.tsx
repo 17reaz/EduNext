@@ -151,6 +151,10 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
       setError("Select a service and enter the requester name.");
       return;
     }
+    if (!settings.allow_external_requesters && ["visitor", "other"].includes(requestDraft.requested_for)) {
+      setError("External requesters are disabled in Admin Service settings.");
+      return;
+    }
     await run(async () => db.from("requests").insert({
       school_id: schoolId,
       service_id: service.id,
@@ -162,7 +166,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
       priority: requestDraft.priority,
       due_date: requestDraft.due_date || null,
       fee_amount: Number(service.default_fee) || 0,
-      status: service.requires_approval ? "open" : "open",
+      status: service.requires_approval ? "waiting" : "open",
     }), "Service request created.");
     setRequestDraft(emptyRequest);
   }
@@ -289,7 +293,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
         <label className="space-y-1 text-sm"><span className="font-medium">Service *</span><select required value={requestDraft.service_id} onChange={(event) => setRequestDraft((current) => ({ ...current, service_id: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3"><option value="">Choose service</option>{services.filter((service) => service.is_active).map((service) => <option key={service.id} value={service.id}>{service.name} · {money(Number(service.default_fee))}</option>)}</select></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Requester name *</span><input required value={requestDraft.requester_name} onChange={(event) => setRequestDraft((current) => ({ ...current, requester_name: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Contact</span><input value={requestDraft.requester_contact} onChange={(event) => setRequestDraft((current) => ({ ...current, requester_contact: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-        <label className="space-y-1 text-sm"><span className="font-medium">Requested for</span><select value={requestDraft.requested_for} onChange={(event) => setRequestDraft((current) => ({ ...current, requested_for: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["student","parent","staff","visitor","other"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Requested for</span><select value={requestDraft.requested_for} onChange={(event) => setRequestDraft((current) => ({ ...current, requested_for: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["student","parent","staff",...(settings.allow_external_requesters ? ["visitor","other"] : [])].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Priority</span><select value={requestDraft.priority} onChange={(event) => setRequestDraft((current) => ({ ...current, priority: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["low","normal","high","urgent"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Due date</span><input type="date" value={requestDraft.due_date} onChange={(event) => setRequestDraft((current) => ({ ...current, due_date: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Request details</span><textarea rows={2} value={requestDraft.description} onChange={(event) => setRequestDraft((current) => ({ ...current, description: event.target.value }))} className="w-full rounded-md border bg-background px-3 py-2" /></label>
