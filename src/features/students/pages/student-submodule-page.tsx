@@ -59,7 +59,11 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
-    return rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q) || studentName(String(r.student_id ?? "")).toLowerCase().includes(q));
+    return rows.filter((r) => {
+      const student = studentMap.get(String(r.student_id ?? ""));
+      const name = student ? [student.first_name, student.last_name].filter(Boolean).join(" ") : "";
+      return JSON.stringify(r).toLowerCase().includes(q) || name.toLowerCase().includes(q);
+    });
   }, [rows, search, studentMap]);
 
   const load = useCallback(async () => {
@@ -121,7 +125,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     } finally { setLoading(false); }
   }, [schoolId, canView, pageSlug]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
 
   async function run(action: () => Promise<unknown>, success: string) {
     setSaving(true); setError(""); setNotice("");
