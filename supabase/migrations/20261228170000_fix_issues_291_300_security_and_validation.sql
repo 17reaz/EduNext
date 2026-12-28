@@ -175,7 +175,11 @@ begin
     end if;
 
     if v_changes ? 'phone' and nullif(btrim(v_changes ->> 'phone'), '') is not null
-      and (v_changes ->> 'phone') !~ '^[+0-9(). -]{5,40}
+      and (v_changes ->> 'phone') !~ '^[+0-9(). -]{5,40}$' then
+      raise exception 'Phone number format is invalid' using errcode = '22023';
+    end if;
+
+    if v_changes ? 'date_of_birth' and nullif(v_changes ->> 'date_of_birth', '') is not null then
       if (v_changes ->> 'date_of_birth') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
         raise exception 'Date of birth must use YYYY-MM-DD format' using errcode = '22023';
       end if;
