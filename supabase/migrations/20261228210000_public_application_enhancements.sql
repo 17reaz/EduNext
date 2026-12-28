@@ -88,13 +88,14 @@ declare v_s public.application_submissions%rowtype; v_cfg public.application_por
 begin
  select * into v_s from public.application_submissions where id=p_submission_id;
  if not found then raise exception 'Application not found.'; end if;
- if auth.uid() is null then
-   if p_upload_token is null or v_s.upload_token_hash is null or v_s.upload_token_expires_at<now()
-    or v_s.upload_token_hash<>encode(pg_catalog.sha256(convert_to(p_upload_token,'UTF8')),'hex') then
-    raise exception 'Notification request is not authorized.';
-   end if;
- elsif not private.has_school_permission(v_s.school_id,'applications.manage.manage') then
-   raise exception 'You do not have permission to send application notifications.';
+ if p_upload_token is not null and v_s.upload_token_hash is not null
+   and v_s.upload_token_expires_at>=now()
+   and v_s.upload_token_hash=encode(pg_catalog.sha256(convert_to(p_upload_token,'UTF8')),'hex') then
+   null;
+ elsif auth.uid() is not null and private.has_school_permission(v_s.school_id,'applications.manage.manage') then
+   null;
+ else
+   raise exception 'Notification request is not authorized.';
  end if;
  select * into v_cfg from public.application_portal_settings where school_id=v_s.school_id;
  return jsonb_build_object('school_id',v_s.school_id,'application_no',v_s.application_no,'application_type',v_s.application_type,
