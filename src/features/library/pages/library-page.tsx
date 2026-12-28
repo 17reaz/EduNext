@@ -27,7 +27,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
   const [editingBookId, setEditingBookId] = useState<string | null>(null);
   const [selectedStudent, setSelectedStudent] = useState("");
   const [selectedCopy, setSelectedCopy] = useState("");
-  const [dueDate, setDueDate] = useState(plusDays(14));
+  const [dueDate, setDueDate] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -129,9 +129,9 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
   }
   async function issueBook(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
-    const { error: issueError } = await supabase.schema("library").rpc("issue_book", { p_school_id: schoolId, p_book_copy_id: selectedCopy, p_student_id: selectedStudent, p_due_at: dueDate });
+    const { error: issueError } = await supabase.schema("library").rpc("issue_book", { p_school_id: schoolId, p_book_copy_id: selectedCopy, p_student_id: selectedStudent, p_due_at: dueDate || null });
     setSaving(false);
-    if (issueError) setError(issueError.message); else { setNotice("Book issued successfully."); setSelectedCopy(""); setSelectedStudent(""); await load(); }
+    if (issueError) setError(issueError.message); else { setNotice("Book issued successfully."); setSelectedCopy(""); setSelectedStudent(""); setDueDate(""); await load(); }
   }
   async function returnBook(loan: Loan) {
     setSaving(true); setError(""); setNotice("");
@@ -190,7 +190,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
       {(pageSlug === "circulation") && <form onSubmit={(event)=>void issueBook(event)} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-4">
         <label className={labelClass + " sm:col-span-2"}>Borrower (active student)<select required value={selectedStudent} onChange={e=>setSelectedStudent(e.target.value)} className={inputClass}><option value="">Select student...</option>{students.filter(s=>s.status==="active").map(s=><option key={s.id} value={s.id}>{s.student_code} · {s.first_name} {s.last_name ?? ""}</option>)}</select></label>
         <label className={labelClass + " sm:col-span-2"}>Available copy<select required value={selectedCopy} onChange={e=>setSelectedCopy(e.target.value)} className={inputClass}><option value="">Select book copy...</option>{availableCopies.map(copy=><option key={copy.id} value={copy.id}>{bookById.get(copy.book_id)?.title ?? "Book"} · {copy.accession_no}</option>)}</select></label>
-        <label className={labelClass}>Due date<input required type="date" min={plusDays(1)} value={dueDate} onChange={e=>setDueDate(e.target.value)} className={inputClass}/></label>
+        <label className={labelClass}>Due date (optional; uses school policy)<input type="date" min={plusDays(1)} value={dueDate} onChange={e=>setDueDate(e.target.value)} className={inputClass}/></label>
         <div className="flex items-end"><button disabled={saving || !students.length || !availableCopies.length} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4"/>Issue book</button></div>
         {!students.length && <p className="text-xs text-muted-foreground sm:col-span-4">Borrower list is unavailable. Confirm the Library Patrons permission and the student directory RPC migration.</p>}
       </form>}
