@@ -24,7 +24,7 @@ const inputClass = "h-10 w-full rounded-md border bg-background px-3 text-sm out
 const fieldClass = "space-y-1.5 text-sm font-medium";
 
 function PublicApplication({ portal, type }: { portal: Portal; type: AppType }) {
-  const [form, setForm] = useState<Record<string, string>>({ full_name: "", email: "", phone: "", date_of_birth: "", gender: "", father_name: "", mother_name: "", guardian_name: "", guardian_phone: "", applied_class_id: "", previous_school: "", present_address: "", position: "", qualification: "", experience: "", passing_year: "", last_class: "", last_roll: "", message: "" });
+  const [form, setForm] = useState<Record<string, string>>({ full_name: "", email: "", phone: "", date_of_birth: "", gender: "", father_name: "", mother_name: "", guardian_name: "", guardian_phone: "", applied_class_id: "", previous_school: "", present_address: "", position: "", qualification: "", experience: "", passing_year: "", last_class: "", last_roll: "", batch_name: "", city: "", public_profile: "false", message: "" });
   const [honeypot, setHoneypot] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -38,17 +38,16 @@ function PublicApplication({ portal, type }: { portal: Portal; type: AppType }) 
     student: [...common, "date_of_birth", "gender", "father_name", "mother_name", "guardian_name", "guardian_phone", "applied_class_id", "previous_school", "present_address", "message"],
     teacher: [...common, "date_of_birth", "gender", "position", "qualification", "experience", "present_address", "message"],
     staff: [...common, "date_of_birth", "gender", "position", "qualification", "experience", "present_address", "message"],
-    alumni: [...common, "passing_year", "last_class", "last_roll", "present_address", "position", "message"],
+    alumni: [...common, "passing_year", "batch_name", "last_class", "last_roll", "city", "present_address", "position", "public_profile", "message"],
   };
-  const labels: Record<string, string> = { full_name: "Full name", email: "Email address", phone: "Mobile number", date_of_birth: "Date of birth", gender: "Gender", father_name: "Father's name", mother_name: "Mother's name", guardian_name: "Guardian's name", guardian_phone: "Guardian's phone", applied_class_id: "Applying for class", previous_school: "Previous school", present_address: "Address", position: type === "alumni" ? "Current occupation" : "Position applied for", qualification: "Education / qualification", experience: "Work experience", passing_year: "Year of passing", last_class: "Last attended class", last_roll: "Last student roll", message: "Additional information" };
+  const labels: Record<string, string> = { full_name: "Full name", email: "Email address", phone: "Mobile number", date_of_birth: "Date of birth", gender: "Gender", father_name: "Father's name", mother_name: "Mother's name", guardian_name: "Guardian's name", guardian_phone: "Guardian's phone", applied_class_id: "Applying for class", previous_school: "Previous school", present_address: "Address", position: type === "alumni" ? "Current occupation" : "Position applied for", qualification: "Education / qualification", experience: "Work experience", passing_year: "Year of passing", batch_name: "Batch / graduation group", city: "City", public_profile: "Show my profile in the public alumni directory", last_class: "Last attended class", last_roll: "Last student roll", message: "Additional information" };
   const customFields = Array.isArray(portal.form_fields[type]) ? portal.form_fields[type] as { key: string; label: string; type?: string; options?: string[]; required?: boolean; enabled?: boolean }[] : [];
   const visibleFields = [...fields[type], ...customFields.filter((field) => field.enabled !== false).map((field) => field.key).filter((key) => !fields[type].includes(key))];
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     const payload = Object.fromEntries(visibleFields.map((key) => [key, form[key] || ""]));
     const { data, error: submitError } = await (supabase as any).rpc("submit_public_application", { p_school_slug: portal.slug, p_application_type: type, p_payload: payload, p_honeypot: honeypot });
-    setBusy(false);
-    if (submitError) { setError(submitError.message); return; }
+    if (submitError) { setBusy(false); setError(submitError.message); return; }
     const submitted = data as { id: string; application_no: string; upload_token: string };
     let documentsUploaded = 0; let uploadWarning = "";
     for (const file of selectedFiles) {
@@ -58,6 +57,7 @@ function PublicApplication({ portal, type }: { portal: Portal; type: AppType }) 
     }
     const { error: notificationError } = await supabase.functions.invoke("application-notification-dispatch", { body: { submission_id: submitted.id, event: "application_submitted", upload_token: submitted.upload_token } });
     if (notificationError && !uploadWarning) uploadWarning = "Application saved, but notification delivery could not be confirmed.";
+    setBusy(false);
     setResult({ id: submitted.id, application_no: submitted.application_no, documents_uploaded: documentsUploaded, upload_warning: uploadWarning });
   }
   if (result) return <div className="rounded-xl border bg-card p-8 text-center"><CheckCircle2 className="mx-auto size-12 text-emerald-600" /><h2 className="mt-4 text-xl font-semibold">Application received</h2><p className="mt-2 text-sm text-muted-foreground">Keep this application number to track your status.</p><p className="mt-4 rounded-lg bg-muted p-4 font-mono text-lg font-semibold">{result.application_no}</p>{result.documents_uploaded ? <p className="mt-2 text-sm text-emerald-700">{result.documents_uploaded} document(s) uploaded successfully.</p> : null}{result.upload_warning && <p className="mt-2 text-xs text-amber-700">{result.upload_warning}</p>}<Link className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" to={`/application-status/${portal.slug}`}>Track application <ArrowRight className="size-4" /></Link></div>;
@@ -68,8 +68,8 @@ function PublicApplication({ portal, type }: { portal: Portal; type: AppType }) 
       <div className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true"><label>Leave this empty<input tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} /></label></div>
       <div className="grid gap-4 sm:grid-cols-2">
         {visibleFields.map((key) => <label key={key} className={`${fieldClass} ${["present_address","message","qualification","experience"].includes(key) ? "sm:col-span-2" : ""}`}>
-          <span>{customFields.find((field) => field.key === key)?.label || labels[key] || key.replaceAll("_", " ")}{(["full_name","email","phone"].includes(key) || customFields.find((field) => field.key === key)?.required) ? " *" : ""}</span>
-          {key === "applied_class_id" ? <select required value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass}><option value="">Select class</option>{portal.classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+          <span>{customFields.find((field) => field.key === key)?.label || labels[key] || key.replaceAll("_", " ")}{(key === "full_name" || customFields.find((field) => field.key === key)?.required) ? " *" : ""}</span>
+          {key === "public_profile" ? <input type="checkbox" checked={form[key] === "true"} onChange={(e)=>set(key,e.target.checked?"true":"false")} className="size-4" /> : key === "applied_class_id" ? <select required value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass}><option value="">Select class</option>{portal.classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
           : key === "gender" ? <select value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass}><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select>
           : customFields.find((field) => field.key === key)?.type === "select" ? <select value={form[key] ?? ""} onChange={(e)=>set(key,e.target.value)} className={inputClass}><option value="">Select an option</option>{(customFields.find((field)=>field.key===key)?.options??[]).map((option)=><option key={option} value={option}>{option}</option>)}</select>\n          : (customFields.find((field) => field.key === key)?.type === "textarea" || ["present_address","message","qualification","experience"].includes(key)) ? <textarea value={form[key]} onChange={(e) => set(key, e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
           : <input required={key === "full_name" || !!customFields.find((field) => field.key === key)?.required} type={key === "email" ? "email" : key === "date_of_birth" ? "date" : (["text","email","tel","number","date"].includes(customFields.find((field) => field.key === key)?.type ?? "") ? customFields.find((field) => field.key === key)?.type : "text")} value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass} />}
