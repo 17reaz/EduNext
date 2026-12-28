@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { supabase } from "@/lib/supabase/client";
+
+type Service = {
+  id: string; service_code: string; name: string; description: string | null;
+  category: string; default_fee: number; requires_approval: boolean; estimated_days: number; is_active: boolean;
+};
+type ServiceRequest = {
+  id: string; request_no: string; service_id: string | null; title: string; description: string | null;
+  requester_name: string | null; requester_contact: string | null; requested_for: string;
+  status: string; priority: string; due_date: string | null; fee_amount: number;
+  created_at: string; completed_at: string | null;
+};
+type Collection = {
+  id: string; request_id: string; receipt_no: string; amount: number; payment_method: string;
+  transaction_reference: string | null; status: string; collected_at: string; reversal_reason: string | null;
+};
+type RequestEvent = {
+  id: string; request_id: string; event_type: string; from_status: string | null;
+  to_status: string | null; note: string | null; created_at: string;
+};
+type Settings = {
+  allow_external_requesters: boolean; default_priority: string;
+  require_collection_before_completion: boolean;
+};
+type Props = { schoolId: string; pageSlug: string };
+
+const emptyRequest = {
+  service_id: "", requester_name: "", requester_contact: "", requested_for: "other",
+  priority: "normal", due_date: "", description: "",
+};
+const money = (amount: number) => new Intl.NumberFormat("en-BD", {
+  style: "currency", currency: "BDT", maximumFractionDigits: 2,
+}).format(Number(amount) || 0);
+const readable = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+export default function AdminServicePage({ schoolId, pageSlug }: Props) {
+  // Supabase custom schemas are registered at runtime and are not yet in generated Database types.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = useMemo(() => (supabase as any).schema("admin_service"), []);
+  const access = useSchoolPermissions(schoolId);
+  const [services, setServices] = useState<Service[]>([]);
+  const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [events, setEvents] = useState<RequestEvent[]>([]);
+  const [settings, setSettings] = useState<Settings>({
+    allow_external_requesters: true, default_priority: "normal",
+    require_collection_before_completion: false,
+  });
+  const [requestDraft, setRequestDraft] = useState(emptyRequest);
+  const [collectionDraft, setCollectionDraft] = useState({
+    request_id: "", amount: "", payment_method: "cash", transaction_reference: "", notes: "",
+  });
+  const [serviceDraft, setServiceDraft] = useState({
+    id: "", service_code: "", name: "", description: "", category: "General",
+    default_fee: "0", requires_approval: false, estimated_days: "3", is_active: true,
+  });
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedRequest, setSelectedRequest] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const permissionKeys = access.permissions;
+  const canView = permissionKeys.some((key) => [
+    "admin-service.service_requests.view", "admin-service.overview.view",
+    "admin-service.view", "admin-service.manage.manage",
+  ].includes(key));
+  const canCreate = permissionKeys.some((key) => [
+    "admin-service.create", "admin-service.create.create", "admin-service.manage.manage",
+  ].includes(key));
+  const canUpdate = permissionKeys.some((key) => [
+    "admin-service.update", "admin-service.update.update", "admin-service.manage.manage",
+  ].includes(key));
+  const canDelete = permissionKeys.some((key) => [
+    "admin-service.delete", "admin-service.delete.delete", "admin-service.manage.manage",
+  ].includes(key));
+
+  const load = useCallback(async () => {
+    if (!schoolId || !canView) { setLoading(false); return; }
+    setLoading(true);
+    setError("");
+    const [serviceResult, requestResult, collectionResult, eventResult, settingsResult] = await Promise.all([
+      db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name"),
+      db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
+      db.from("collections").select("id,request_id,receipt_no,amount,payment_method,transaction_reference,status,collected_at,reversal_reason").eq("school_id", schoolId).order("collected_at", { ascending: false }).limit(500),
+      db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000),
+      db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle(),
+    ]);
+    const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult].find((result) => result.error);
+    if (failed?.error) setError(failed.error.message);
+    setServices((serviceResult.data ?? []) as Service[]);
+    setRequests((requestResult.data ?? []) as ServiceRequest[]);
+    setCollections((collectionResult.data ?? []) as Collection[]);
+    setEvents((eventResult.data ?? []) as RequestEvent[]);
+    if (settingsResult.data?.settings) {
+      setSettings((current) => ({ ...current, ...(settingsResult.data.settings as Partial<Settings>) }));
+    }
+    setLoading(false);
+  }, [schoolId, canView, db]);
+
+  useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+
+  const serviceById = useMemo(() => new Map(services.map((service) => [service.id, service])), [services]);
+  const requestById = useMemo(() => new Map(requests.map((request) => [request.id, request])), [requests]);
+  const filteredRequests = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return requests.filter((request) => {
+      const matchesStatus = statusFilter === "all" || request.status === statusFilter;
+      const matchesQuery = !query || [
+        request.request_no, request.title, request.requester_name, request.requester_contact,
+      ].some((value) => (value ?? "").toLowerCase().includes(query));
+      return matchesStatus && matchesQuery;
+    });
+  }, [requests, search, statusFilter]);
+
+  const collectedFor = (requestId: string) => collections
+    .filter((item) => item.request_id === requestId && item.status === "collected")
+    .reduce((total, item) => total + Number(item.amount), 0);
+  const totalCollected = collections.filter((item) => item.status === "collected")
+    .reduce((total, item) => total + Number(item.amount), 0);
+  const outstanding = requests.reduce((total, request) =>
+    total + Math.max(0, Number(request.fee_amount) - collectedFor(request.id)), 0);
+  const pendingCount = requests.filter((request) => ["open", "waiting"].includes(request.status)).length;
+  const pageTitle = pageSlug === "collections" ? "Collections" : pageSlug === "settings" ? "Settings" : "Service requests";
+
+  async function run(action: () => Promise<{ error: { message: string } | null }>, success: string) {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await action();
+      if (result.error) throw new Error(result.error.message);
+      setNotice(success);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "The action could not be completed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function createRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canCreate) return;
+    const service = serviceById.get(requestDraft.service_id);
+    if (!service || !requestDraft.requester_name.trim()) {
+      setError("Select a service and enter the requester name.");
+      return;
+    }
+    await run(async () => db.from("requests").insert({
+      school_id: schoolId,
+      service_id: service.id,
+      title: service.name,
+      description: requestDraft.description.trim() || null,
+      requester_name: requestDraft.requester_name.trim(),
+      requester_contact: requestDraft.requester_contact.trim() || null,
+      requested_for: requestDraft.requested_for,
+      priority: requestDraft.priority,
+      due_date: requestDraft.due_date || null,
+      fee_amount: Number(service.default_fee) || 0,
+      status: service.requires_approval ? "open" : "open",
+    }), "Service request created.");
+    setRequestDraft(emptyRequest);
+  }
+
+  async function updateStatus(request: ServiceRequest, status: string) {
+    if (!canUpdate) return;
+    if (status === "completed" && settings.require_collection_before_completion &&
+      Number(request.fee_amount) > collectedFor(request.id)) {
+      setError("This school requires full collection before a request can be completed.");
+      return;
+    }
+    await run(async () => db.from("requests").update({
+      status, completed_at: status === "completed" ? new Date().toISOString() : null,
+      updated_at: new Date().toISOString(),
+    }).eq("school_id", schoolId).eq("id", request.id), "Request status updated.");
+  }
+
+  async function collectPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canCreate) return;
+    const amount = Number(collectionDraft.amount);
+    const request = requestById.get(collectionDraft.request_id);
+    if (!request || !Number.isFinite(amount) || amount <= 0) {
+      setError("Select a request and enter a valid amount greater than zero.");
+      return;
+    }
+    if (amount > Math.max(0, Number(request.fee_amount) - collectedFor(request.id)) + 0.0001) {
+      setError("The collection cannot exceed the outstanding service fee.");
+      return;
+    }
+    await run(async () => db.from("collections").insert({
+      school_id: schoolId, request_id: request.id, amount,
+      payment_method: collectionDraft.payment_method,
+      transaction_reference: collectionDraft.transaction_reference.trim() || null,
+      notes: collectionDraft.notes.trim() || null,
+    }), "Payment collected. Receipt number generated.");
+    setCollectionDraft({ request_id: "", amount: "", payment_method: "cash", transaction_reference: "", notes: "" });
+  }
+
+  async function reverseCollection(item: Collection, status: "void" | "refunded") {
+    if (!canUpdate || !window.confirm("Confirm " + status + " for receipt " + item.receipt_no + "?")) return;
+    const reason = window.prompt("Enter a reason for this action:");
+    if (!reason?.trim()) return;
+    await run(async () => db.from("collections").update({
+      status, reversal_reason: reason.trim(), reversed_at: new Date().toISOString(),
+    }).eq("school_id", schoolId).eq("id", item.id), "Receipt " + status + ".");
+  }
+
+  function editService(service: Service) {
+    setServiceDraft({
+      id: service.id, service_code: service.service_code, name: service.name,
+      description: service.description ?? "", category: service.category,
+      default_fee: String(service.default_fee), requires_approval: service.requires_approval,
+      estimated_days: String(service.estimated_days), is_active: service.is_active,
+    });
+  }
+
+  async function saveService(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canCreate && !serviceDraft.id) return;
+    if (!canUpdate && serviceDraft.id) return;
+    const payload = {
+      service_code: serviceDraft.service_code.trim().toUpperCase(),
+      name: serviceDraft.name.trim(), description: serviceDraft.description.trim() || null,
+      category: serviceDraft.category.trim() || "General",
+      default_fee: Number(serviceDraft.default_fee), requires_approval: serviceDraft.requires_approval,
+      estimated_days: Number(serviceDraft.estimated_days), is_active: serviceDraft.is_active,
+      updated_at: new Date().toISOString(),
+    };
+    if (!payload.service_code || !payload.name || !Number.isFinite(payload.default_fee) ||
+      payload.default_fee < 0 || !Number.isInteger(payload.estimated_days) ||
+      payload.estimated_days < 0 || payload.estimated_days > 365) {
+      setError("Enter a service code, name, non-negative fee and valid turnaround days.");
+      return;
+    }
+    await run(async () => serviceDraft.id
+      ? db.from("service_catalogue").update(payload).eq("school_id", schoolId).eq("id", serviceDraft.id)
+      : db.from("service_catalogue").insert({ ...payload, school_id: schoolId }),
+    serviceDraft.id ? "Service updated." : "Service added.");
+    setServiceDraft({ id: "", service_code: "", name: "", description: "", category: "General", default_fee: "0", requires_approval: false, estimated_days: "3", is_active: true });
+  }
+
+  async function toggleService(service: Service) {
+    if (!canUpdate) return;
+    await run(async () => db.from("service_catalogue").update({
+      is_active: !service.is_active, updated_at: new Date().toISOString(),
+    }).eq("school_id", schoolId).eq("id", service.id), "Service availability updated.");
+  }
+
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canUpdate) return;
+    await run(async () => db.from("school_settings").upsert({
+      school_id: schoolId, settings, updated_by: (await supabase.auth.getUser()).data.user?.id ?? null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "school_id" }), "Admin Service settings saved.");
+  }
+
+  if (access.loading || loading) return <div className="rounded-lg border bg-card p-8 text-sm text-muted-foreground">Loading Admin Service...</div>;
+  if (!canView) return <div className="rounded-lg border bg-card p-8 text-sm text-muted-foreground">You do not have permission to view Admin Service.</div>;
+
+  return <section className="space-y-5">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Administration / Admin Service</p>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight">{pageTitle}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Manage school service requests, approvals, payments and service configuration.</p>
+      </div>
+      <button type="button" onClick={() => void load()} disabled={loading} className="rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Refresh</button>
+    </header>
+
+    {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+    {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
+
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Total requests</p><p className="mt-2 text-2xl font-semibold tabular-nums">{requests.length}</p></article>
+      <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Awaiting action</p><p className="mt-2 text-2xl font-semibold tabular-nums">{pendingCount}</p></article>
+      <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Collected</p><p className="mt-2 text-2xl font-semibold tabular-nums">{money(totalCollected)}</p></article>
+      <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Outstanding</p><p className="mt-2 text-2xl font-semibold tabular-nums">{money(outstanding)}</p></article>
+    </div>
+
+    {pageSlug === "service-requests" && <>
+      {canCreate && <form onSubmit={(event) => void createRequest(event)} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <label className="space-y-1 text-sm"><span className="font-medium">Service *</span><select required value={requestDraft.service_id} onChange={(event) => setRequestDraft((current) => ({ ...current, service_id: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3"><option value="">Choose service</option>{services.filter((service) => service.is_active).map((service) => <option key={service.id} value={service.id}>{service.name} · {money(Number(service.default_fee))}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Requester name *</span><input required value={requestDraft.requester_name} onChange={(event) => setRequestDraft((current) => ({ ...current, requester_name: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Contact</span><input value={requestDraft.requester_contact} onChange={(event) => setRequestDraft((current) => ({ ...current, requester_contact: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Requested for</span><select value={requestDraft.requested_for} onChange={(event) => setRequestDraft((current) => ({ ...current, requested_for: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["student","parent","staff","visitor","other"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Priority</span><select value={requestDraft.priority} onChange={(event) => setRequestDraft((current) => ({ ...current, priority: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["low","normal","high","urgent"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Due date</span><input type="date" value={requestDraft.due_date} onChange={(event) => setRequestDraft((current) => ({ ...current, due_date: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Request details</span><textarea rows={2} value={requestDraft.description} onChange={(event) => setRequestDraft((current) => ({ ...current, description: event.target.value }))} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+        <div className="flex items-end"><button disabled={saving || services.every((service) => !service.is_active)} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Create request"}</button></div>
+      </form>}
+
+      <div className="flex flex-wrap gap-2">
+        <input aria-label="Search service requests" placeholder="Search request no, requester..." value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm sm:max-w-sm" />
+        <select aria-label="Filter request status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="all">All statuses</option>{["open","in_progress","waiting","completed","rejected","cancelled","closed"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select>
+      </div>
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm">
+          <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Request</th><th className="px-4 py-3">Requester</th><th className="px-4 py-3">Priority</th><th className="px-4 py-3">Fee / paid</th><th className="px-4 py-3">Due</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead>
+          <tbody className="divide-y">{filteredRequests.map((request) => <tr key={request.id} className="align-top">
+            <td className="px-4 py-3"><p className="font-medium">{request.request_no}</p><p className="text-xs text-muted-foreground">{request.title}</p><button type="button" onClick={() => setSelectedRequest(selectedRequest === request.id ? "" : request.id)} className="mt-1 text-xs text-primary hover:underline">{selectedRequest === request.id ? "Hide activity" : "View activity"}</button></td>
+            <td className="px-4 py-3"><p>{request.requester_name || "—"}</p><p className="text-xs text-muted-foreground">{request.requester_contact || readable(request.requested_for)}</p></td>
+            <td className="px-4 py-3">{readable(request.priority)}</td>
+            <td className="px-4 py-3"><p>{money(Number(request.fee_amount))}</p><p className="text-xs text-muted-foreground">Paid {money(collectedFor(request.id))}</p></td>
+            <td className="px-4 py-3">{request.due_date || "—"}</td>
+            <td className="px-4 py-3"><span className="rounded-full border px-2 py-1 text-xs">{readable(request.status)}</span></td>
+            <td className="px-4 py-3"><select aria-label={"Update status for " + request.request_no} disabled={!canUpdate || saving} value={request.status} onChange={(event) => void updateStatus(request, event.target.value)} className="h-9 rounded-md border bg-background px-2 text-xs"><option value={request.status}>{readable(request.status)}</option>{["open","in_progress","waiting","completed","rejected","cancelled","closed"].filter((value) => value !== request.status).map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></td>
+          </tr>)}
+          {filteredRequests.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground">No service requests found. Create a request or change the filters.</td></tr>}</tbody>
+        </table></div>
+        {selectedRequest && <div className="border-t bg-muted/20 p-4"><h3 className="text-sm font-semibold">Request activity · {requestById.get(selectedRequest)?.request_no}</h3><div className="mt-3 space-y-2">{events.filter((event) => event.request_id === selectedRequest).map((event) => <div key={event.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{readable(event.event_type)}{event.from_status && event.to_status ? " · " + readable(event.from_status) + " → " + readable(event.to_status) : event.note ? " · " + event.note : ""}</span><time className="text-muted-foreground">{new Date(event.created_at).toLocaleString()}</time></div>)}{events.every((event) => event.request_id !== selectedRequest) && <p className="text-xs text-muted-foreground">No activity recorded yet.</p>}</div></div>}
+      </div>
+    </>}
+
+    {pageSlug === "collections" && <>
+      {canCreate && <form onSubmit={(event) => void collectPayment(event)} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 xl:grid-cols-5">
+        <label className="space-y-1 text-sm xl:col-span-2"><span className="font-medium">Service request *</span><select required value={collectionDraft.request_id} onChange={(event) => setCollectionDraft((current) => ({ ...current, request_id: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3"><option value="">Choose request</option>{requests.filter((request) => Number(request.fee_amount) > collectedFor(request.id) && !["cancelled","rejected"].includes(request.status)).map((request) => <option key={request.id} value={request.id}>{request.request_no} · {request.title} · Due {money(Math.max(0, Number(request.fee_amount) - collectedFor(request.id)))}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Amount *</span><input required min="0.01" step="0.01" type="number" value={collectionDraft.amount} onChange={(event) => setCollectionDraft((current) => ({ ...current, amount: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Payment method</span><select value={collectionDraft.payment_method} onChange={(event) => setCollectionDraft((current) => ({ ...current, payment_method: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["cash","bank_transfer","card","mobile_banking","cheque","other"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Transaction reference</span><input value={collectionDraft.transaction_reference} onChange={(event) => setCollectionDraft((current) => ({ ...current, transaction_reference: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <label className="space-y-1 text-sm sm:col-span-2 xl:col-span-4"><span className="font-medium">Notes</span><input value={collectionDraft.notes} onChange={(event) => setCollectionDraft((current) => ({ ...current, notes: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+        <div className="flex items-end"><button disabled={saving || requests.length === 0} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Record collection"}</button></div>
+      </form>}
+      <div className="overflow-hidden rounded-lg border bg-card"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Receipt</th><th className="px-4 py-3">Request</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Method</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y">
+        {collections.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.receipt_no}</td><td className="px-4 py-3">{requestById.get(item.request_id)?.request_no || "—"}<p className="text-xs text-muted-foreground">{requestById.get(item.request_id)?.title || "Service request"}</p></td><td className="px-4 py-3">{money(Number(item.amount))}</td><td className="px-4 py-3">{readable(item.payment_method)}</td><td className="px-4 py-3">{new Date(item.collected_at).toLocaleDateString()}</td><td className="px-4 py-3">{readable(item.status)}</td><td className="px-4 py-3">{item.status === "collected" && canUpdate ? <div className="flex gap-2"><button type="button" onClick={() => void reverseCollection(item,"void")} className="text-xs text-destructive hover:underline">Void</button><button type="button" onClick={() => void reverseCollection(item,"refunded")} className="text-xs text-destructive hover:underline">Refund</button></div> : item.reversal_reason || "—"}</td></tr>)}
+        {collections.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">No collections recorded yet.</td></tr>}
+      </tbody></table></div></div>
+    </>}
+
+    {pageSlug === "settings" && <>
+      <form onSubmit={(event) => void saveService(event)} className="space-y-3 rounded-lg border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Service catalogue</h3><p className="text-xs text-muted-foreground">Configure the services your school provides and their standard fees.</p></div>{serviceDraft.id && <button type="button" onClick={() => setServiceDraft({ id: "", service_code: "", name: "", description: "", category: "General", default_fee: "0", requires_approval: false, estimated_days: "3", is_active: true })} className="text-xs text-muted-foreground hover:underline">Cancel edit</button>}</div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="space-y-1 text-sm"><span className="font-medium">Code *</span><input required disabled={Boolean(serviceDraft.id)} value={serviceDraft.service_code} onChange={(event) => setServiceDraft((current) => ({ ...current, service_code: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+          <label className="space-y-1 text-sm"><span className="font-medium">Service name *</span><input required value={serviceDraft.name} onChange={(event) => setServiceDraft((current) => ({ ...current, name: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+          <label className="space-y-1 text-sm"><span className="font-medium">Category</span><input value={serviceDraft.category} onChange={(event) => setServiceDraft((current) => ({ ...current, category: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+          <label className="space-y-1 text-sm"><span className="font-medium">Default fee (BDT)</span><input type="number" min="0" step="0.01" value={serviceDraft.default_fee} onChange={(event) => setServiceDraft((current) => ({ ...current, default_fee: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+          <label className="space-y-1 text-sm"><span className="font-medium">Turnaround days</span><input type="number" min="0" max="365" value={serviceDraft.estimated_days} onChange={(event) => setServiceDraft((current) => ({ ...current, estimated_days: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+          <label className="flex items-center gap-2 pt-5 text-sm"><input type="checkbox" checked={serviceDraft.requires_approval} onChange={(event) => setServiceDraft((current) => ({ ...current, requires_approval: event.target.checked }))} /> Requires approval</label>
+          <label className="flex items-center gap-2 pt-5 text-sm"><input type="checkbox" checked={serviceDraft.is_active} onChange={(event) => setServiceDraft((current) => ({ ...current, is_active: event.target.checked }))} /> Available for requests</label>
+          <div className="flex items-end"><button disabled={saving || (!canCreate && !serviceDraft.id) || (!canUpdate && Boolean(serviceDraft.id))} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{serviceDraft.id ? "Save service" : "Add service"}</button></div>
+          <label className="space-y-1 text-sm sm:col-span-2 xl:col-span-4"><span className="font-medium">Description</span><textarea rows={2} value={serviceDraft.description} onChange={(event) => setServiceDraft((current) => ({ ...current, description: event.target.value }))} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+        </div>
+      </form>
+      <div className="overflow-hidden rounded-lg border bg-card"><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Code</th><th className="px-4 py-3">Service</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Fee</th><th className="px-4 py-3">Approval</th><th className="px-4 py-3">Availability</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y">
+        {services.map((service) => <tr key={service.id}><td className="px-4 py-3 font-mono text-xs">{service.service_code}</td><td className="px-4 py-3"><p className="font-medium">{service.name}</p><p className="text-xs text-muted-foreground">{service.description || "—"}</p></td><td className="px-4 py-3">{service.category}</td><td className="px-4 py-3">{money(Number(service.default_fee))}</td><td className="px-4 py-3">{service.requires_approval ? "Required" : "Not required"}</td><td className="px-4 py-3">{service.is_active ? "Active" : "Inactive"}</td><td className="px-4 py-3"><div className="flex gap-2">{canUpdate && <button type="button" onClick={() => editService(service)} className="text-xs text-primary hover:underline">Edit</button>}{canUpdate && <button type="button" onClick={() => void toggleService(service)} className="text-xs text-muted-foreground hover:underline">{service.is_active ? "Disable" : "Enable"}</button>}</div></td></tr>)}
+        {services.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">No services configured.</td></tr>}
+      </tbody></table></div></div>
+
+      <form onSubmit={(event) => void saveSettings(event)} className="space-y-4 rounded-lg border bg-card p-4">
+        <div><h3 className="font-semibold">Request and collection rules</h3><p className="text-xs text-muted-foreground">School-level operational defaults.</p></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.allow_external_requesters} onChange={(event) => setSettings((current) => ({ ...current, allow_external_requesters: event.target.checked }))} /> Allow requests from visitors and external requesters</label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Default priority</span><select value={settings.default_priority} onChange={(event) => setSettings((current) => ({ ...current, default_priority: event.target.value }))} className="h-10 w-full max-w-xs rounded-md border bg-background px-3">{["low","normal","high","urgent"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.require_collection_before_completion} onChange={(event) => setSettings((current) => ({ ...current, require_collection_before_completion: event.target.checked }))} /> Require full service fee collection before completion</label>
+        <button disabled={!canUpdate || saving} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Save settings"}</button>
+      </form>
+    </>}
+  </section>;
+}
