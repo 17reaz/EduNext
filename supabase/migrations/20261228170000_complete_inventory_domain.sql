@@ -337,7 +337,7 @@ begin
   end loop;
   update inventory.purchases set status='received',received_at=now() where school_id=p_school_id and id=p_purchase_id;
 end;
-$$;
+$inventory_fn$;
 revoke all on function inventory.receive_purchase(uuid,uuid) from public, anon;
 grant execute on function inventory.receive_purchase(uuid,uuid) to authenticated;
 
@@ -363,7 +363,7 @@ begin
   update inventory.depreciation_entries set status='posted',posted_at=now(),posted_by=auth.uid()
     where school_id=p_school_id and id=p_entry_id;
 end;
-$$;
+$inventory_fn$;
 revoke all on function inventory.post_depreciation(uuid,uuid) from public, anon;
 grant execute on function inventory.post_depreciation(uuid,uuid) to authenticated;
 revoke update, delete on inventory.depreciation_entries from authenticated;
