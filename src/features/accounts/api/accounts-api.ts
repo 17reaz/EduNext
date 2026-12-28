@@ -128,9 +128,7 @@ export interface AccountStudent { id: string; student_code: string; first_name: 
 export interface AccountInvoice { id: string; invoice_number: string; student_id: string; total_amount: number; discount: number; status: string; }
 export interface FeeConcession { id: string; invoice_id: string; student_id: string; requested_amount: number; approved_amount: number | null; reason: string; status: string; review_note: string | null; created_at: string; }
 export async function listAccountStudents(schoolId: string): Promise<AccountStudent[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- people schema is not in generated database types yet.
-  const { data, error } = await (supabase as any).schema("people").from("students")
-    .select("id,student_code,first_name,last_name,status").eq("school_id",schoolId).order("first_name").limit(1000);
+  const { data, error } = await db().rpc("list_billing_students", { p_school_id: schoolId });
   if(error) throw error;
   return (data ?? []) as AccountStudent[];
 }
