@@ -60,5 +60,9 @@ begin
 end;
 $$;
 revoke execute on function admin_service.guard_approval_transition() from public,anon,authenticated;
+drop trigger if exists admin_service_approval_transition_guard on admin_service.requests;
+create trigger admin_service_approval_transition_guard
+before update of status,approval_status,approved_by,approved_at,approval_note on admin_service.requests
+for each row execute function admin_service.guard_approval_transition();
 
 commit;
