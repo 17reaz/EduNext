@@ -60,14 +60,14 @@ grant select,insert,update,delete on admission.approval_steps to authenticated;
 grant select on admission.approval_requests,admission.approval_actions to authenticated;
 drop policy if exists admission_approval_steps_read on admission.approval_steps;
 create policy admission_approval_steps_read on admission.approval_steps for select to authenticated
- using(private.has_school_permission(school_id,'admission.approvals.view') or private.has_school_permission(school_id,'admission.approvals.configure'));
+ using(private.has_school_permission(school_id,'admission.approvals.view') or private.has_school_permission(school_id,'admission.approvals.configure') or private.has_school_permission(school_id,'admission.manage.manage'));
 drop policy if exists admission_approval_steps_manage on admission.approval_steps;
 create policy admission_approval_steps_manage on admission.approval_steps for all to authenticated
- using(private.has_school_permission(school_id,'admission.approvals.configure'))
- with check(private.has_school_permission(school_id,'admission.approvals.configure'));
+ using(private.has_school_permission(school_id,'admission.approvals.configure') or private.has_school_permission(school_id,'admission.manage.manage'))
+ with check(private.has_school_permission(school_id,'admission.approvals.configure') or private.has_school_permission(school_id,'admission.manage.manage'));
 drop policy if exists admission_approval_requests_read on admission.approval_requests;
 create policy admission_approval_requests_read on admission.approval_requests for select to authenticated
- using(private.has_school_permission(school_id,'admission.approvals.view'));
+ using(private.has_school_permission(school_id,'admission.approvals.view') or private.has_school_permission(school_id,'admission.manage.manage'));
 drop policy if exists admission_approval_actions_read on admission.approval_actions;
 create policy admission_approval_actions_read on admission.approval_actions for select to authenticated
  using(private.has_school_permission(school_id,'admission.approvals.view'));
@@ -75,12 +75,12 @@ create policy admission_approval_actions_read on admission.approval_actions for 
 -- Default two-stage workflow for schools already configured for Admission.
 insert into admission.approval_steps(school_id,step_order,step_name,permission_key)
 select ss.school_id,1,'Admission Officer Review','admission.approvals.first_review'
-from (select distinct school_id from admission.applicants) ss
+from (select school_id from admission.school_settings union select distinct school_id from admission.applicants) ss
 where not exists(select 1 from admission.approval_steps x where x.school_id=ss.school_id)
 on conflict(school_id,step_order) do nothing;
 insert into admission.approval_steps(school_id,step_order,step_name,permission_key)
 select ss.school_id,2,'Principal Final Approval','admission.approvals.final_approval'
-from (select distinct school_id from admission.applicants) ss
+from (select school_id from admission.school_settings union select distinct school_id from admission.applicants) ss
 where not exists(select 1 from admission.approval_steps x where x.school_id=ss.school_id and x.step_order=2)
 on conflict(school_id,step_order) do nothing;
 
@@ -143,7 +143,7 @@ begin
  if not found or v_req.status<>'pending' then raise exception 'Active approval request not found.'; end if;
  select * into v_step from admission.approval_steps where school_id=p_school_id and step_order=v_req.current_step and is_required;
  if not found then raise exception 'The current approval stage is not configured.'; end if;
- if not private.has_school_permission(p_school_id,v_step.permission_key) then
+ if not (private.has_school_permission(p_school_id,v_step.permission_key) or private.has_school_permission(p_school_id,'admission.manage.manage')) then
    raise exception 'You do not have permission to complete this approval stage.';
  end if;
  insert into admission.approval_actions(school_id,request_id,step_order,step_name,action,comment,acted_by)
