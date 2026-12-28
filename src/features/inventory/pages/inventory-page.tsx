@@ -25,7 +25,7 @@ function SelectField({ label, value, onChange, options, required = false }: {
 function TextAreaField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return <label className="block space-y-1.5 text-sm sm:col-span-2"><span className="font-medium">{label}</span><textarea rows={2} value={value} onChange={e => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>;
 }
-function Panel({ title, children, action }: { title: string; children: ReactNode; action?: React.ReactNode }) {
+function Panel({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return <section className="rounded-xl border bg-card"><div className="flex items-center justify-between gap-3 border-b px-4 py-3"><h3 className="text-sm font-semibold">{title}</h3>{action}</div><div className="p-4">{children}</div></section>;
 }
 function Empty({ children = "No records found." }: { children?: string }) {
