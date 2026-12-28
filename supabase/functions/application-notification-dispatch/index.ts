@@ -46,12 +46,12 @@ Deno.serve(async (request:Request) => {
     let queued=0;
     for(const item of deduped){
       const dedupeKey=event+":"+status+":"+item.channel+":"+item.recipient.toLowerCase();
-      const {error}=await admin.from("application_notification_logs").upsert({
+      const {error}=await admin.from("application_notification_logs").insert({
         school_id:context.school_id,submission_id:submissionId,event_type:event,channel:item.channel,recipient:item.recipient,
         status:"queued",subject,message_body:message,idempotency_key:"app-notif-"+crypto.randomUUID(),dedupe_key:dedupeKey,
-      },{onConflict:"school_id,submission_id,event_type,channel,recipient,dedupe_key",ignoreDuplicates:true});
-      if(error)throw error;
-      queued+=1;
+      });
+      if(error&&error.code!=="23505")throw error;
+      if(!error)queued+=1;
     }
     return json({success:true,queued,message:"Notification requests are queued. A school administrator can send them using the school's email and SMS permissions and balances."});
   }catch(error){
