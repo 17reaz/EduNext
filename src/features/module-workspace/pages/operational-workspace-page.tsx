@@ -22,7 +22,7 @@ type PageDefinition = { label: string; fields: Field[]; report?: boolean; audit?
 
 const text = (key: string, label: string, required = false): Field => ({ key, label, required });
 const date = (key: string, label: string): Field => ({ key, label, type: "date" });
-const number = (key: string, label: string): Field => ({ key, label, type: "number" });
+const number = (key: string, label: string, required = false): Field => ({ key, label, type: "number", required });
 const email = (key: string, label: string): Field => ({ key, label, type: "email" });
 const textarea = (key: string, label: string): Field => ({ key, label, type: "textarea" });
 const select = (key: string, label: string, options: string[]): Field => ({ key, label, type: "select", options });
