@@ -53,3 +53,12 @@ Turn the existing Admin Service navigation entries into operational school-scope
 - Security: approval fields can only transition through the approval RPC; request creation cannot self-mark a request approved; approval history is append-only and SLA acknowledgement is column-restricted.
 - Validation: CI runs typecheck, lint and production build; SQL guardrail tests cover RLS, RPC privileges, trigger protections and relational integrity.
 - Remaining acceptance: verify the complete workflow with a real school user/staff set and confirm the project's pg_cron job status after the production migration.
+
+
+## Production verification (28 Dec 2026)
+- All six Admin Service workflow migrations are recorded in the production Supabase migration history.
+- `pg_cron` 1.6.4 is installed and the active `admin-service-sla-alerts` job is scheduled hourly.
+- RLS is enabled on approval history and SLA alerts; approval decisions and staff lookup RPCs are permission checked.
+- Direct approval-history insertion, direct SLA-alert insertion, and mutation of SLA recipients are denied to authenticated users.
+- Supabase advisor review found the duplicate request policies and missing Admin Service foreign-key indexes; the follow-up migration removed the duplicates and added the indexes. Remaining SECURITY DEFINER notices relate to the intentionally authenticated, permission-checked RPCs; unused-index notices are expected before production traffic exercises the new paths.
+- End-to-end UI acceptance with a real school staff account and verification of the first scheduled SLA run remain outstanding.
