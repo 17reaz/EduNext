@@ -102,8 +102,8 @@ begin
  'full_name',v_s.full_name,'email',v_s.email,'phone',v_s.phone,'status',case when v_s.admission_applicant_id is not null then (select a.status from admission.applicants a where a.id=v_s.admission_applicant_id and a.school_id=v_s.school_id) else v_s.status end,
  'notification_email',v_cfg.notification_email,'notification_phone',v_cfg.notification_phone,'school_name',(select s.name from core.schools s where s.id=v_s.school_id));
 end; $function$;
-revoke all on function public.get_application_notification_context(uuid,text) from public;
-grant execute on function public.get_application_notification_context(uuid,text) to anon,authenticated;
+revoke all on function public.get_application_notification_context(uuid,text) from public,anon;
+grant execute on function public.get_application_notification_context(uuid,text) to authenticated,service_role;
 
 alter table alumni.records add column if not exists batch_name text;
 alter table alumni.records add column if not exists current_occupation text;
