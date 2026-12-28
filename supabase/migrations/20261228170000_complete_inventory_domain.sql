@@ -308,8 +308,8 @@ create trigger inventory_purchase_lines_total after insert or update or delete o
 for each row execute function inventory.refresh_purchase_total();
 
 create or replace function inventory.receive_purchase(p_school_id uuid,p_purchase_id uuid)
-returns void language plpgsql security invoker set search_path = ''
-as $$
+returns void language plpgsql security definer set search_path = ''
+as $
 declare v_purchase inventory.purchases%rowtype; v_line record; v_balance numeric; v_old_cost numeric;
 begin
   if auth.uid() is null
@@ -367,7 +367,25 @@ $$;
 revoke all on function inventory.post_depreciation(uuid,uuid) from public, anon;
 grant execute on function inventory.post_depreciation(uuid,uuid) to authenticated;
 revoke update, delete on inventory.depreciation_entries from authenticated;
-revoke update (accumulated_depreciation) on inventory.fixed_assets from authenticated;
+revoke update on inventory.fixed_assets from authenticated;
+grant update (asset_code,name,category,serial_number,purchase_date,purchase_cost,salvage_value,useful_life_months,depreciation_method,status,location,notes,updated_at)
+  on inventory.fixed_assets to authenticated;
+
+create or replace function inventory.guard_depreciation_entry()
+returns trigger language plpgsql security invoker set search_path = ''
+as $
+begin
+  if tg_op='INSERT' and (new.status<>'calculated' or new.posted_at is not null or new.posted_by is not null) then
+    raise exception 'Depreciation entries must be created in calculated status' using errcode='23514';
+  end if;
+  if tg_op<>'INSERT' then raise exception 'Depreciation entries are immutable; posting is handled by the approved workflow' using errcode='55000'; end if;
+  return new;
+end;
+$;
+revoke all on function inventory.guard_depreciation_entry() from public,anon,authenticated;
+drop trigger if exists inventory_depreciation_entry_guard on inventory.depreciation_entries;
+create trigger inventory_depreciation_entry_guard before insert or update or delete on inventory.depreciation_entries
+for each row execute function inventory.guard_depreciation_entry();
 
 -- Create granular permissions and copy existing item-view role assignments (no hardcoded role names).
 with pages(table_name) as (values
