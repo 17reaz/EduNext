@@ -25,7 +25,7 @@ alter table inventory.stock_movements drop constraint if exists stock_movements_
 alter table inventory.stock_movements add constraint stock_movements_quantity_check
   check (quantity <> 0);
 create index if not exists inventory_stock_movements_item_date_idx
-  on inventory.stock_movements (school_id, item_id, movement_date desc, created_at desc);
+  on inventory.stock_movements (school_id, item_id, movement_date desc);
 
 create table if not exists inventory.suppliers (
   id uuid primary key default gen_random_uuid(),
