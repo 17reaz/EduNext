@@ -87,7 +87,7 @@ const moduleProgress: Record<string, {
     progress: 82, status: "In progress", batch: 4,
     summary: "Library now has a dedicated school-scoped catalogue, physical copy register, borrower directory linked to existing students, atomic issue/return/renewal workflows, overdue tracking, circulation reports and configurable loan policies. NCTB remains a separate public textbook browser.",
     delivered: ["Dedicated Library page dispatcher; NCTB route and PDF browser preserved", "Book catalogue with ISBN validation, metadata, archive lifecycle and physical accession copy management", "Browse Books search, category filtering and real availability counts", "Borrower directory sourced from existing school student identities; no duplicate patron identity table", "Atomic issue workflow with copy row locking, active-student validation, loan limits and due-date checks", "Atomic return workflow with configurable grace period and fine snapshot; no automatic Accounts posting", "Renewal workflow with per-school renewal limits", "Overdue tracking derived from active loan due dates", "Inventory/circulation CSV export and live report summaries", "School-specific loan period, maximum active loans, renewal limit and fine settings", "Permission-aware RLS and narrow security-definer borrower/circulation RPCs"],
-    next: "Apply the forward-only Library migrations in the target Supabase project, run database/RLS concurrency tests and verify all page permissions with real Owner/Admin/Librarian/Staff accounts.",
+    next: "Run database/RLS and concurrent issue/return tests, verify all page permissions with real Owner/Admin/Librarian/Staff accounts, and reconcile repository migration filenames with the applied Supabase migration history.",
   },
   transport: {
     progress: 15, status: "Foundation", batch: 4,
@@ -256,8 +256,8 @@ export default function DevelopmentPage() {
           <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">Release blocked · not production-ready</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">GitHub CI</p><p className="mt-2 text-lg font-semibold">Running</p><p className="mt-1 text-xs text-muted-foreground">Security hardening commit is undergoing build, Vitest and ESLint.</p></article>
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Supabase migrations</p><p className="mt-2 text-lg font-semibold">Library + security applied</p><p className="mt-1 text-xs text-muted-foreground">RLS and direct loan-write restrictions verified in the connected project.</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">GitHub CI</p><p className="mt-2 text-lg font-semibold">Passed · latest main commit</p><p className="mt-1 text-xs text-muted-foreground">Latest docs commit CI passed. The earlier security/app-source run was cancelled; rerun full CI after the next source change.</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Supabase migrations</p><p className="mt-2 text-lg font-semibold">Migrations applied · verified</p><p className="mt-1 text-xs text-muted-foreground">Connected project records Library and production security migrations; live table/RLS checks were returned. Repository version reconciliation remains.</p></article>
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Vercel production</p><p className="mt-2 text-lg font-semibold">Unverified</p><p className="mt-1 text-xs text-muted-foreground">GitHub deployment check is rate-limited; no linked Vercel project was returned by the connected account.</p></article>
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Tenant/browser acceptance</p><p className="mt-2 text-lg font-semibold">Pending</p><p className="mt-1 text-xs text-muted-foreground">Separate school users and role-based end-to-end flows still require verification.</p></article>
         </div>
@@ -266,11 +266,24 @@ export default function DevelopmentPage() {
           <ul className="mt-2 space-y-1.5 pl-5 text-xs leading-5 text-muted-foreground">
             <li className="list-disc">Replace the 19 prototype workspace pages with dedicated domain tables and lifecycle workflows; complete domain acceptance for the 3 generic table CRUD pages.</li>
             <li className="list-disc">Run two-school tenant-isolation and role/permission browser tests, including direct RPC authorization checks.</li>
-            <li className="list-disc">Review remaining SECURITY DEFINER RPC grants and enable leaked-password protection in Supabase Auth.</li>
-            <li className="list-disc">Reconcile repository migration filenames with the connected database migration history before the next CLI migration push.</li>
+            <li className="list-disc">Audit 76 authenticated-callable SECURITY DEFINER functions and 5 intentionally public SECURITY DEFINER endpoints for in-function authorization, tenant scope, validation and abuse controls; enable leaked-password protection in Supabase Auth.</li>
+            <li className="list-disc">Reconcile repository migration filenames with the connected database migration history before the next CLI migration push; do not replay already-applied migrations.</li>
             <li className="list-disc">Restore Vercel deployment checks after the build-rate limit, verify the production domain and run post-deploy smoke tests.</li>
+            <li className="list-disc">Resolve/review database advisor findings: 126 unindexed foreign keys, 8 RLS auth-initplan warnings, 32 multiple-permissive-policy warnings and 1 duplicate index; assess 47 unused-index notices before changing indexes.</li>
+            <li className="list-disc">Review 13 RLS-enabled tables with no policies (including internal identity/platform/queue tables) and confirm they are not unintentionally exposed through the API.</li>
             <li className="list-disc">Verify backup retention, off-site backup and a restore drill, plus production error monitoring and incident alerts.</li>
           </ul>
+        </div>
+        <div className="rounded-lg border bg-card p-4">
+          <h3 className="text-sm font-semibold">Live database advisor snapshot · 28 Dec 2026</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Connected Supabase project audit. Advisor counts are review items, not all confirmed vulnerabilities.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-md bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">76</p><p className="text-xs text-muted-foreground">Authenticated-callable SECURITY DEFINER functions</p></div>
+            <div className="rounded-md bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">5</p><p className="text-xs text-muted-foreground">Anonymous-callable SECURITY DEFINER endpoints</p></div>
+            <div className="rounded-md bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">126</p><p className="text-xs text-muted-foreground">Foreign keys without covering indexes</p></div>
+            <div className="rounded-md bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">32</p><p className="text-xs text-muted-foreground">Multiple permissive RLS policy warnings</p></div>
+          </div>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Also reported: 8 RLS auth-initplan warnings, 1 duplicate index, 47 unused-index notices, 13 RLS-enabled tables without policies, and leaked-password protection disabled. The no-policy findings include internal/system tables and require exposure review rather than blanket policy creation.</p>
         </div>
       </section>
 
@@ -369,7 +382,7 @@ export default function DevelopmentPage() {
       <section className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold">Placeholder & generic page audit</h2>
-          <p className="mt-1 text-sm text-muted-foreground">The menu has pages that look complete but are still shared generic CRUD screens or prototype workspaces. These are separated here so progress is not overstated.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Source routing and live Supabase advisor checks were re-audited. Generic CRUD and prototype destinations are counted separately from dedicated domain workflows.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">3</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
@@ -406,7 +419,7 @@ export default function DevelopmentPage() {
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
         <span>Progress percentages are source-audit estimates based on implemented workflows, database enforcement, permissions and remaining acceptance work—not usage telemetry. Generic CRUD and prototype pages are listed separately and are not counted as complete domain workflows.</span>
-        <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" />Last audited: 28 Dec 2026</span>
+        <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" />Last audited: 28 Dec 2026 · main fae25e9</span>
       </footer>
     </div>
   );
