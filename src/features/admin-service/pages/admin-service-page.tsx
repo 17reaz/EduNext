@@ -95,17 +95,27 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     setError("");
     const { data: authData } = await supabase.auth.getUser();
     setCurrentUserId(authData.user?.id ?? null);
-    await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
+    if (canViewRequestDetails) await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
     const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult, requestLabelResult] = await Promise.all([
-      db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name"),
+      canViewRequestDetails
+        ? db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name")
+        : Promise.resolve({ data: [], error: null }),
       canViewRequestDetails
         ? db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to,approver_id,approval_status,approved_by,approved_at,approval_note").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500)
         : Promise.resolve({ data: [], error: null }),
       db.from("collections").select("id,request_id,receipt_no,amount,payment_method,transaction_reference,status,collected_at,reversal_reason").eq("school_id", schoolId).order("collected_at", { ascending: false }).limit(500),
-      db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000),
-      db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle(),
-      supabase.rpc("get_admin_service_staff", { p_school_id: schoolId }),
-      db.from("sla_alerts").select("id,request_id,alert_type,due_date,acknowledged_at").eq("school_id", schoolId).is("acknowledged_at", null).order("due_date").limit(100),
+      canViewRequestDetails
+        ? db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000)
+        : Promise.resolve({ data: [], error: null }),
+      canViewRequestDetails || permissionKeys.includes("admin-service.settings.view")
+        ? db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      canViewRequestDetails
+        ? supabase.rpc("get_admin_service_staff", { p_school_id: schoolId })
+        : Promise.resolve({ data: [], error: null }),
+      canViewRequestDetails
+        ? db.from("sla_alerts").select("id,request_id,alert_type,due_date,acknowledged_at").eq("school_id", schoolId).is("acknowledged_at", null).order("due_date").limit(100)
+        : Promise.resolve({ data: [], error: null }),
       !canViewRequestDetails && permissionKeys.includes("admin-service.collections.view") && pageSlug === "collections"
         ? supabase.rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
         : Promise.resolve({ data: [], error: null }),
