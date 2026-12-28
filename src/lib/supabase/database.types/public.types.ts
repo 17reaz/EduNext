@@ -1,9 +1,230 @@
-// Generated Supabase schema types. Keep schema definitions separated by database schema.
+// Generated from the connected Supabase project. Keep in sync with migrations.
 import type { Json } from "./json.types"
 export type { Json }
 
 export type PublicSchema = {
     Tables: {
+      application_documents: {
+        Row: {
+          document_type: string
+          file_name: string
+          id: string
+          mime_type: string
+          school_id: string
+          size_bytes: number
+          storage_path: string
+          submission_id: string
+          uploaded_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          document_type: string
+          file_name: string
+          id?: string
+          mime_type: string
+          school_id: string
+          size_bytes: number
+          storage_path: string
+          submission_id: string
+          uploaded_at?: string
+        }
+        Update: {
+          document_type?: string
+          file_name?: string
+          id?: string
+          mime_type?: string
+          school_id?: string
+          size_bytes?: number
+          storage_path?: string
+          submission_id?: string
+          uploaded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_documents_school_id_submission_id_fkey"
+            columns: ["school_id", "submission_id"]
+            isOneToOne: false
+            referencedRelation: "application_submissions"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      application_notification_logs: {
+        Row: {
+          channel: string
+          created_at: string
+          dedupe_key: string | null
+          error_message: string | null
+          event_type: string
+          id: string
+          idempotency_key: string | null
+          message_body: string | null
+          provider_message_id: string | null
+          recipient: string
+          school_id: string
+          status: string
+          subject: string | null
+          submission_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          created_at?: string
+          dedupe_key?: string | null
+          error_message?: string | null
+          event_type: string
+          id?: string
+          idempotency_key?: string | null
+          message_body?: string | null
+          provider_message_id?: string | null
+          recipient: string
+          school_id: string
+          status: string
+          subject?: string | null
+          submission_id: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          dedupe_key?: string | null
+          error_message?: string | null
+          event_type?: string
+          id?: string
+          idempotency_key?: string | null
+          message_body?: string | null
+          provider_message_id?: string | null
+          recipient?: string
+          school_id?: string
+          status?: string
+          subject?: string | null
+          submission_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_notification_logs_school_id_submission_id_fkey"
+            columns: ["school_id", "submission_id"]
+            isOneToOne: false
+            referencedRelation: "application_submissions"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      application_portal_settings: {
+        Row: {
+          allowed_document_types: string[]
+          alumni_enabled: boolean
+          form_fields: NonNullable<Json>
+          instructions: string | null
+          is_published: boolean
+          max_documents_per_application: number
+          notification_email: string | null
+          notification_phone: string | null
+          school_id: string
+          staff_enabled: boolean
+          student_enabled: boolean
+          teacher_enabled: boolean
+          updated_at: string
+          updated_by: string | null
+          welcome_message: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allowed_document_types?: string[]
+          alumni_enabled?: boolean
+          form_fields?: NonNullable<Json>
+          instructions?: string | null
+          is_published?: boolean
+          max_documents_per_application?: number
+          notification_email?: string | null
+          notification_phone?: string | null
+          school_id: string
+          staff_enabled?: boolean
+          student_enabled?: boolean
+          teacher_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          welcome_message?: string | null
+        }
+        Update: {
+          allowed_document_types?: string[]
+          alumni_enabled?: boolean
+          form_fields?: NonNullable<Json>
+          instructions?: string | null
+          is_published?: boolean
+          max_documents_per_application?: number
+          notification_email?: string | null
+          notification_phone?: string | null
+          school_id?: string
+          staff_enabled?: boolean
+          student_enabled?: boolean
+          teacher_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          welcome_message?: string | null
+        }
+        Relationships: []
+      }
+      application_submissions: {
+        Row: {
+          admission_applicant_id: string | null
+          application_no: string
+          application_type: string
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          payload: NonNullable<Json>
+          phone: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string
+          status: string
+          updated_at: string
+          upload_token_expires_at: string | null
+          upload_token_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admission_applicant_id?: string | null
+          application_no: string
+          application_type: string
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          payload?: NonNullable<Json>
+          phone?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id: string
+          status?: string
+          updated_at?: string
+          upload_token_expires_at?: string | null
+          upload_token_hash?: string | null
+        }
+        Update: {
+          admission_applicant_id?: string | null
+          application_no?: string
+          application_type?: string
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          payload?: NonNullable<Json>
+          phone?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string
+          status?: string
+          updated_at?: string
+          upload_token_expires_at?: string | null
+          upload_token_hash?: string | null
+        }
+        Relationships: []
+      }
       cache: {
         Row: {
           expiration: string
@@ -813,6 +1034,119 @@ export type PublicSchema = {
         }
         Relationships: []
       }
+      support_articles: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          id: string
+          is_published: boolean
+          school_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          category?: string
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          school_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          school_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      support_ticket_messages: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          is_staff: boolean
+          school_id: string
+          ticket_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string
+          body: string
+          created_at?: string
+          id?: string
+          is_staff?: boolean
+          school_id: string
+          ticket_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          is_staff?: boolean
+          school_id?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_school_id_ticket_id_fkey"
+            columns: ["school_id", "ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["school_id", "id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          priority: string
+          requester_id: string
+          requester_name: string | null
+          school_id: string
+          status: string
+          subject: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          id?: string
+          priority?: string
+          requester_id?: string
+          requester_name?: string | null
+          school_id: string
+          status?: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          priority?: string
+          requester_id?: string
+          requester_name?: string | null
+          school_id?: string
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       users: {
         Row: {
           created_at: string | null
@@ -900,6 +1234,37 @@ export type PublicSchema = {
         Args: { p_role_id: string; p_school_id: string }
         Returns: undefined
       }
+      delete_student_document: {
+        Args: {
+          p_document_id: string
+          p_school_id: string
+          p_student_id: string
+        }
+        Returns: undefined
+      }
+      get_admin_service_collection_request_labels: {
+        Args: { p_school_id: string }
+        Returns: {
+          fee_amount: number
+          id: string
+          request_no: string
+          requester_name: string
+          title: string
+        }[]
+      }
+      get_admin_service_staff: {
+        Args: { p_school_id: string }
+        Returns: {
+          designation: string
+          employee_code: string
+          full_name: string
+          user_id: string
+        }[]
+      }
+      get_application_notification_context: {
+        Args: { p_submission_id: string; p_upload_token?: string }
+        Returns: Json
+      }
       get_hr_overview: { Args: { p_school_id: string }; Returns: Json }
       get_invitable_school_roles: {
         Args: { p_school_id: string }
@@ -925,6 +1290,11 @@ export type PublicSchema = {
           school_status: string
           slug: string
         }[]
+      }
+      get_public_alumni_hub: { Args: { p_school_slug: string }; Returns: Json }
+      get_public_application_portal: {
+        Args: { p_school_slug: string }
+        Returns: Json
       }
       get_school_dashboard_stats: {
         Args: { p_school_id: string }
@@ -973,12 +1343,13 @@ export type PublicSchema = {
           status: string
         }[]
       }
-      get_admin_service_staff: {
+      get_school_staff_directory: {
         Args: { p_school_id: string }
         Returns: {
-          designation: string | null
+          designation: string
           employee_code: string
           full_name: string
+          id: string
           user_id: string
         }[]
       }
@@ -1009,10 +1380,6 @@ export type PublicSchema = {
           student_code: string
         }[]
       }
-      delete_student_document: {
-        Args: { p_document_id: string; p_school_id: string; p_student_id: string }
-        Returns: undefined
-      }
       is_edunext_platform_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -1039,6 +1406,10 @@ export type PublicSchema = {
             }
             Returns: string
           }
+      register_public_alumni_event: {
+        Args: { p_event_slug: string; p_payload: Json; p_school_slug: string }
+        Returns: Json
+      }
       register_student_document: {
         Args: {
           p_document_type: string
@@ -1050,6 +1421,24 @@ export type PublicSchema = {
           p_student_id: string
         }
         Returns: string
+      }
+      review_public_application: {
+        Args: {
+          p_review_note?: string
+          p_school_id: string
+          p_status: string
+          p_submission_id: string
+        }
+        Returns: undefined
+      }
+      review_student_profile_update_request: {
+        Args: {
+          p_decision: string
+          p_request_id: string
+          p_review_note?: string
+          p_school_id: string
+        }
+        Returns: undefined
       }
       revoke_school_invitation: {
         Args: { p_invitation_id: string }
@@ -1071,6 +1460,15 @@ export type PublicSchema = {
           p_profile: Json
           p_school_id: string
           p_student_id: string
+        }
+        Returns: string
+      }
+      send_staff_message: {
+        Args: {
+          p_body: string
+          p_recipient_user_id: string
+          p_school_id: string
+          p_subject: string
         }
         Returns: string
       }
@@ -1124,6 +1522,27 @@ export type PublicSchema = {
           p_provider_response?: string
         }
         Returns: undefined
+      }
+      submit_public_application: {
+        Args: {
+          p_application_type: string
+          p_honeypot?: string
+          p_payload: Json
+          p_school_slug: string
+        }
+        Returns: Json
+      }
+      track_public_application: {
+        Args: {
+          p_application_no: string
+          p_contact: string
+          p_school_slug: string
+        }
+        Returns: Json
+      }
+      validate_public_application_upload: {
+        Args: { p_submission_id: string; p_upload_token: string }
+        Returns: Json
       }
     }
     Enums: {

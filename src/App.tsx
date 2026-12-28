@@ -13,6 +13,8 @@ import LandingPage from "@/pages/landing-page";
 import PlatformBillingPage from "@/features/billing/pages/platform-billing-page";
 import SmsRechargeAdminPage from "@/features/sms/pages/sms-recharge-admin-page";
 import AcceptInvitationPage from "@/pages/accept-invitation-page";
+import { PublicApplicationPage, PublicApplicationStatusPage } from "@/features/applications/pages/application-portal-page";
+import { PublicAlumniHubPage } from "@/features/alumni/pages/alumni-page";
 
 interface School {
   id: string;
@@ -166,6 +168,9 @@ function AppRoutes() {
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      <Route path="/apply/:schoolSlug/:type?" element={<PublicApplicationPage />} />
+      <Route path="/application-status/:schoolSlug" element={<PublicApplicationStatusPage />} />
+      <Route path="/alumni/:schoolSlug" element={<PublicAlumniHubPage />} />
       <Route path="/school" element={<PortalComingSoon title="Parent & Student Portal" description="A dedicated portal for parents and students to access school information." />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/admin" element={<PlatformBillingPage />} />
