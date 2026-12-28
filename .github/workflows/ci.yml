@@ -35,5 +35,8 @@ jobs:
       - name: Run Bun build
         run: bun run build
 
+      - name: Run Vitest
+        run: bun run test
+
       - name: Run ESLint
         run: bun run lint

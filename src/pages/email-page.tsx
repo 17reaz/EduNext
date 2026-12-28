@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock3, Mail, RefreshCw, Send, ShieldCheck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 
@@ -29,6 +29,7 @@ export default function EmailPage({ schoolId }: EmailPageProps) {
   const [loadingLogs, setLoadingLogs] = useState(true);
   const [logs, setLogs] = useState<EmailLog[]>([]);
   const [result, setResult] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const requestKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const loadLogs = useCallback(async () => {
     if (!schoolId) return;
@@ -92,13 +93,18 @@ export default function EmailPage({ schoolId }: EmailPageProps) {
 
     setSending(true);
     try {
+      const emailPayload = {
+        school_id: schoolId,
+        to: normalizedRecipient,
+        subject: subject.trim(),
+        text: message.trim(),
+      };
+      const fingerprint = JSON.stringify(emailPayload);
+      if (requestKeyRef.current?.fingerprint !== fingerprint) {
+        requestKeyRef.current = { fingerprint, key: crypto.randomUUID() };
+      }
       const { data, error } = await supabase.functions.invoke("send-email", {
-        body: {
-          school_id: schoolId,
-          to: normalizedRecipient,
-          subject: subject.trim(),
-          text: message.trim(),
-        },
+        body: { ...emailPayload, idempotency_key: requestKeyRef.current.key },
       });
 
       if (error) throw new Error(error.message);
@@ -108,6 +114,7 @@ export default function EmailPage({ schoolId }: EmailPageProps) {
       setRecipient("");
       setSubject("");
       setMessage("");
+      requestKeyRef.current = null;
       await loadLogs();
     } catch (error) {
       setResult({
