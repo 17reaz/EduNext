@@ -54,6 +54,7 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
     }catch(e){setError(e instanceof Error?e.message:"Unable to load accounting workspace.");}
     finally{setLoading(false);}
   },[schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes this workspace with Supabase.
   useEffect(()=>{void load();},[load]);
 
   const posted=useMemo(()=>entries.filter(e=>e.status==="posted"),[entries]);
