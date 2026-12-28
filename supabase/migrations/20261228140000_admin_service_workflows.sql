@@ -44,7 +44,7 @@ create table if not exists admin_service.service_catalogue (
 alter table admin_service.requests
   add constraint admin_service_requests_service_fk
   foreign key (school_id,service_id)
-  references admin_service.service_catalogue(school_id,id) on delete set null;
+  references admin_service.service_catalogue(school_id,id) on delete set null (service_id);
 
 create table if not exists admin_service.collections (
   id uuid primary key default gen_random_uuid(),
