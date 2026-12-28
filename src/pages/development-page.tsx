@@ -126,10 +126,10 @@ const moduleProgress: Record<string, {
     next: "Complete templates, newsletters, audience groups, scheduled campaigns and delivery analytics.",
   },
   "acl-system": {
-    progress: 50, status: "In progress", batch: 6,
-    summary: "User and role management foundations exist; the wider platform administration workspace is incomplete. RBAC activation remains separate.",
-    delivered: ["School user management and invitations", "Invitation field-length validation and safe provisioning behavior", "Dynamic role and permission catalogue foundations", "SaaS subscription/billing and selected system controls"],
-    next: "Complete audit trail, institution controls, print templates, payment gateways, attendance connections, alerts, announcements and bank logs.",
+    progress: 90, status: "In progress", batch: 6,
+    summary: "School-scoped RBAC and core system administration workflows are connected to dedicated tables, permission-aware navigation and audit logging. Provider/device adapters and delivery/rendering integrations remain dependent on credentials and acceptance.",
+    delivered: ["Dynamic school roles, granular permission catalog and enforced page-level navigation", "Multi-role member assignment with permission-subset validation and protected Owner role", "School user directory, secure invitations and invitation history", "Tenant-scoped institution profile management", "Read-only audit trail combining system and workspace events", "Dedicated RLS-protected print template, payment gateway, attendance connection, critical alert and feature announcement records", "Bank statement log integration with the Accounts reconciliation ledger", "SaaS subscription and billing workspace"],
+    next: "Complete provider-specific payment adapters and server-side secret provisioning, attendance device sync, template rendering/preview, announcement delivery, alert escalation and real-school end-to-end acceptance.",
   },
   "help-support": {
     progress: 60, status: "In progress", batch: 6,
@@ -152,26 +152,24 @@ const pageAuditGroups = [
   {
     id: "table-crud",
     title: "Generic table CRUD — real tables and typed forms, business workflows incomplete",
-    count: 3,
+    count: 9,
     tone: "amber" as const,
-    description: "These pages now use typed forms and school-scoped real tables. They still need complete domain lifecycle rules, relationship-aware reporting and end-to-end operational acceptance.",
-    recommendation: "Keep a visible “Generic CRUD · Incomplete” label. Complete domain-specific lifecycle actions, status transitions, relationship validation, audit evidence and operational reports before counting these as finished.",
+    description: "These pages use typed forms over dedicated school-scoped tables. Domain-specific integrations, rendering, relationship-aware reporting and full operational acceptance remain outstanding.",
+    recommendation: "Keep a visible “Generic CRUD · Incomplete” label. Complete domain lifecycle actions, provider/device integration and operational reports before counting these as finished.",
     modules: [
-      
       { name: "Transport", pages: ["Routes & Stops", "Fleet Vehicles"] },
       { name: "Material Distribution", pages: ["Distribution"] },
+      { name: "ACL & System", pages: ["Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
     ],
   },
   {
     id: "workspace-prototype",
     title: "Generic workspace / prototype — not a complete domain module",
-    count: 19,
+    count: 11,
     tone: "amber" as const,
-    description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a generic record here does not mean its real domain workflow is complete.",
-    recommendation: "Keep a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they have dedicated domain tables, permissions, validation and workflow transitions.",
+    description: "These pages still use the shared module_workspace_records/settings store with generic fields. A page opening and saving a generic record does not mean its real domain workflow is complete.",
+    recommendation: "Keep a “Prototype · Workflow pending” label in the Development list. Complete dedicated domain tables, permissions, validation and lifecycle transitions before counting these as finished.",
     modules: [
-      { name: "ACL & System", pages: ["Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
-      
       { name: "Transport", pages: ["Fuel", "Maintenance", "Reports", "Settings"] },
       { name: "Communications", pages: ["Templates", "Newsletters", "Settings"] },
       { name: "Material Distribution", pages: ["Reports", "Settings"] },
