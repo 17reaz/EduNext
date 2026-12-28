@@ -5,6 +5,7 @@ import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { supabase } from "@/lib/supabase/client";
 
 type Row = { id: string; created_at: string; status: string; requested_credits?: number; amount_bdt?: number; payment_method?: string; recipient?: string; message?: string; sms_units?: number; provider_response?: string | null };
+type QueryResult<T> = { data: T | null; error: { message: string } | null };
 const field = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 const date = (s: string) => new Date(s).toLocaleString("en-BD", { dateStyle: "medium", timeStyle: "short" });
 const money = (n: number) => new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" }).format(n);
