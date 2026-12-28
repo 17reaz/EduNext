@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, CheckCircle2, GraduationCap, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
@@ -13,6 +13,8 @@ type Portal = {
   classes: { id: string; name: string }[];
 };
 type Submission = { id: string; application_no: string; application_type: AppType; full_name: string; email: string | null; phone: string | null; status: string; payload: Record<string, unknown>; review_note: string | null; created_at: string };
+type DocumentRow = Pick<Tables<"application_documents">,"id"|"submission_id"|"file_name"|"document_type"|"size_bytes"|"storage_path">;
+type NotificationRow = Pick<Tables<"application_notification_logs">,"id"|"submission_id"|"channel"|"recipient"|"status"|"subject"|"message_body"|"idempotency_key"|"error_message"|"created_at">;
 
 const types: { id: AppType; title: string; description: string }[] = [
   { id: "student", title: "Student admission", description: "Apply for admission to a class." },
@@ -123,7 +125,7 @@ export default function ApplicationManagementPage({ schoolId, pageSlug }: { scho
     allowed_document_types:string[]; updated_at:string; updated_by:string|null; [key:string]:unknown;
   };
   const [settings, setSettings] = useState<PortalSettings>({ is_published:false,student_enabled:true,teacher_enabled:true,staff_enabled:true,alumni_enabled:true,welcome_message:"",instructions:"",form_fields:{},notification_email:null,notification_phone:null,max_documents_per_application:8,allowed_document_types:["cv","certificate","photo","other"],updated_at:new Date().toISOString(),updated_by:null });
-  const [rows, setRows] = useState<Submission[]>([]); const [documents, setDocuments] = useState<Record<string, Tables<"application_documents">[]>>({}); const [notificationLogs, setNotificationLogs] = useState<Record<string, Tables<"application_notification_logs">[]>>({}); const [schoolSlug, setSchoolSlug] = useState(""); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [notes, setNotes] = useState<Record<string,string>>({});
+  const [rows, setRows] = useState<Submission[]>([]); const [documents, setDocuments] = useState<Record<string, DocumentRow[]>>({}); const [notificationLogs, setNotificationLogs] = useState<Record<string, NotificationRow[]>>({}); const [schoolSlug, setSchoolSlug] = useState(""); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [notes, setNotes] = useState<Record<string,string>>({});
   const load = useCallback(async () => {
     setLoading(true); setError("");
     const [s,a,school,docs,logs] = await Promise.all([
@@ -136,8 +138,8 @@ export default function ApplicationManagementPage({ schoolId, pageSlug }: { scho
     if(s.error)setError(s.error.message);else if(s.data)setSettings({...s.data,form_fields:(s.data.form_fields??{}) as Record<string,unknown>});
     if(school.data)setSchoolSlug(school.data.slug??"");
     if(a.error)setError(a.error.message);else setRows((a.data??[]) as Submission[]);
-    setDocuments((docs.data??[]).reduce<Record<string,Tables<"application_documents">[]>>((acc,item)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{}));
-    setNotificationLogs((logs.data??[]).reduce<Record<string,Tables<"application_notification_logs">[]>>((acc,item)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{}));
+    setDocuments((docs.data??[]).reduce<Record<string,DocumentRow[]>>((acc,item)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{}));
+    setNotificationLogs((logs.data??[]).reduce<Record<string,NotificationRow[]>>((acc,item)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{}));
     setLoading(false);
   },[schoolId]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -175,7 +177,7 @@ export default function ApplicationManagementPage({ schoolId, pageSlug }: { scho
     setNotice(sent + " notification(s) accepted; " + failed + " failed. Email permissions and SMS wallet balance are enforced by the existing communication services.");
     await load();
   }
-  async function review(row: Submission, status: string) { setSaving(true); setError(""); const { error: e } = await supabase.rpc("review_public_application",{p_school_id:schoolId,p_submission_id:row.id,p_status:status,p_review_note:notes[row.id] || null}); setSaving(false); if (e) setError(e.message); else { const { error: notificationError } = await supabase.functions.invoke("application-notification-dispatch", { body: { submission_id: row.id, event: "application_reviewed" } }); setNotice(notificationError ? `${row.application_no} updated; notification could not be confirmed.` : `${row.application_no} updated and notification queued.`); await load(); } }
+  async function review(row: Submission, status: string) { setSaving(true); setError(""); const { error: e } = await supabase.rpc("review_public_application",{p_school_id:schoolId,p_submission_id:row.id,p_status:status,p_review_note:notes[row.id] || undefined}); setSaving(false); if (e) setError(e.message); else { const { error: notificationError } = await supabase.functions.invoke("application-notification-dispatch", { body: { submission_id: row.id, event: "application_reviewed" } }); setNotice(notificationError ? `${row.application_no} updated; notification could not be confirmed.` : `${row.application_no} updated and notification queued.`); await load(); } }
   const filtered = rows.filter((row) => (filter === "all" || row.status === filter) && (!search || [row.application_no,row.full_name,row.email,row.phone].some((v) => (v ?? "").toLowerCase().includes(search.toLowerCase()))));
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
   return <div className="space-y-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">Applications / {pageSlug === "settings" ? "Portal settings" : "Submissions"}</p><h2 className="mt-1 text-2xl font-semibold">{pageSlug === "settings" ? "Public portal settings" : "Public applications"}</h2><p className="mt-1 text-sm text-muted-foreground">Manage public submissions for this school.</p></div><button type="button" onClick={() => void load()} className="rounded-md border px-3 py-2 text-sm">Refresh</button></div>{error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}{notice && <p className="rounded-md bg-muted p-3 text-sm">{notice}</p>}
