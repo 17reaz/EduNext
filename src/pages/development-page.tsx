@@ -337,10 +337,10 @@ export default function DevelopmentPage() {
         <div className="grid gap-3 sm:grid-cols-3">
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">8</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">33</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Exam shared-screen entries</p><p className="mt-2 text-2xl font-semibold tabular-nums">9</p><p className="mt-1 text-xs text-muted-foreground">One component, not nine separate pages</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Dedicated Exam destinations</p><p className="mt-2 text-2xl font-semibold tabular-nums">9</p><p className="mt-1 text-xs text-muted-foreground">Core, reports, documents, checks and settings</p></article>
         </div>
         <div className="rounded-lg border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
-          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 41 pages still use generic CRUD/prototype implementations, and all 9 Exam menu entries currently share one screen. They must not be counted as fully delivered domain workflows.
+          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 41 pages still use generic CRUD/prototype implementations. They must not be counted as fully delivered domain workflows.
         </div>
         <div className="space-y-3">
           {pageAuditGroups.map((group) => (
