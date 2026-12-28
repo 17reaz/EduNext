@@ -71,17 +71,15 @@ export async function listAttendance(schoolId: string, sessionId: string, date: 
   return (data ?? []) as AttendanceRecord[];
 }
 export async function saveAttendance(input: { schoolId: string; sessionId: string; date: string; records: { studentId: string; status: AttendanceStatus }[] }) {
-  for (const record of input.records) {
-    const { data: existing, error: lookupError } = await attendanceTable("attendance_records").select("id").eq("school_id", input.schoolId).eq("session_id", input.sessionId).eq("attendance_date", input.date).eq("student_id", record.studentId).maybeSingle();
-    if (lookupError) throw lookupError;
-    if (existing?.id) {
-      const { error } = await attendanceTable("attendance_records").update({ status: record.status }).eq("school_id", input.schoolId).eq("id", existing.id);
-      if (error) throw error;
-    } else {
-      const { error } = await attendanceTable("attendance_records").insert({ school_id: input.schoolId, session_id: input.sessionId, attendance_date: input.date, student_id: record.studentId, status: record.status });
-      if (error) throw error;
-    }
-  }
+  if (input.records.length === 0) return;
+  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  const { error } = await (supabase as any).schema("operations").rpc("save_attendance_batch", {
+    p_school_id: input.schoolId,
+    p_session_id: input.sessionId,
+    p_attendance_date: input.date,
+    p_records: input.records.map((record) => ({ student_id: record.studentId, status: record.status })),
+  });
+  if (error) throw error;
 }
 
 export async function listFeeCategories(schoolId: string): Promise<FeeCategory[]> {
@@ -109,21 +107,21 @@ export async function listFeeInvoices(schoolId: string): Promise<FeeInvoice[]> {
   return (data ?? []) as FeeInvoice[];
 }
 export async function createFeeInvoice(input: { schoolId: string; studentId: string; description: string; amount: number; discount: number; dueDate: string }) {
-  const invoiceNumber = "EN-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
-  const total = Math.max(0, input.amount - input.discount);
-  const { data, error } = await financeTable("fee_invoices").insert({
-    school_id: input.schoolId, student_id: input.studentId, invoice_number: invoiceNumber,
-    subtotal: input.amount, discount: input.discount, total_amount: total,
-    due_date: input.dueDate || null, status: total === 0 ? "paid" : "unpaid",
-  }).select("id").single();
-  if (error) throw error;
-  const { error: itemError } = await financeTable("invoice_items").insert({
-    school_id: input.schoolId, invoice_id: data.id, description: input.description.trim(), amount: input.amount,
-  });
-  if (itemError) {
-    await financeTable("fee_invoices").delete().eq("school_id", input.schoolId).eq("id", data.id);
-    throw itemError;
+  if (!Number.isFinite(input.amount) || !Number.isFinite(input.discount) || input.amount < 0 || input.discount < 0 || input.discount > input.amount) {
+    throw new Error("Discount must be non-negative and cannot exceed the invoice subtotal.");
   }
+  const invoiceNumber = "EN-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  const { error } = await (supabase as any).schema("finance").rpc("create_fee_invoice_with_item", {
+    p_school_id: input.schoolId,
+    p_student_id: input.studentId,
+    p_invoice_number: invoiceNumber,
+    p_description: input.description.trim(),
+    p_subtotal: input.amount,
+    p_discount: input.discount,
+    p_due_date: input.dueDate || null,
+  });
+  if (error) throw error;
 }
 export async function listFeePayments(schoolId: string): Promise<FeePayment[]> {
   const { data, error } = await financeTable("payments").select("id,student_id,amount,payment_date,payment_method,transaction_reference,status").eq("school_id", schoolId).order("payment_date", { ascending: false });
@@ -131,32 +129,16 @@ export async function listFeePayments(schoolId: string): Promise<FeePayment[]> {
   return (data ?? []) as FeePayment[];
 }
 export async function recordFeePayment(input: { schoolId: string; studentId: string; invoiceId: string; amount: number; method: string; reference: string }) {
-  const { data: invoice, error: invoiceError } = await financeTable("fee_invoices").select("id,total_amount,status").eq("school_id", input.schoolId).eq("id", input.invoiceId).eq("student_id", input.studentId).single();
-  if (invoiceError) throw invoiceError;
-  const { data: allocations, error: allocationLookupError } = await financeTable("payment_allocations").select("amount").eq("school_id", input.schoolId).eq("invoice_id", input.invoiceId);
-  if (allocationLookupError) throw allocationLookupError;
-  const alreadyPaid = (allocations ?? []).reduce((sum: number, item: { amount: number }) => sum + Number(item.amount), 0);
-  const balance = Number(invoice.total_amount) - alreadyPaid;
-  if (input.amount <= 0 || input.amount > balance) throw new Error("Payment must be greater than zero and cannot exceed the invoice balance.");
-  const { data: payment, error: paymentError } = await financeTable("payments").insert({
-    school_id: input.schoolId, student_id: input.studentId, amount: input.amount,
-    payment_method: input.method, transaction_reference: input.reference.trim() || null, status: "completed",
-  }).select("id").single();
-  if (paymentError) throw paymentError;
-  const { error: allocationError } = await financeTable("payment_allocations").insert({
-    school_id: input.schoolId, payment_id: payment.id, invoice_id: input.invoiceId, amount: input.amount,
+  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  const { error } = await (supabase as any).schema("finance").rpc("record_fee_payment_atomic", {
+    p_school_id: input.schoolId,
+    p_student_id: input.studentId,
+    p_invoice_id: input.invoiceId,
+    p_amount: input.amount,
+    p_method: input.method,
+    p_reference: input.reference.trim() || null,
   });
-  if (allocationError) {
-    await financeTable("payments").delete().eq("school_id", input.schoolId).eq("id", payment.id);
-    throw allocationError;
-  }
-  const nextBalance = balance - input.amount;
-  const { error: statusError } = await financeTable("fee_invoices").update({ status: nextBalance <= 0 ? "paid" : "partial" }).eq("school_id", input.schoolId).eq("id", input.invoiceId);
-  if (statusError) {
-    await financeTable("payment_allocations").delete().eq("school_id", input.schoolId).eq("payment_id", payment.id);
-    await financeTable("payments").delete().eq("school_id", input.schoolId).eq("id", payment.id);
-    throw statusError;
-  }
+  if (error) throw error;
 }
 export async function listPaymentAllocations(schoolId: string): Promise<FeeAllocation[]> {
   const { data, error } = await financeTable("payment_allocations").select("invoice_id,amount").eq("school_id", schoolId);
