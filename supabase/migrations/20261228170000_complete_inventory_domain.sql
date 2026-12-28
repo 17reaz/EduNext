@@ -42,9 +42,9 @@ create table if not exists inventory.suppliers (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (school_id,id),
-  unique (school_id,supplier_code),
-  unique (school_id,lower(btrim(name)))
+  unique (school_id,supplier_code)
 );
+create unique index if not exists inventory_suppliers_school_name_unique on inventory.suppliers(school_id,lower(btrim(name)));
 
 create table if not exists inventory.purchases (
   id uuid primary key default gen_random_uuid(),
@@ -101,10 +101,11 @@ create table if not exists inventory.fixed_assets (
   updated_at timestamptz not null default now(),
   unique (school_id,id),
   unique (school_id,asset_code),
-  unique (school_id,lower(btrim(name))),
   check (salvage_value <= purchase_cost),
   check (accumulated_depreciation <= purchase_cost - salvage_value)
 );
+
+create unique index if not exists inventory_fixed_assets_school_name_unique on inventory.fixed_assets(school_id,lower(btrim(name)));
 
 create table if not exists inventory.depreciation_entries (
   id uuid primary key default gen_random_uuid(),
@@ -218,7 +219,8 @@ begin
     where l.school_id=v_school_id and l.purchase_id=v_purchase_id
   ),0)
   where p.school_id=v_school_id and p.id=v_purchase_id and p.status in ('draft','ordered');
-  return coalesce(new,old);
+  if tg_op='DELETE' then return old; end if;
+  return new;
 end;
 $$;
 revoke all on function inventory.refresh_purchase_total() from public, anon, authenticated;
