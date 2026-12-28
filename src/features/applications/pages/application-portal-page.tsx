@@ -60,7 +60,7 @@ function PublicApplication({ portal, type }: { portal: Portal; type: AppType }) 
           {key === "applied_class_id" ? <select required value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass}><option value="">Select class</option>{portal.classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
           : key === "gender" ? <select value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass}><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select>
           : ["present_address","message","qualification","experience"].includes(key) ? <textarea value={form[key]} onChange={(e) => set(key, e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
-          : <input required={["full_name","email","phone"].includes(key)} type={key === "email" ? "email" : key === "date_of_birth" ? "date" : "text"} value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass} />}
+          : <input required={key === "full_name" || !!customFields.find((field) => field.key === key)?.required} type={key === "email" ? "email" : key === "date_of_birth" ? "date" : "text"} value={form[key]} onChange={(e) => set(key, e.target.value)} className={inputClass} />}
         </label>)}
       </div>
       {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
