@@ -35,7 +35,6 @@ export type OperationsSchema = {
         }
         Relationships: []
       }
-    }
       module_workspace_records: {
         Row: {
           id: string; school_id: string; module_key: string; page_key: string; title: string;
@@ -75,6 +74,7 @@ export type OperationsSchema = {
         }
         Relationships: []
       }
+    }
     Views: {
       [_ in never]: never
     }
