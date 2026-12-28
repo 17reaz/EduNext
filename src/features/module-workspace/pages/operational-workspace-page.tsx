@@ -21,22 +21,22 @@ type Field = { key: string; label: string; type?: "text" | "number" | "date" | "
 type PageDefinition = { label: string; fields: Field[]; report?: boolean; audit?: boolean; settings?: boolean };
 
 const text = (key: string, label: string, required = false): Field => ({ key, label, required });
-const date = (key: string, label: string): Field => ({ key, label, type: "date" });
+const date = (key: string, label: string, required = false): Field => ({ key, label, type: "date", required });
 const number = (key: string, label: string, required = false): Field => ({ key, label, type: "number", required });
-const email = (key: string, label: string): Field => ({ key, label, type: "email" });
+const email = (key: string, label: string, required = false): Field => ({ key, label, type: "email", required });
 const textarea = (key: string, label: string): Field => ({ key, label, type: "textarea" });
-const select = (key: string, label: string, options: string[]): Field => ({ key, label, type: "select", options });
+const select = (key: string, label: string, options: string[], required = false): Field => ({ key, label, type: "select", options, required });
 
 const definitions: Record<string, Record<string, PageDefinition>> = {
   "acl-system": {
     "audit-trail": { label: "Audit Trail", audit: true, fields: [] },
     institutions: { label: "Institutions", fields: [text("institution_code", "Institution code", true), text("contact_person", "Contact person"), email("email", "Email"), text("phone", "Phone"), text("address", "Address"), select("status", "Status", ["active", "trial", "suspended", "inactive"])] },
-    "print-template-catalog": { label: "Print template catalog", fields: [select("template_type", "Template type", ["receipt", "invoice", "admit-card", "certificate", "id-card", "letter"]), text("template_code", "Template code", true), textarea("template_content", "Template content"), select("status", "Status", ["draft", "published", "archived"])] },
-    "payment-gateways": { label: "Payment gateways", fields: [select("provider", "Provider", ["manual", "sslcommerz", "bkash", "nagad", "stripe", "other"]), text("merchant_reference", "Merchant reference (non-secret)"), select("mode", "Mode", ["sandbox", "live"]), select("status", "Status", ["disabled", "configured", "testing"])] },
-    "attendance-connections": { label: "Attendance connections", fields: [select("device_type", "Device type", ["biometric", "rfid", "mobile", "api", "other"]), text("device_name", "Device name"), text("location", "Location"), text("integration_reference", "Integration reference"), select("status", "Status", ["active", "inactive", "error"])] },
-    "critical-alerts": { label: "Critical alerts", fields: [select("severity", "Severity", ["low", "medium", "high", "critical"]), text("source", "Source"), textarea("details", "Alert details"), select("status", "Status", ["open", "acknowledged", "resolved"])] },
-    "feature-announcements": { label: "Feature announcements", fields: [text("audience", "Audience"), date("publish_date", "Publish date"), date("expiry_date", "Expiry date"), textarea("content", "Announcement"), select("status", "Status", ["draft", "published", "archived"])] },
-    "bank-logs": { label: "Bank logs", fields: [text("bank_name", "Bank"), text("statement_reference", "Statement reference"), date("transaction_date", "Transaction date"), number("debit", "Debit"), number("credit", "Credit"), select("reconciliation_status", "Reconciliation", ["pending", "matched", "unmatched", "review"])] }
+    "print-template-catalog": { label: "Print template catalog", fields: [select("template_type", "Template type", ["receipt", "invoice", "admit-card", "certificate", "id-card", "letter"], true), text("template_code", "Template code", true), textarea("template_content", "Template content"), select("status", "Status", ["draft", "published", "archived"])] },
+    "payment-gateways": { label: "Payment gateways", fields: [select("provider", "Provider", ["manual", "sslcommerz", "bkash", "nagad", "stripe", "other"], true), text("merchant_reference", "Merchant reference (non-secret)"), select("mode", "Mode", ["sandbox", "live"]), select("status", "Status", ["disabled", "configured", "testing"])] },
+    "attendance-connections": { label: "Attendance connections", fields: [select("device_type", "Device type", ["biometric", "rfid", "mobile", "api", "other"], true), text("device_name", "Device name", true), text("location", "Location"), text("integration_reference", "Integration reference"), select("status", "Status", ["active", "inactive", "error"])] },
+    "critical-alerts": { label: "Critical alerts", fields: [select("severity", "Severity", ["low", "medium", "high", "critical"], true), text("source", "Source", true), textarea("details", "Alert details", true), select("status", "Status", ["open", "acknowledged", "resolved"])] },
+    "feature-announcements": { label: "Feature announcements", fields: [text("audience", "Audience", true), date("publish_date", "Publish date", true), date("expiry_date", "Expiry date"), textarea("content", "Announcement", true), select("status", "Status", ["draft", "published", "archived"])] },
+    "bank-logs": { label: "Bank logs", fields: [text("bank_name", "Bank", true), text("statement_reference", "Statement reference", true), date("transaction_date", "Transaction date", true), number("debit", "Debit"), number("credit", "Credit"), select("reconciliation_status", "Reconciliation", ["pending", "matched", "unmatched", "review"])] }
   },
   inventory: {
     purchases: { label: "Purchases", fields: [text("purchase_no", "Purchase number", true), text("supplier", "Supplier", true), date("purchase_date", "Purchase date"), number("amount", "Amount"), select("status", "Status", ["draft", "ordered", "received", "cancelled"]), textarea("notes", "Notes")] },
@@ -46,26 +46,26 @@ const definitions: Record<string, Record<string, PageDefinition>> = {
     settings: { label: "Inventory settings", settings: true, fields: [text("default_store", "Default store"), text("default_unit", "Default unit"), number("low_stock_threshold", "Default low-stock threshold"), select("valuation_method", "Stock valuation", ["FIFO", "weighted-average"]), select("allow_negative_stock", "Allow negative stock", ["no", "yes"])] }
   },
   library: {
-    "browse-books": { label: "Browse books", fields: [text("isbn", "ISBN"), text("author", "Author"), text("publisher", "Publisher"), text("category", "Category"), number("available_copies", "Available copies")] },
+    "browse-books": { label: "Browse books", fields: [text("title", "Book title", true), text("isbn", "ISBN"), text("author", "Author"), text("publisher", "Publisher"), text("category", "Category"), number("available_copies", "Available copies")] },
     patrons: { label: "Patrons", fields: [text("patron_code", "Patron ID", true), text("full_name", "Full name", true), email("email", "Email"), text("phone", "Phone"), select("patron_type", "Patron type", ["student", "teacher", "staff"]), select("status", "Status", ["active", "suspended", "inactive"])] },
-    overdue: { label: "Overdue books", fields: [text("patron_code", "Patron ID", true), text("book_title", "Book title", true), date("issued_date", "Issued date"), date("due_date", "Due date"), number("fine_amount", "Fine amount"), select("status", "Status", ["overdue", "returned", "waived"])] },
+    overdue: { label: "Overdue books", fields: [text("patron_code", "Patron ID", true), text("book_title", "Book title", true), date("issued_date", "Issued date", true), date("due_date", "Due date", true), number("fine_amount", "Fine amount"), select("status", "Status", ["overdue", "returned", "waived"])] },
     reports: { label: "Library reports", report: true, fields: [] },
     settings: { label: "Library settings", settings: true, fields: [number("loan_period_days", "Loan period (days)"), number("max_active_loans", "Maximum active loans"), number("fine_per_day", "Fine per overdue day"), number("renewal_limit", "Renewal limit"), text("library_hours", "Library hours")] }
   },
   transport: {
-    fuel: { label: "Fuel records", fields: [text("vehicle_registration", "Vehicle registration", true), date("fuel_date", "Fuel date"), number("quantity_litres", "Quantity (litres)"), number("unit_price", "Price per litre"), number("odometer", "Odometer"), text("supplier", "Supplier"), textarea("notes", "Notes")] },
-    maintenance: { label: "Vehicle maintenance", fields: [text("vehicle_registration", "Vehicle registration", true), text("service_type", "Service type", true), date("service_date", "Service date"), number("cost", "Cost"), date("next_service_date", "Next service date"), select("status", "Status", ["scheduled", "in-progress", "completed", "cancelled"]), textarea("notes", "Notes")] },
+    fuel: { label: "Fuel records", fields: [text("vehicle_registration", "Vehicle registration", true), date("fuel_date", "Fuel date", true), number("quantity_litres", "Quantity (litres)", true), number("unit_price", "Price per litre", true), number("odometer", "Odometer"), text("supplier", "Supplier"), textarea("notes", "Notes")] },
+    maintenance: { label: "Vehicle maintenance", fields: [text("vehicle_registration", "Vehicle registration", true), text("service_type", "Service type", true), date("service_date", "Service date", true), number("cost", "Cost"), date("next_service_date", "Next service date"), select("status", "Status", ["scheduled", "in-progress", "completed", "cancelled"]), textarea("notes", "Notes")] },
     reports: { label: "Transport reports", report: true, fields: [] },
     settings: { label: "Transport settings", settings: true, fields: [number("fuel_alert_litres", "Fuel alert threshold (litres)"), number("maintenance_alert_days", "Maintenance alert (days)"), number("default_monthly_fee", "Default monthly fee"), text("currency", "Currency")] }
   },
   accounts: {
-    vouchers: { label: "Vouchers", fields: [text("voucher_no", "Voucher number", true), select("voucher_type", "Voucher type", ["payment", "receipt", "journal", "contra"]), date("voucher_date", "Voucher date"), text("account_head", "Account head", true), text("payee", "Payee"), number("debit", "Debit"), number("credit", "Credit"), textarea("narration", "Narration"), select("status", "Status", ["draft", "posted", "cancelled"])] },
+    vouchers: { label: "Vouchers", fields: [text("voucher_no", "Voucher number", true), select("voucher_type", "Voucher type", ["payment", "receipt", "journal", "contra"], true), date("voucher_date", "Voucher date", true), text("account_head", "Account head", true), text("payee", "Payee"), number("debit", "Debit"), number("credit", "Credit"), textarea("narration", "Narration"), select("status", "Status", ["draft", "posted", "cancelled"])] },
     reports: { label: "Accounts reports", report: true, fields: [] },
     settings: { label: "Accounts settings", settings: true, fields: [text("currency", "Currency"), text("financial_year_start", "Financial year start (MM-DD)"), select("voucher_approval", "Voucher approval", ["required", "not-required"]), select("allow_backdated_entries", "Allow backdated entries", ["no", "yes"])] }
   },
   communications: {
-    templates: { label: "Message templates", fields: [text("template_code", "Template code", true), select("channel", "Channel", ["email", "sms", "internal", "push"]), text("subject", "Subject"), textarea("body", "Template body"), select("status", "Status", ["draft", "active", "archived"])] },
-    newsletters: { label: "Newsletters", fields: [text("issue_name", "Issue name", true), date("publish_date", "Publish date"), text("audience", "Audience"), textarea("content", "Newsletter content"), select("status", "Status", ["draft", "scheduled", "published", "archived"])] },
+    templates: { label: "Message templates", fields: [text("template_code", "Template code", true), select("channel", "Channel", ["email", "sms", "internal", "push"], true), text("subject", "Subject"), textarea("body", "Template body", true), select("status", "Status", ["draft", "active", "archived"])] },
+    newsletters: { label: "Newsletters", fields: [text("issue_name", "Issue name", true), date("publish_date", "Publish date", true), text("audience", "Audience", true), textarea("content", "Newsletter content", true), select("status", "Status", ["draft", "scheduled", "published", "archived"])] },
     settings: { label: "Communications settings", settings: true, fields: [text("sender_name", "Sender name"), email("reply_to_email", "Reply-to email"), number("daily_sms_limit", "Daily SMS limit"), select("parent_notifications", "Parent notifications", ["enabled", "disabled"]), select("newsletter_approval", "Newsletter approval", ["required", "not-required"])] }
   },
   "material-distribution": {
@@ -73,10 +73,10 @@ const definitions: Record<string, Record<string, PageDefinition>> = {
     settings: { label: "Material distribution settings", settings: true, fields: [text("default_store", "Default store"), select("issue_approval", "Issue approval", ["required", "not-required"]), select("return_tracking", "Return tracking", ["enabled", "disabled"]), text("fiscal_year", "Fiscal year")] }
   },
   alumni: {
-    applications: { label: "Alumni applications", fields: [text("applicant_name", "Applicant name", true), email("email", "Email"), text("phone", "Phone"), number("graduation_year", "Graduation year"), text("student_reference", "Student reference"), textarea("purpose", "Application purpose"), select("status", "Status", ["submitted", "under-review", "approved", "rejected"])] }
+    applications: { label: "Alumni applications", fields: [text("applicant_name", "Applicant name", true), email("email", "Email", true), text("phone", "Phone", true), number("graduation_year", "Graduation year", true), text("student_reference", "Student reference"), textarea("purpose", "Application purpose"), select("status", "Status", ["submitted", "under-review", "approved", "rejected"])] }
   },
   resources: {
-    documents: { label: "Documents", fields: [text("document_code", "Document code"), select("category", "Category", ["policy", "academic", "administrative", "form", "other"]), text("storage_path", "Storage path"), textarea("description", "Description"), select("visibility", "Visibility", ["school", "staff", "private"]), select("status", "Status", ["active", "archived"])] },
+    documents: { label: "Documents", fields: [text("document_code", "Document code", true), select("category", "Category", ["policy", "academic", "administrative", "form", "other"], true), text("storage_path", "Storage path", true), textarea("description", "Description", true), select("visibility", "Visibility", ["school", "staff", "private"]), select("status", "Status", ["active", "archived"])] },
     settings: { label: "Resources settings", settings: true, fields: [text("default_category", "Default category"), number("max_file_size_mb", "Maximum file size (MB)"), text("allowed_extensions", "Allowed file extensions"), select("staff_uploads", "Staff uploads", ["enabled", "disabled"])] }
   }
 };
