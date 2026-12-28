@@ -973,6 +973,15 @@ export type PublicSchema = {
           status: string
         }[]
       }
+      get_admin_service_staff: {
+        Args: { p_school_id: string }
+        Returns: {
+          designation: string | null
+          employee_code: string
+          full_name: string
+          user_id: string
+        }[]
+      }
       get_school_student_profile: {
         Args: { p_school_id: string; p_student_id: string }
         Returns: Json
