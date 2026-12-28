@@ -78,15 +78,28 @@ export async function listJournalLines(schoolId: string): Promise<JournalLine[]>
   if (error) throw error;
   return (data ?? []) as JournalLine[];
 }
-export async function createVoucher(input: { schoolId: string; date: string; type: JournalEntry["voucher_type"]; reference: string; description: string; debitAccountId: string; creditAccountId: string; amount: number }) {
-  if (!Number.isFinite(input.amount) || input.amount <= 0 || !input.debitAccountId || !input.creditAccountId || input.debitAccountId === input.creditAccountId) throw new Error("Choose two different accounts and enter a positive amount.");
+export async function createVoucher(input: {
+  schoolId: string; date: string; type: JournalEntry["voucher_type"]; reference: string; description: string;
+  lines: { accountId: string; description: string; debit: number; credit: number }[];
+}) {
+  if (!input.description.trim() || input.lines.length < 2) throw new Error("Enter a description and at least two journal lines.");
+  let debitTotal = 0;
+  let creditTotal = 0;
+  for (const line of input.lines) {
+    if (!line.accountId || !Number.isFinite(line.debit) || !Number.isFinite(line.credit) || line.debit < 0 || line.credit < 0 || ((line.debit > 0) === (line.credit > 0))) {
+      throw new Error("Each journal line must select an account and contain either a positive debit or a positive credit.");
+    }
+    debitTotal += line.debit;
+    creditTotal += line.credit;
+  }
+  if (debitTotal <= 0 || Math.round(debitTotal * 100) !== Math.round(creditTotal * 100)) throw new Error("Total debit and credit must be equal and greater than zero.");
   const { data, error } = await db().rpc("create_journal_entry", {
     p_school_id: input.schoolId, p_entry_date: input.date, p_voucher_type: input.type,
     p_reference: input.reference.trim() || null, p_description: input.description.trim(),
-    p_lines: [
-      { account_id: input.debitAccountId, description: input.description.trim(), debit: input.amount, credit: 0 },
-      { account_id: input.creditAccountId, description: input.description.trim(), debit: 0, credit: input.amount },
-    ],
+    p_lines: input.lines.map(line => ({
+      account_id: line.accountId, description: line.description.trim() || input.description.trim(),
+      debit: line.debit, credit: line.credit,
+    })),
   });
   if (error) throw error;
   return data as string;
