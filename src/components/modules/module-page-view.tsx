@@ -6,7 +6,8 @@ import AdminServicePage from "@/features/admin-service/pages/admin-service-page"
 import OperationalWorkspacePage from "@/features/module-workspace/pages/operational-workspace-page";
 import { supabase } from "@/lib/supabase/client";
 
-type Resource = { schema: string; table: string; label: string };
+type ResourceField = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; lookup?: "bookCopies" | "students" | "vehicles" | "items"; options?: string[] };
+type Resource = { schema: string; table: string; label: string; fields?: ResourceField[]; immutable?: boolean };
 type RowData = Record<string, unknown> & { id: string };
 
 const resources: Record<string, Record<string, Resource>> = {
@@ -32,14 +33,14 @@ const resources: Record<string, Record<string, Resource>> = {
   },
   hr: { attendance: { schema: "operations", table: "attendance_records", label: "Attendance records" } },
   library: {
-    catalogue: { schema: "library", table: "books", label: "Books" },
-    circulation: { schema: "library", table: "loans", label: "Book loans" },
+    catalogue: { schema: "library", table: "books", label: "Books", fields: [{ key: "title", label: "Book title", required: true }, { key: "isbn", label: "ISBN" }, { key: "author", label: "Author" }, { key: "publisher", label: "Publisher" }, { key: "category", label: "Category" }] },
+    circulation: { schema: "library", table: "loans", label: "Book loans", fields: [{ key: "book_copy_id", label: "Book copy", type: "select", lookup: "bookCopies", required: true }, { key: "student_id", label: "Student", type: "select", lookup: "students", required: true }, { key: "issued_at", label: "Issue date", type: "date", required: true }, { key: "due_at", label: "Due date", type: "date", required: true }, { key: "returned_at", label: "Returned date", type: "date" }, { key: "status", label: "Status", type: "select", options: ["issued", "returned", "overdue"] }] },
   },
   transport: {
-    "transport-requests": { schema: "transport", table: "routes", label: "Transport routes" },
-    "passenger-assignments": { schema: "transport", table: "vehicles", label: "Vehicles" },
+    "transport-requests": { schema: "transport", table: "routes", label: "Routes & stops", fields: [{ key: "name", label: "Route name", required: true }, { key: "start_point", label: "Starting point" }, { key: "end_point", label: "Destination" }, { key: "monthly_fee", label: "Monthly fee", type: "number", required: true }, { key: "vehicle_id", label: "Assigned vehicle", type: "select", lookup: "vehicles" }, { key: "status", label: "Status", type: "select", options: ["active", "inactive", "suspended"] }] },
+    "passenger-assignments": { schema: "transport", table: "vehicles", label: "Fleet vehicles", fields: [{ key: "registration_no", label: "Registration number", required: true }, { key: "vehicle_type", label: "Vehicle type" }, { key: "capacity", label: "Passenger capacity", type: "number" }, { key: "status", label: "Status", type: "select", options: ["active", "maintenance", "inactive"] }] },
   },
-  "material-distribution": { distribution: { schema: "inventory", table: "stock_movements", label: "Distribution movements" } },
+  "material-distribution": { distribution: { schema: "inventory", table: "stock_movements", label: "Material issue & return ledger", immutable: true, fields: [{ key: "item_id", label: "Item", type: "select", lookup: "items", required: true }, { key: "movement_type", label: "Movement", type: "select", options: ["in", "out", "adjustment"], required: true }, { key: "quantity", label: "Quantity", type: "number", required: true }, { key: "movement_date", label: "Movement date", type: "date", required: true }, { key: "reference", label: "Reference" }, { key: "notes", label: "Notes", type: "textarea" }] } },
   "admin-service": { "service-requests": { schema: "admin_service", table: "requests", label: "Service requests" } },
   resources: { documents: { schema: "resources", table: "documents", label: "Documents" } },
   communications: { messages: { schema: "communications", table: "messages", label: "Messages" } },
@@ -106,6 +107,8 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   const resource = resources[module.slug]?.[page.slug];
   const [rows, setRows] = useState<RowData[]>([]);
   const [json, setJson] = useState("{}");
+  const [draft, setDraft] = useState<Record<string, unknown>>({});
+  const [lookups, setLookups] = useState<Record<string, { value: string; label: string }[]>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -152,15 +155,29 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     event.preventDefault();
     if (!resource || !schoolId) return;
     let payload: Record<string, unknown>;
-    try {
-      payload = JSON.parse(json) as Record<string, unknown>;
-      if (!payload || Array.isArray(payload) || typeof payload !== "object") throw new Error("Enter a JSON object.");
-      delete payload.id;
-      delete payload.school_id;
-      delete payload.created_at;
-    } catch (parseError) {
-      setError(parseError instanceof Error ? parseError.message : "Invalid JSON.");
-      return;
+    if (resource.fields?.length) {
+      payload = {};
+      for (const field of resource.fields) {
+        const value = draft[field.key] == null ? "" : String(draft[field.key]).trim();
+        if (field.required && !value) { setError(field.label + " is required."); return; }
+        if (!value) continue;
+        if (field.type === "number") {
+          const parsed = Number(value);
+          if (!Number.isFinite(parsed) || parsed < 0) { setError(field.label + " must be a non-negative number."); return; }
+          payload[field.key] = parsed;
+        } else payload[field.key] = value;
+      }
+      if (resource.table === "loans" && String(payload.due_at ?? "") < String(payload.issued_at ?? "")) { setError("Due date cannot be before issue date."); return; }
+      if (resource.table === "stock_movements" && Number(payload.quantity) <= 0) { setError("Movement quantity must be greater than zero."); return; }
+    } else {
+      try {
+        payload = JSON.parse(json) as Record<string, unknown>;
+        if (!payload || Array.isArray(payload) || typeof payload !== "object") throw new Error("Enter a JSON object.");
+        delete payload.id; delete payload.school_id; delete payload.created_at; delete payload.updated_at; delete payload.created_by;
+      } catch (parseError) {
+        setError(parseError instanceof Error ? parseError.message : "Invalid JSON.");
+        return;
+      }
     }
     setSaving(true);
     setError("");
@@ -179,7 +196,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   }
 
   async function deleteRecord(id: string) {
-    if (!resource || !schoolId || !window.confirm("Delete this record? This cannot be undone.")) return;
+    if (!resource || !schoolId || resource.immutable || !window.confirm("Delete this record? This cannot be undone.")) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module schema/table names are runtime registry entries.
     const client = (supabase as any).schema(resource.schema).from(resource.table);
     const { error: deleteError } = await client.delete().eq("id", id).eq("school_id", schoolId);
@@ -226,8 +243,13 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         <section className="rounded-lg border bg-card p-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="text-sm font-semibold">{editingId ? "Edit record" : "Create record"}</h3><p className="mt-1 text-xs text-muted-foreground">Enter the record fields as JSON. school_id is assigned automatically.</p></div>{editingId && <button type="button" onClick={resetEditor} className="rounded-md border p-2 hover:bg-muted" aria-label="Cancel edit"><X className="size-4" /></button>}</div>
           <form onSubmit={(event) => void saveRecord(event)} className="space-y-3">
-            <textarea value={json} onChange={(event) => setJson(event.target.value)} rows={16} spellCheck={false} className="w-full rounded-md border bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" aria-label="Record JSON" />
-            <button type="submit" disabled={saving || !schoolId} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4" />{saving ? "Saving..." : editingId ? "Save changes" : "Create record"}</button>
+            {resource.fields?.length ? resource.fields.map((field) => <label key={field.key} className="block space-y-1.5 text-sm font-medium">{field.label}
+              {field.type === "textarea" ? <textarea value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} rows={3} className="w-full rounded-md border bg-background px-3 py-2 font-normal" /> :
+                field.type === "select" ? <select required={field.required} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal"><option value="">Select...</option>{(field.options ?? lookups[field.lookup ?? ""]?.map((item) => item.value + "|" + item.label) ?? []).map((option) => { const [value, label] = option.includes("|") ? option.split("|", 2) : [option, option]; return <option key={value} value={value}>{label}</option>; })}</select> :
+                <input required={field.required} type={field.type ?? "text"} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal" />}
+            </label>) : <textarea value={json} onChange={(event) => setJson(event.target.value)} rows={16} spellCheck={false} className="w-full rounded-md border bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" aria-label="Record JSON" />}
+            <button type="submit" disabled={saving || !schoolId || Boolean(resource.immutable)} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4" />{saving ? "Saving..." : editingId ? "Save changes" : "Create record"}</button>
+            {resource.immutable && <p className="text-xs text-muted-foreground">Stock ledger entries are append-only. Correct mistakes with a compensating movement; edit and delete are disabled.</p>}
           </form>
         </section>
       </div>
