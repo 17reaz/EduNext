@@ -20,7 +20,7 @@ export default function ApplicationFormBuilder({ value, onChange }: Props) {
   const fields = useMemo(() => Array.isArray(value[activeType]) ? value[activeType] as CustomField[] : [], [value, activeType]);
   const update = (next: CustomField[]) => onChange({ ...value, [activeType]: next });
   const addField = () => {
-    let label = "New field";
+    const label = "New field";
     let key = slugify(label);
     let index = 2;
     while (baseKeys[activeType].includes(key) || fields.some((field) => field.key === key)) key = `custom_field_${index++}`;
