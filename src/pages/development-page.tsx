@@ -158,7 +158,7 @@ const pageAuditGroups = [
     recommendation: "Keep a visible “Generic CRUD · Incomplete” label. Complete domain-specific lifecycle actions, status transitions, relationship validation, audit evidence and operational reports before counting these as finished.",
     modules: [
       
-      { name: "Transport", pages: ["Transport requests", "Passenger assignments"] },
+      { name: "Transport", pages: ["Routes & Stops", "Fleet Vehicles"] },
       { name: "Material Distribution", pages: ["Distribution"] },
     ],
   },
