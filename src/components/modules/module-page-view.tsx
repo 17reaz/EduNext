@@ -125,6 +125,27 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     const { data, error: queryError } = await client.select("*").eq("school_id", schoolId).limit(100);
     if (queryError) setError(queryError.message);
     else setRows((data ?? []) as RowData[]);
+    const next: Record<string, { value: string; label: string }[]> = {};
+    for (const key of [...new Set((resource.fields ?? []).map((field) => field.lookup).filter(Boolean))]) {
+      if (key === "bookCopies") {
+        const { data: values, error } = await supabase.schema("library").from("book_copies").select("id,accession_no,status").eq("school_id", schoolId).eq("status", "available").limit(500);
+        if (error) setError(error.message);
+        next.bookCopies = (values ?? []).map((v) => ({ value: v.id, label: v.accession_no + " · " + v.status }));
+      } else if (key === "students") {
+        const { data: values, error } = await supabase.schema("people").from("students").select("id,student_code,first_name,last_name").eq("school_id", schoolId).eq("status", "active").limit(1000);
+        if (error) setError(error.message);
+        next.students = (values ?? []).map((v) => ({ value: v.id, label: v.student_code + " · " + [v.first_name, v.last_name].filter(Boolean).join(" ") }));
+      } else if (key === "vehicles") {
+        const { data: values, error } = await supabase.schema("transport").from("vehicles").select("id,registration_no,vehicle_type").eq("school_id", schoolId).eq("status", "active").limit(300);
+        if (error) setError(error.message);
+        next.vehicles = (values ?? []).map((v) => ({ value: v.id, label: v.registration_no + (v.vehicle_type ? " · " + v.vehicle_type : "") }));
+      } else if (key === "items") {
+        const { data: values, error } = await supabase.schema("inventory").from("items").select("id,sku,name,unit").eq("school_id", schoolId).eq("is_active", true).limit(1000);
+        if (error) setError(error.message);
+        next.items = (values ?? []).map((v) => ({ value: v.id, label: (v.sku ? v.sku + " · " : "") + v.name + " (" + v.unit + ")" }));
+      }
+    }
+    setLookups(next);
     setLoading(false);
   }, [resource, schoolId]);
 
@@ -142,12 +163,14 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
       Object.entries(row).filter(([key, value]) => !isInternalField(key) && !isUuidValue(value)),
     );
     setJson(JSON.stringify(draft, null, 2));
+    setDraft(Object.fromEntries((resource?.fields ?? []).map((field) => [field.key, row[field.key] ?? ""])));
     setEditingId(row.id);
     setNotice("");
   }
 
   function resetEditor() {
     setJson("{}");
+    setDraft({});
     setEditingId(null);
   }
 
@@ -232,10 +255,10 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
                     </div>)}
                   </dl> : <p className="text-xs text-muted-foreground">No displayable details.</p>}
                 </div>
-                <div className="flex shrink-0 gap-1">
+                {!resource.immutable && <div className="flex shrink-0 gap-1">
                   <button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button>
                   <button type="button" onClick={() => void deleteRecord(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-3.5" /></button>
-                </div>
+                </div>}
               </article>;
             })}
           </div>
@@ -248,7 +271,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
                 field.type === "select" ? <select required={field.required} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal"><option value="">Select...</option>{(field.options ?? lookups[field.lookup ?? ""]?.map((item) => item.value + "|" + item.label) ?? []).map((option) => { const [value, label] = option.includes("|") ? option.split("|", 2) : [option, option]; return <option key={value} value={value}>{label}</option>; })}</select> :
                 <input required={field.required} type={field.type ?? "text"} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal" />}
             </label>) : <textarea value={json} onChange={(event) => setJson(event.target.value)} rows={16} spellCheck={false} className="w-full rounded-md border bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" aria-label="Record JSON" />}
-            <button type="submit" disabled={saving || !schoolId || Boolean(resource.immutable)} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4" />{saving ? "Saving..." : editingId ? "Save changes" : "Create record"}</button>
+            <button type="submit" disabled={saving || !schoolId || Boolean(resource.immutable && editingId)} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4" />{saving ? "Saving..." : editingId ? "Save changes" : "Create record"}</button>
             {resource.immutable && <p className="text-xs text-muted-foreground">Stock ledger entries are append-only. Correct mistakes with a compensating movement; edit and delete are disabled.</p>}
           </form>
         </section>
