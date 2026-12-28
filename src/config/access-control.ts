@@ -1,16 +1,10 @@
 /**
- * EduNex access-control rollout switch.
- *
- * Keep navigation in preview mode until the dynamic RBAC backend and UI
- * are implemented and verified. In preview mode every school module is
- * visible to the signed-in school workspace user.
- *
- * This is a frontend presentation setting, NOT an authorization boundary.
- * Supabase RLS and trusted RPC checks remain authoritative.
+ * Dynamic school RBAC is enforced in navigation, page rendering and database RLS.
+ * Role templates are suggestions only; school roles remain configurable.
  */
 export const ACCESS_CONTROL_CONFIG = {
-  navigationMode: "preview",
-  enforceNavigationPermissions: false,
+  navigationMode: "enforced",
+  enforceNavigationPermissions: true,
 } as const;
 
 export const SCHOOL_ROLE_TEMPLATES = [
@@ -23,21 +17,16 @@ export const SCHOOL_ROLE_TEMPLATES = [
   { key: "hr_manager", label: "HR Manager", description: "Staff and human-resource operations" },
 ] as const;
 
-/**
- * Suggested templates only. Schools may create, rename, deactivate or add
- * roles. Never use this list as a fixed role enum or authorization source.
- */
-
-/**
- * Returns the complete menu during the preview phase. When RBAC is implemented,
- * replace the preview branch with permission-aware module and page filtering.
- */
+/** Templates are never used as a fixed role enum or authorization source. */
 export function getVisibleSchoolModules<T extends { pages: { permissionKey: string }[] }>(
   modules: T[],
   grantedPermissions: readonly string[] = [],
 ): T[] {
   if (!ACCESS_CONTROL_CONFIG.enforceNavigationPermissions) return modules;
-  return modules.filter((module) =>
-    module.pages.some((page) => grantedPermissions.includes(page.permissionKey)),
-  );
+  return modules
+    .map((module) => ({
+      ...module,
+      pages: module.pages.filter((page) => grantedPermissions.includes(page.permissionKey)),
+    }) as T)
+    .filter((module) => module.pages.length > 0);
 }
