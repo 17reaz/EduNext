@@ -301,4 +301,104 @@ insert into admin_service.school_settings(school_id)
 select id from core.schools
 on conflict (school_id) do nothing;
 
+
+create or replace function admin_service.guard_collection_amount()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_fee numeric(12,2);
+  v_collected numeric(12,2);
+begin
+  if new.status <> 'collected' then return new; end if;
+  if tg_op='UPDATE' and old.status='collected' and old.amount=new.amount then return new; end if;
+
+  select fee_amount into v_fee
+    from admin_service.requests
+    where school_id=new.school_id and id=new.request_id
+    for update;
+  if not found then raise exception 'Service request not found for this school'; end if;
+
+  select coalesce(sum(amount),0) into v_collected
+    from admin_service.collections
+    where school_id=new.school_id and request_id=new.request_id
+      and status='collected' and id <> new.id;
+
+  if v_collected + new.amount > v_fee then
+    raise exception 'Collection exceeds the outstanding service fee';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists admin_service_collection_amount_guard on admin_service.collections;
+create trigger admin_service_collection_amount_guard
+before insert or update of request_id,amount,status on admin_service.collections
+for each row execute function admin_service.guard_collection_amount();
+
+create or replace function admin_service.guard_request_completion()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_required boolean;
+  v_collected numeric(12,2);
+begin
+  if new.status <> 'completed' or old.status='completed' then return new; end if;
+
+  select coalesce((settings->>'require_collection_before_completion')::boolean,false)
+    into v_required
+    from admin_service.school_settings
+    where school_id=new.school_id;
+
+  if coalesce(v_required,false) then
+    select coalesce(sum(amount),0) into v_collected
+      from admin_service.collections
+      where school_id=new.school_id and request_id=new.id and status='collected';
+    if v_collected < new.fee_amount then
+      raise exception 'Full service fee collection is required before completion';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists admin_service_request_completion_guard on admin_service.requests;
+create trigger admin_service_request_completion_guard
+before update of status on admin_service.requests
+for each row execute function admin_service.guard_request_completion();
+
+create or replace function admin_service.protect_collection_receipt()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if old.request_id is distinct from new.request_id
+    or old.receipt_no is distinct from new.receipt_no
+    or old.amount is distinct from new.amount
+    or old.payment_method is distinct from new.payment_method
+    or old.transaction_reference is distinct from new.transaction_reference then
+    raise exception 'Receipt details are immutable; void or refund the receipt instead';
+  end if;
+  if old.status <> 'collected' and new.status <> old.status then
+    raise exception 'A reversed receipt cannot be changed again';
+  end if;
+  if new.status in ('void','refunded') and nullif(btrim(new.reversal_reason),'') is null then
+    raise exception 'A reversal reason is required';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists admin_service_receipt_immutable on admin_service.collections;
+create trigger admin_service_receipt_immutable
+before update on admin_service.collections
+for each row execute function admin_service.protect_collection_receipt();
+
+
 commit;
