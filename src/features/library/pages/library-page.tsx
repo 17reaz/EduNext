@@ -101,7 +101,10 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
         const prefix = draft.accession_no.trim();
         const rows = Array.from({ length: count }, (_, index) => ({ school_id: schoolId, book_id: bookId, accession_no: count === 1 ? prefix : prefix + "-" + String(index + 1).padStart(3, "0"), status: "available" }));
         const { error: copyError } = await supabase.schema("library").from("book_copies").insert(rows);
-        if (copyError) throw copyError;
+        if (copyError) {
+          if (bookId) await supabase.schema("library").from("books").delete().eq("id", bookId).eq("school_id", schoolId);
+          throw copyError;
+        }
       }
       setNotice(editingBookId ? "Book details updated." : "Book and copies added to the catalogue.");
       resetBook(); await load();
@@ -150,7 +153,10 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     {error && <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"><CircleAlert className="mt-0.5 size-4 shrink-0"/>{error}</div>}
     {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[["Titles",books.length,BookOpen],["Physical copies",copies.length,LibraryBig],["Available copies",availableCopies.length,CheckCircle2],["Currently overdue",overdueLoans.length,CalendarClock]].map(([label,value,Icon]) => <article key={String(label)} className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{label}</span><Icon className="size-4"/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{value as number}</p></article>)}
+      <article className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>Titles</span><BookOpen className="size-4"/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{books.length}</p></article>
+      <article className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>Physical copies</span><LibraryBig className="size-4"/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{copies.length}</p></article>
+      <article className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>Available copies</span><CheckCircle2 className="size-4"/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{availableCopies.length}</p></article>
+      <article className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>Currently overdue</span><CalendarClock className="size-4"/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{overdueLoans.length}</p></article>
     </section>
     {loading ? <div className="rounded-lg border p-10 text-center text-sm text-muted-foreground">Loading library records...</div> : <>
       {pageSlug === "catalogue" && <form onSubmit={(event) => void saveBook(event)} className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
