@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { SCHOOL_MODULES } from "@/config/school-modules";
 
-type ModuleStatus = "In progress" | "Foundation" | "Not started";
+type ModuleStatus = "Complete" | "In progress" | "Foundation" | "Not started";
 type StatusFilter = "All" | ModuleStatus;
 
 const moduleProgress: Record<string, {
@@ -60,10 +60,10 @@ const moduleProgress: Record<string, {
     next: "Complete secure binary document upload/storage, richer subject-wise report exports, controlled published-result correction workflow and end-to-end browser acceptance across teacher/examiner permissions.",
   },
   "teaching-self-care": {
-    progress: 68, status: "In progress", batch: 2,
-    summary: "A dedicated employee workspace now connects teaching schedules, staff profile, self check-in, leave applications, personal payslips, employee directory and private staff messaging.",
-    delivered: ["Teacher timetable, assignments and lesson-plan overview", "Self profile with HR-reviewed profile correction requests", "Self attendance check-in and leave application workflow", "Employee-only payroll and payslip listing", "School-scoped employee directory", "Private one-to-one inbox with recipient/read status and server-validated sending"],
-    next: "Add lesson-plan authoring and richer timetable context, leave balance calculations, payslip document generation, attendance check-out and notification delivery.",
+    progress: 100, status: "Complete", batch: 2,
+    summary: "Teaching & Self-Care feature implementation is complete: teacher planning, employee self-service, attendance check-in/out, leave balances and applications, printable payslips, private messaging and HR decision notifications are connected to school-scoped data.",
+    delivered: ["Teacher timetable and assigned class/subject workspace", "Teacher lesson-plan authoring with draft, submitted and completed states; edits and draft deletion are restricted to the signed-in teacher's own assignment by SECURITY DEFINER RPCs", "Self profile with HR-reviewed profile correction requests", "Attendance check-in with recorded time and server-validated self check-out", "Personal annual leave balance initialization and display, including allocation, carry-forward, usage and available days", "Leave applications with HR review lifecycle and insufficient-balance enforcement", "Employee-only payroll records with browser Print / Save as PDF", "School-scoped employee directory and private one-to-one inbox", "Automatic private inbox notifications when HR approves or rejects leave, profile or schedule requests", "Production Supabase RPC grants verified: no anon execution; authenticated access only where intended"],
+    next: "Feature implementation is complete. Remaining release evidence is real-school browser acceptance for teacher/employee roles, attendance timezone validation against each school's operating timezone, and end-to-end verification of HR decision notifications.",
   },
   accounts: {
     progress: 92, status: "In progress", batch: 3,
@@ -198,6 +198,7 @@ const modules = SCHOOL_MODULES.map((module) => ({
 }));
 
 const statusStyles: Record<ModuleStatus, string> = {
+  Complete: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   "In progress": "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
   Foundation: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
   "Not started": "border-muted-foreground/25 bg-muted text-muted-foreground",
