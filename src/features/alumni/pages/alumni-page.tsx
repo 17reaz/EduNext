@@ -7,7 +7,7 @@ type AlumniRecord = { id:string; full_name:string; graduation_year:number|null; 
 type AlumniEvent = { id:string; title:string; slug:string; description:string|null; event_type:string; starts_at:string; ends_at:string|null; venue:string|null; capacity:number|null; registration_deadline:string|null; status:string };
 type Registration = { id:string; full_name:string; email:string|null; phone:string|null; status:string; created_at:string };
 const input = "h-10 w-full rounded-md border bg-background px-3 text-sm";
-const slugify = (value:string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const slugify = (value:string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "event-" + Date.now();
 
 export default function AlumniPage({schoolId,pageSlug}:{schoolId:string;pageSlug:string}) {
  const [records,setRecords]=useState<AlumniRecord[]>([]),[events,setEvents]=useState<AlumniEvent[]>([]),[registrations,setRegistrations]=useState<Registration[]>([]);
