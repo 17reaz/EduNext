@@ -207,6 +207,34 @@ create trigger admin_service_collection_events
 after insert or update on admin_service.collections
 for each row execute function admin_service.record_collection_event();
 
+
+-- Replace the legacy membership-only policy with module permission checks.
+alter table admin_service.requests enable row level security;
+drop policy if exists tenant_member_manage on admin_service.requests;
+
+drop policy if exists admin_service_requests_select on admin_service.requests;
+create policy admin_service_requests_select on admin_service.requests
+for select to authenticated using (
+  private.has_school_table_permission(school_id,'admin_service','requests','view')
+);
+drop policy if exists admin_service_requests_insert on admin_service.requests;
+create policy admin_service_requests_insert on admin_service.requests
+for insert to authenticated with check (
+  private.has_school_table_permission(school_id,'admin_service','requests','create')
+);
+drop policy if exists admin_service_requests_update on admin_service.requests;
+create policy admin_service_requests_update on admin_service.requests
+for update to authenticated using (
+  private.has_school_table_permission(school_id,'admin_service','requests','update')
+) with check (
+  private.has_school_table_permission(school_id,'admin_service','requests','update')
+);
+drop policy if exists admin_service_requests_delete on admin_service.requests;
+create policy admin_service_requests_delete on admin_service.requests
+for delete to authenticated using (
+  private.has_school_table_permission(school_id,'admin_service','requests','delete')
+);
+
 alter table admin_service.service_catalogue enable row level security;
 alter table admin_service.collections enable row level security;
 alter table admin_service.request_events enable row level security;
@@ -307,7 +335,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_fee numeric(12,2);
   v_collected numeric(12,2);
@@ -331,7 +359,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists admin_service_collection_amount_guard on admin_service.collections;
 create trigger admin_service_collection_amount_guard
@@ -343,7 +371,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_required boolean;
   v_collected numeric(12,2);
@@ -365,7 +393,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists admin_service_request_completion_guard on admin_service.requests;
 create trigger admin_service_request_completion_guard
@@ -376,7 +404,7 @@ create or replace function admin_service.protect_collection_receipt()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if old.request_id is distinct from new.request_id
     or old.receipt_no is distinct from new.receipt_no
@@ -393,7 +421,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists admin_service_receipt_immutable on admin_service.collections;
 create trigger admin_service_receipt_immutable
