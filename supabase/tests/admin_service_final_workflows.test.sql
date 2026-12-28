@@ -1,7 +1,7 @@
 -- Admin Service final-workflow guardrails.
 -- Run with: supabase test db
 begin;
-select plan(5);
+select plan(7);
 
 select ok(
   (select relrowsecurity from pg_class where oid='admin_service.approval_events'::regclass)
@@ -31,6 +31,18 @@ select ok(
   exists(select 1 from pg_constraint where conrelid='admin_service.approval_events'::regclass and contype='f')
   and exists(select 1 from pg_constraint where conrelid='admin_service.sla_alerts'::regclass and contype='f'),
   'Approval and SLA records have enforced relational integrity'
+);
+
+select ok(
+  not has_table_privilege('authenticated','admin_service.approval_events','INSERT')
+  and not has_table_privilege('authenticated','admin_service.sla_alerts','INSERT')
+  and not has_column_privilege('authenticated','admin_service.sla_alerts','recipient_id','UPDATE'),
+  'Approval events are append-only and SLA users can only acknowledge alerts'
+);
+
+select ok(
+  exists(select 1 from pg_trigger where tgrelid='admin_service.requests'::regclass and tgname='admin_service_approval_transition_guard' and not tgisinternal),
+  'Approval decisions are guarded against direct table updates'
 );
 
 select * from finish();
