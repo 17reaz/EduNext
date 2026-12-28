@@ -7,6 +7,7 @@ export default function RolesPage({schoolId}:{schoolId:string}){
  const access=useSchoolPermissions(schoolId);
  const [roles,setRoles]=useState<ManagedSchoolRole[]>([]),[catalog,setCatalog]=useState<SchoolPermission[]>([]),[selected,setSelected]=useState(""),[name,setName]=useState(""),[description,setDescription]=useState(""),[keys,setKeys]=useState<string[]>([]),[creating,setCreating]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const canManage=access.can("roles.manage" as never);
+ const canViewRoles=access.can("acl-system.roles.view" as never)||access.can("roles.view" as never)||canManage;
  const load=useCallback(async()=>{if(!schoolId||access.loading)return;setLoading(true);try{const [r,c]=await Promise.all([listManagedSchoolRoles(schoolId),listSchoolPermissionCatalog(schoolId)]);setRoles(r);setCatalog(c);const current=r.find(x=>x.role_id===selected)??r[0];setSelected(current?.role_id??"");setName(current?.role_name??"");setDescription(current?.description??"");setKeys(current?.permission_keys??[]);setCreating(false);setError("")}catch(e){setError(e instanceof Error?e.message:"Unable to load role configuration")}finally{setLoading(false)}},[schoolId,access.loading]);
  // eslint-disable-next-line react-hooks/set-state-in-effect
  useEffect(()=>{void load()},[load]);
@@ -17,7 +18,7 @@ export default function RolesPage({schoolId}:{schoolId:string}){
  async function save(){setSaving(true);setError("");try{await saveSchoolRole({schoolId,roleId:creating?null:selected,name,description,permissionKeys:keys});setNotice("Role configuration saved.");await load()}catch(e){setError(e instanceof Error?e.message:"Unable to save role")}finally{setSaving(false)}}
  async function remove(){if(!selected||!window.confirm("Delete this custom role? This cannot be undone."))return;setSaving(true);setError("");try{await deleteSchoolRole(schoolId,selected);setNotice("Role deleted.");setSelected("");await load()}catch(e){setError(e instanceof Error?e.message:"Unable to delete role")}finally{setSaving(false)}}
  if(access.loading||loading)return <p className="p-8 text-sm text-muted-foreground">Loading access control...</p>;
- if(!access.can("roles.view" as never)&&!canManage)return <div className="rounded-lg border p-8 text-center"><ShieldCheck className="mx-auto size-8"/><h2 className="mt-3 font-semibold">Access restricted</h2><p className="mt-1 text-sm text-muted-foreground">You cannot view role configuration.</p></div>;
+ if(!canViewRoles)return <div className="rounded-lg border p-8 text-center"><ShieldCheck className="mx-auto size-8"/><h2 className="mt-3 font-semibold">Access restricted</h2><p className="mt-1 text-sm text-muted-foreground">You cannot view role configuration.</p></div>;
  const current=roles.find(r=>r.role_id===selected);
  return <div className="space-y-5">
   <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs text-muted-foreground">Administration / ACL & System</p><h2 className="mt-1 text-2xl font-semibold">Roles & permissions</h2><p className="mt-1 text-sm text-muted-foreground">Configure school roles and granular access rights.</p></div><button onClick={()=>void load()} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm"><RefreshCw className="size-4"/>Refresh</button></header>
@@ -31,6 +32,5 @@ export default function RolesPage({schoolId}:{schoolId:string}){
     {!creating&&!current&&<p className="p-10 text-center text-sm text-muted-foreground">Select a role to manage its permissions.</p>}
    </section>
   </div>
-  <section className="rounded-lg border bg-card p-4"><h3 className="font-semibold">Permission catalog</h3><p className="mt-1 text-sm text-muted-foreground">Registered capabilities. New module permissions can be added as modules connect to backend authorization.</p><div className="mt-3 flex flex-wrap gap-2">{catalog.map(p=><span key={p.permission_key} className="rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs">{p.permission_key}</span>)}</div></section>
  </div>
 }
