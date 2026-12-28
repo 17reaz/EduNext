@@ -34,7 +34,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
   const permissions = useSchoolPermissions(schoolId);
   const canViewStudents = permissions.can(SCHOOL_PERMISSIONS.studentsView);
-  const canView = canViewStudents || (pageSlug === "diary" && permissions.can("students.diary.view"));
+  const canView = canViewStudents || (pageSlug === "diary" && permissions.permissions.includes("students.diary.view"));
   const canCreate = permissions.can(SCHOOL_PERMISSIONS.studentsCreate) || permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const canUpdate = permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const [students, setStudents] = useState<StudentRecord[]>([]);
