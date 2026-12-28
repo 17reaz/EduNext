@@ -161,7 +161,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
     setNotice("");
     if (definition.settings) {
       const { error: saveError } = await supabase.schema("operations").from("module_workspace_settings").upsert({
-        school_id: schoolId, module_key: moduleKey, page_key: "settings", settings: draft
+        school_id: schoolId, module_key: moduleKey, page_key: "settings", settings: draft as Json
       }, { onConflict: "school_id,module_key,page_key" });
       if (saveError) setError(saveError.message);
       else { setSettings(draft); setNotice("Settings saved."); }
