@@ -135,8 +135,8 @@ export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: 
   const selectedFloor = buildingFloors.find((floor) => floor.id === selectedFloorId) ?? buildingFloors[0];
   const floorRooms = rooms.filter((room) => room.floor_id === selectedFloor?.id);
   const selectedRoom = floorRooms.find((room) => room.id === selectedRoomId) ?? null;
-  const runningAllocations = allocations.filter((allocation) => allocation.weekday === nowClock.weekday && allocation.starts_at.slice(0, 5) <= nowClock.time && allocation.ends_at.slice(0, 5) > nowClock.time);
-  const scheduledAllocations = allocations.filter((allocation) => allocation.weekday === nowClock.weekday && allocation.starts_at.slice(0, 5) > nowClock.time);
+  const runningAllocations = allocations.filter((allocation) => rooms.some((room) => room.id === allocation.room_id && room.status === "active") && allocation.weekday === nowClock.weekday && allocation.starts_at.slice(0, 5) <= nowClock.time && allocation.ends_at.slice(0, 5) > nowClock.time);
+  const scheduledAllocations = allocations.filter((allocation) => rooms.some((room) => room.id === allocation.room_id && room.status === "active") && allocation.weekday === nowClock.weekday && allocation.starts_at.slice(0, 5) > nowClock.time);
   const roomStatus = (room: Room) => {
     if (room.status === "maintenance") return "maintenance";
     if (room.status === "closed") return "closed";
