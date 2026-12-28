@@ -429,4 +429,14 @@ before update on admin_service.collections
 for each row execute function admin_service.protect_collection_receipt();
 
 
+
+-- These functions are trigger-only; prevent direct API/RPC execution.
+revoke execute on function admin_service.assign_request_number() from public, anon, authenticated;
+revoke execute on function admin_service.assign_receipt_number() from public, anon, authenticated;
+revoke execute on function admin_service.record_request_event() from public, anon, authenticated;
+revoke execute on function admin_service.record_collection_event() from public, anon, authenticated;
+revoke execute on function admin_service.guard_collection_amount() from public, anon, authenticated;
+revoke execute on function admin_service.guard_request_completion() from public, anon, authenticated;
+revoke execute on function admin_service.protect_collection_receipt() from public, anon, authenticated;
+
 commit;
