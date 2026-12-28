@@ -12,11 +12,7 @@ insert into identity.permissions(permission_key,description) values
  ('admission.approvals.configure','Configure admission approval stages')
 on conflict(permission_key) do update set description=excluded.description;
 
-insert into identity.role_permissions(role_id,permission_id)
-select r.id,p.id from identity.roles r cross join identity.permissions p
-where p.permission_key in ('admission.approvals.view','admission.approvals.first_review','admission.approvals.final_approval','admission.approvals.configure')
- and r.name in ('Owner','Admin','Principal','Admission Officer')
-on conflict do nothing;
+-- Permissions remain assignable through the school's dynamic role-permission settings; no role names are hard-coded.
 
 create table if not exists admission.approval_steps (
  id uuid primary key default gen_random_uuid(),
@@ -79,12 +75,12 @@ create policy admission_approval_actions_read on admission.approval_actions for 
 -- Default two-stage workflow for schools already configured for Admission.
 insert into admission.approval_steps(school_id,step_order,step_name,permission_key)
 select ss.school_id,1,'Admission Officer Review','admission.approvals.first_review'
-from admission.school_settings ss
+from (select distinct school_id from admission.applicants) ss
 where not exists(select 1 from admission.approval_steps x where x.school_id=ss.school_id)
 on conflict(school_id,step_order) do nothing;
 insert into admission.approval_steps(school_id,step_order,step_name,permission_key)
 select ss.school_id,2,'Principal Final Approval','admission.approvals.final_approval'
-from admission.school_settings ss
+from (select distinct school_id from admission.applicants) ss
 where not exists(select 1 from admission.approval_steps x where x.school_id=ss.school_id and x.step_order=2)
 on conflict(school_id,step_order) do nothing;
 
