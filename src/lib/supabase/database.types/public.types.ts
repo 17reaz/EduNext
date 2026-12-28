@@ -1000,6 +1000,10 @@ export type PublicSchema = {
           student_code: string
         }[]
       }
+      delete_student_document: {
+        Args: { p_document_id: string; p_school_id: string; p_student_id: string }
+        Returns: undefined
+      }
       is_edunext_platform_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
