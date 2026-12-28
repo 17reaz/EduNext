@@ -66,10 +66,10 @@ const moduleProgress: Record<string, {
     next: "Complete leave-balance accrual and carry-forward rules, payroll period approval/locking and payment posting, payslip PDF generation, employee document storage, richer attendance analytics, actionable data checks and end-to-end role-based acceptance testing.",
   },
   inventory: {
-    progress: 20, status: "Foundation", batch: 3,
-    summary: "Inventory has basic item and stock-movement data connections, not a complete stock-control workflow.",
-    delivered: ["Items and stock data foundation", "Stock movement data connection"],
-    next: "Build purchasing, receiving, transfers, adjustments, reorder controls, fixed assets and depreciation.",
+    progress: 85, status: "In progress", batch: 3,
+    summary: "Inventory now has dedicated school-scoped workflows for the item catalogue, supplier register, purchase lifecycle, stock ledger, fixed assets, depreciation, reports and settings. Database controls protect tenant isolation, stock balances and audit history.",
+    delivered: ["Item catalogue with school-unique names, SKU/barcode fields, reorder levels and live on-hand balances", "Supplier register with contact details and active/inactive status", "Multi-line purchase orders with automatic totals and draft → ordered → received/cancelled lifecycle", "Transactional purchase receiving that posts stock-in movements and weighted-average item cost", "Stock-in, stock-out and signed adjustment workflows with database-level no-negative-stock protection", "Append-only stock movement ledger with reference and notes; corrections use compensating movements", "Fixed-asset register with cost, salvage value, useful life, location and asset status", "Straight-line and reducing-balance depreciation calculation with controlled posting to asset book value", "Low-stock and stock valuation reports plus school inventory defaults", "School-scoped RLS, composite tenant foreign keys, dynamic-role permission alignment and CI verification"],
+    next: "Add warehouse/location-based balances and transfers, partial purchase receipts, purchase approval routing, accounting journal integration for depreciation, and end-to-end acceptance testing with real school roles.",
   },
   library: {
     progress: 25, status: "Foundation", batch: 4,
@@ -140,12 +140,11 @@ const pageAuditGroups = [
   {
     id: "table-crud",
     title: "Generic table CRUD — data connected, workflow UI incomplete",
-    count: 8,
+    count: 6,
     tone: "amber" as const,
     description: "These pages currently use the shared generic JSON record editor. They connect to a table, but do not yet provide purpose-built forms, business rules or complete end-to-end workflows.",
     recommendation: "Show a visible “Generic CRUD · Incomplete” label. Keep the data safe, then replace the JSON editor with domain-specific forms, validation, filters and workflow actions.",
     modules: [
-      { name: "Inventory", pages: ["Items & stock", "Stock operations"] },
       { name: "Library", pages: ["Catalogue", "Circulation"] },
       { name: "Transport", pages: ["Transport requests", "Passenger assignments"] },
       { name: "Material Distribution", pages: ["Distribution"] },
@@ -155,13 +154,12 @@ const pageAuditGroups = [
   {
     id: "workspace-prototype",
     title: "Generic workspace / prototype — not a complete domain module",
-    count: 33,
+    count: 28,
     tone: "amber" as const,
     description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a record here does not mean its real domain workflow is complete.",
     recommendation: "Show a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they use their real domain tables, permissions, validation and workflow transitions.",
     modules: [
       { name: "ACL & System", pages: ["Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
-      { name: "Inventory", pages: ["Purchases", "Fixed assets", "Depreciation", "Reports", "Settings"] },
       { name: "Library", pages: ["Browse books", "Patrons", "Overdue", "Reports", "Settings"] },
       { name: "Transport", pages: ["Fuel", "Maintenance", "Reports", "Settings"] },
       { name: "Accounts", pages: ["Vouchers", "Reports", "Settings"] },
@@ -175,6 +173,7 @@ const pageAuditGroups = [
 ];
 
 const recentDeliveries = [
+  { title: "Inventory module", detail: "Purpose-built catalogue, supplier, procurement, stock ledger, fixed-asset and depreciation workflows are in main; database controls and CI verified.", modules: "Inventory · 85%" },
   { title: "Transactional and security hardening", detail: "Issues #19, #25–#29 and #31–#33 fixed and merged to main; CI passed (build, Vitest and ESLint).", modules: "Academic · Students · Exam · Accounts · Communications · ACL & System" },
   { title: "Student service workspace", detail: "Student submodule workspaces and completion hardening are in main; remaining service workflows are still tracked separately.", modules: "Students" },
   { title: "Admin Service", detail: "Core request, approval, collection, receipt, SLA and audit workflows are implemented; end-to-end school acceptance checks remain.", modules: "Admin Service · 95% estimated" },
