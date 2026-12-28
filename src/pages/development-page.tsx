@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed,
-  Clock3, Layers3, ListChecks, Search, Target, TrendingUp,
+  Clock3, FileWarning, Layers3, ListChecks, Search, Target, TrendingUp, Workflow,
 } from "lucide-react";
 import { SCHOOL_MODULES } from "@/config/school-modules";
 
@@ -25,8 +25,8 @@ const moduleProgress: Record<string, {
   },
   students: {
     progress: 62, status: "In progress", batch: 1,
-    summary: "Student records and ID/access cards are implemented; several student-service navigation entries still need real workflows.",
-    delivered: ["Student records and profile foundation", "ID/access card templates, issue, status management and print layout", "Attendance entry connected to school operations"],
+    summary: "Student records, ID/access cards and the dedicated student-service workspace are present. Several service areas still need complete domain workflows and acceptance testing.",
+    delivered: ["Student records and profile foundation", "ID/access card templates, issue, status management and print layout", "Attendance entry connected to school operations", "Atomic attendance batch validation and persistence", "Dedicated student submodule workspace and school-scoped data foundations"],
     next: "Complete prefects, diary, applications, enrollment, sibling verification, profile requests, reports and data checks.",
   },
   discipline: {
@@ -38,13 +38,13 @@ const moduleProgress: Record<string, {
   academic: {
     progress: 55, status: "In progress", batch: 2,
     summary: "Academic setup and selected planning workspaces exist; the full curriculum and teaching lifecycle remains open.",
-    delivered: ["Academic sessions, classes, sections and subject foundations", "Routines, teacher assignments and lesson-plan workspaces", "Academic API foundation"],
+    delivered: ["Academic sessions, classes, sections and subject foundations", "Atomic academic-session activation with one-active-session-per-school protection", "Routines, teacher assignments and lesson-plan workspaces", "Academic API foundation"],
     next: "Complete substitutions, syllabus, curriculum frameworks, book lists, teacher studio, session migration, reports and settings.",
   },
   exam: {
     progress: 45, status: "In progress", batch: 2,
     summary: "Exam and assessment foundations are present, but end-to-end result processing is not yet complete.",
-    delivered: ["Exam management and marks workspace", "Exam configuration and assessment page foundation", "Assessment API foundation"],
+    delivered: ["Exam management and marks workspace", "Atomic assessment mark batch validation and save", "Exam configuration and assessment page foundation", "Assessment API foundation"],
     next: "Complete marking schemes, evaluation, result processing, approvals, report cards, exam documents and reports.",
   },
   "teaching-self-care": {
@@ -56,7 +56,7 @@ const moduleProgress: Record<string, {
   accounts: {
     progress: 55, status: "In progress", batch: 3,
     summary: "Fee, invoice, payment and expense operations are available; accounting controls and reconciliation need completion.",
-    delivered: ["Fee structures and student invoice foundation", "Payment collection and allocation", "School expense recording and billing workspace"],
+    delivered: ["Fee structures and student invoice foundation", "Atomic invoice plus invoice-item creation", "Atomic payment allocation and invoice-status update with invoice row locking", "Server-side discount validation", "School expense recording and billing workspace"],
     next: "Complete fee concessions, group invoices, vouchers, ledger/reconciliation, reports and accounting settings.",
   },
   hr: {
@@ -110,13 +110,13 @@ const moduleProgress: Record<string, {
   communications: {
     progress: 40, status: "In progress", batch: 5,
     summary: "SMS and email workflows are available; broader school communications and campaign management are pending.",
-    delivered: ["SMS sending workspace", "Email compose and message workspace", "Delivery-log navigation and data foundation"],
+    delivered: ["SMS sending workspace", "Email compose and message workspace", "Per-school email idempotency keys and duplicate-retry protection", "Delivery-log navigation and data foundation"],
     next: "Complete templates, newsletters, audience groups, scheduled campaigns and delivery analytics.",
   },
   "acl-system": {
     progress: 50, status: "In progress", batch: 6,
     summary: "User and role management foundations exist; the wider platform administration workspace is incomplete. RBAC activation remains separate.",
-    delivered: ["School user management and invitations", "Dynamic role and permission catalogue foundations", "SaaS subscription/billing and selected system controls"],
+    delivered: ["School user management and invitations", "Invitation field-length validation and safe provisioning behavior", "Dynamic role and permission catalogue foundations", "SaaS subscription/billing and selected system controls"],
     next: "Complete audit trail, institution controls, print templates, payment gateways, attendance connections, alerts, announcements and bank logs.",
   },
   "help-support": {
@@ -134,6 +134,60 @@ const batches = [
   { id: 4, title: "Library, Transport & Distribution", note: "School facilities and physical resources" },
   { id: 5, title: "Alumni, Admin, Resources & Communications", note: "Community, internal services and communication" },
   { id: 6, title: "ACL/System & Help/Support", note: "Platform administration and support operations" },
+];
+
+const pageAuditGroups = [
+  {
+    id: "table-crud",
+    title: "Generic table CRUD — data connected, workflow UI incomplete",
+    count: 8,
+    tone: "amber" as const,
+    description: "These pages currently use the shared generic JSON record editor. They connect to a table, but do not yet provide purpose-built forms, business rules or complete end-to-end workflows.",
+    recommendation: "Show a visible “Generic CRUD · Incomplete” label. Keep the data safe, then replace the JSON editor with domain-specific forms, validation, filters and workflow actions.",
+    modules: [
+      { name: "Inventory", pages: ["Items & stock", "Stock operations"] },
+      { name: "Library", pages: ["Catalogue", "Circulation"] },
+      { name: "Transport", pages: ["Transport requests", "Passenger assignments"] },
+      { name: "Material Distribution", pages: ["Distribution"] },
+      { name: "Alumni", pages: ["Records"] },
+    ],
+  },
+  {
+    id: "workspace-prototype",
+    title: "Generic workspace / prototype — not a complete domain module",
+    count: 33,
+    tone: "amber" as const,
+    description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a record here does not mean its real domain workflow is complete.",
+    recommendation: "Show a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they use their real domain tables, permissions, validation and workflow transitions.",
+    modules: [
+      { name: "ACL & System", pages: ["Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
+      { name: "Inventory", pages: ["Purchases", "Fixed assets", "Depreciation", "Reports", "Settings"] },
+      { name: "Library", pages: ["Browse books", "Patrons", "Overdue", "Reports", "Settings"] },
+      { name: "Transport", pages: ["Fuel", "Maintenance", "Reports", "Settings"] },
+      { name: "Accounts", pages: ["Vouchers", "Reports", "Settings"] },
+      { name: "Communications", pages: ["Templates", "Newsletters", "Settings"] },
+      { name: "Material Distribution", pages: ["Reports", "Settings"] },
+      { name: "Alumni", pages: ["Applications"] },
+      { name: "Resources", pages: ["Documents", "Settings"] },
+    ],
+  },
+  {
+    id: "exam-aliases",
+    title: "Exam navigation entries sharing one screen",
+    count: 9,
+    tone: "blue" as const,
+    description: "The Exam module currently routes all nine menu entries to the same AssessmentPage component. Exam management and mark entry exist, but the remaining menu items are not separate screens yet.",
+    recommendation: "Keep the entries visible but label unfinished destinations “Planned”. Split the shared screen into dedicated result processing, report cards, exam documents, junior assessment, remarks, data checks and settings pages.",
+    modules: [
+      { name: "Exam", pages: ["Overview", "Exam management", "Marks & evaluation", "Junior assessments", "Remarks & comments", "Reports", "Exam documents", "Data checks", "Settings"] },
+    ],
+  },
+];
+
+const recentDeliveries = [
+  { title: "Transactional and security hardening", detail: "Issues #19, #25–#29 and #31–#33 fixed and merged to main; CI passed (build, Vitest and ESLint).", modules: "Academic · Students · Exam · Accounts · Communications · ACL & System" },
+  { title: "Student service workspace", detail: "Student submodule workspaces and completion hardening are in main; remaining service workflows are still tracked separately.", modules: "Students" },
+  { title: "Admin Service", detail: "Core request, approval, collection, receipt, SLA and audit workflows are implemented; end-to-end school acceptance checks remain.", modules: "Admin Service · 95% estimated" },
 ];
 
 const modules = SCHOOL_MODULES.map((module) => ({
@@ -285,8 +339,46 @@ export default function DevelopmentPage() {
         </div>
       </section>
 
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Placeholder & generic page audit</h2>
+          <p className="mt-1 text-sm text-muted-foreground">The menu has pages that look complete but are still shared generic CRUD screens or prototype workspaces. These are separated here so progress is not overstated.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">8</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">33</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Exam shared-screen entries</p><p className="mt-2 text-2xl font-semibold tabular-nums">9</p><p className="mt-1 text-xs text-muted-foreground">One component, not nine separate pages</p></article>
+        </div>
+        <div className="rounded-lg border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
+          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 41 pages still use generic CRUD/prototype implementations, and all 9 Exam menu entries currently share one screen. They must not be counted as fully delivered domain workflows.
+        </div>
+        <div className="space-y-3">
+          {pageAuditGroups.map((group) => (
+            <article key={group.id} className="overflow-hidden rounded-lg border bg-card">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b p-4">
+                <div className="flex items-start gap-2"><FileWarning className="mt-0.5 size-4 text-amber-600" /><div><h3 className="text-sm font-semibold">{group.title}</h3><p className="mt-1 text-xs text-muted-foreground">{group.description}</p></div></div>
+                <span className="rounded-md border bg-muted px-2 py-1 text-xs font-semibold tabular-nums">{group.count} entries</span>
+              </div>
+              <div className="grid gap-3 p-4 lg:grid-cols-[1fr_1fr]">
+                <div className="space-y-3">
+                  {group.modules.map((item) => <div key={item.name}><p className="text-xs font-semibold">{item.name}</p><div className="mt-1 flex flex-wrap gap-1.5">{item.pages.map((page) => <span key={page} className="rounded-md border bg-background px-2 py-1 text-[11px] text-muted-foreground">{page}</span>)}</div></div>)}
+                </div>
+                <div className="rounded-md border bg-muted/30 p-3"><p className="mb-1 flex items-center gap-2 text-xs font-semibold"><Workflow className="size-3.5" />How this should appear</p><p className="text-xs leading-5 text-muted-foreground">{group.recommendation}</p></div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div><h2 className="text-lg font-semibold">Recent merged deliveries</h2><p className="mt-1 text-sm text-muted-foreground">Recent work included in the current main branch.</p></div>
+        <div className="grid gap-3 lg:grid-cols-3">
+          {recentDeliveries.map((item) => <article key={item.title} className="rounded-lg border bg-card p-4"><div className="flex items-center gap-2 text-xs font-semibold"><CheckCircle2 className="size-4 text-emerald-600" />{item.title}</div><p className="mt-2 text-xs leading-5 text-muted-foreground">{item.detail}</p><p className="mt-3 border-t pt-2 text-[11px] text-muted-foreground">{item.modules}</p></article>)}
+        </div>
+      </section>
+
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
-        <span>Progress values are manual estimates from the current main-branch source audit, not runtime telemetry.</span>
+        <span>Progress values are manual estimates from the current main-branch source audit, not runtime telemetry. Generic CRUD and prototype pages are listed separately and are not counted as complete workflows.</span>
         <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" />Last audited: 28 Dec 2026</span>
       </footer>
     </div>
