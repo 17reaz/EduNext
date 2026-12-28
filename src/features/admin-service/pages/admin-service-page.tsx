@@ -117,7 +117,12 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
         ? db.from("sla_alerts").select("id,request_id,alert_type,due_date,acknowledged_at").eq("school_id", schoolId).is("acknowledged_at", null).order("due_date").limit(100)
         : Promise.resolve({ data: [], error: null }),
       !canViewRequestDetails && permissionKeys.includes("admin-service.collections.view") && pageSlug === "collections"
-        ? (supabase as any).rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
+        ? (supabase as unknown as {
+          rpc: (functionName: string, args: { p_school_id: string }) => Promise<{
+            data: CollectionRequestLabel[] | null;
+            error: { message: string } | null;
+          }>;
+        }).rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
         : Promise.resolve({ data: [], error: null }),
     ]);
     const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult].find((result) => result.error);
