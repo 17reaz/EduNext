@@ -384,7 +384,7 @@ end;
 $;
 revoke all on function inventory.guard_depreciation_entry() from public,anon,authenticated;
 drop trigger if exists inventory_depreciation_entry_guard on inventory.depreciation_entries;
-create trigger inventory_depreciation_entry_guard before insert or update or delete on inventory.depreciation_entries
+create trigger inventory_depreciation_entry_guard before insert on inventory.depreciation_entries
 for each row execute function inventory.guard_depreciation_entry();
 
 -- Create granular permissions and copy existing item-view role assignments (no hardcoded role names).
