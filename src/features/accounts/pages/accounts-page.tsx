@@ -44,8 +44,9 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const load=useCallback(async()=>{
     if(!schoolId)return; setLoading(true);setError("");
     try{
-      let a=await listAccounts(schoolId);
-      if(a.length===0){await initializeAccounting(schoolId);a=await listAccounts(schoolId);}
+      const wantsAccounts=["overview","chart-of-accounts","vouchers","bank-cash","reconciliation","reports"].includes(pageSlug);
+      let a=wantsAccounts?await listAccounts(schoolId):[];
+      if(wantsAccounts&&a.length===0){await initializeAccounting(schoolId);a=await listAccounts(schoolId);}
       const wantsEntries=["overview","vouchers","reports","reconciliation"].includes(pageSlug);
       const wantsLines=["overview","reports","reconciliation"].includes(pageSlug);
       const wantsBanks=["overview","bank-cash","reconciliation"].includes(pageSlug);
