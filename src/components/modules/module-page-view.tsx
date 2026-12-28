@@ -46,6 +46,55 @@ const resources: Record<string, Record<string, Resource>> = {
   alumni: { records: { schema: "alumni", table: "records", label: "Alumni records" } },
 };
 
+
+const INTERNAL_FIELD_PATTERN = /(^id$|_id$|^school_id$|^created_at$|^updated_at$|^deleted_at$)/i;
+const UUID_VALUE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isInternalField(key: string) {
+  return INTERNAL_FIELD_PATTERN.test(key);
+}
+
+function isUuidValue(value: unknown): boolean {
+  return typeof value === "string" && UUID_VALUE_PATTERN.test(value.trim());
+}
+
+function toDisplayValue(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (isUuidValue(value)) return null;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) {
+    const items = value.map(toDisplayValue).filter((item): item is string => item !== null);
+    return items.length ? items.join(", ") : null;
+  }
+  if (typeof value === "object") {
+    const visible = Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([key]) => !isInternalField(key))
+        .map(([key, item]) => [key, toDisplayValue(item)])
+        .filter((entry): entry is [string, string] => entry[1] !== null),
+    );
+    return Object.keys(visible).length ? Object.entries(visible).map(([key, item]) => `${key.replaceAll("_", " ")}: ${item}`).join(" · ") : null;
+  }
+  return null;
+}
+
+function getDisplayEntries(row: RowData) {
+  return Object.entries(row)
+    .filter(([key]) => !isInternalField(key))
+    .map(([key, value]) => ({ key, value: toDisplayValue(value) }))
+    .filter((entry): entry is { key: string; value: string } => entry.value !== null);
+}
+
+function formatFieldLabel(key: string) {
+  return key.replaceAll("_", " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+}
+
+function getRecordHeading(entries: ReturnType<typeof getDisplayEntries>, fallback: string) {
+  const heading = entries.find(({ key }) => /^(title|name|full_name|student_name|book_title|code|student_code|reference_no|request_number)$/i.test(key));
+  return heading?.value ?? `${fallback.replace(/s$/i, "")} record`;
+}
+
 function PageHeading({ module, page }: { module: ModuleConfig; page: ModulePageConfig }) {
   return <div className="flex flex-wrap items-start justify-between gap-4">
     <div className="flex items-start gap-3"><Link to="/app" className="mt-1 rounded-md border p-2 text-muted-foreground hover:bg-muted" aria-label="Back to dashboard"><ArrowLeft className="size-4" /></Link><div><p className="text-xs font-medium text-muted-foreground">{module.title} / {page.title}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{page.title}</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">{module.description}</p></div></div>
@@ -87,7 +136,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
 
   function beginEdit(row: RowData) {
     const draft = Object.fromEntries(
-      Object.entries(row).filter(([key]) => !["id", "school_id", "created_at"].includes(key)),
+      Object.entries(row).filter(([key, value]) => !isInternalField(key) && !isUuidValue(value)),
     );
     setJson(JSON.stringify(draft, null, 2));
     setEditingId(row.id);
@@ -153,7 +202,25 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
           {error && <p role="alert" className="m-3 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
           {notice && <p className="m-3 rounded-md border bg-muted p-3 text-xs">{notice}</p>}
           <div className="divide-y">
-            {loading ? <p className="p-8 text-center text-sm text-muted-foreground">Loading records...</p> : visibleRows.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No records found for this school.</p> : visibleRows.map((row) => <article key={row.id} className="flex items-start justify-between gap-3 p-4"><pre className="min-w-0 flex-1 overflow-hidden whitespace-pre-wrap break-words text-xs text-muted-foreground">{JSON.stringify(row, null, 2)}</pre><div className="flex shrink-0 gap-1"><button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button><button type="button" onClick={() => void deleteRecord(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-3.5" /></button></div></article>)}
+            {loading ? <p className="p-8 text-center text-sm text-muted-foreground">Loading records...</p> : visibleRows.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No records found for this school.</p> : visibleRows.map((row) => {
+              const entries = getDisplayEntries(row);
+              const heading = getRecordHeading(entries, resource.label);
+              return <article key={row.id} className="flex items-start justify-between gap-3 p-4">
+                <div className="min-w-0 flex-1 space-y-3">
+                  <h4 className="truncate text-sm font-semibold text-foreground">{heading}</h4>
+                  {entries.length > 0 ? <dl className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
+                    {entries.filter(({ key }) => !/^(title|name|full_name|student_name|book_title|code|student_code|reference_no|request_number)$/i.test(key)).map(({ key, value }) => <div key={key} className="min-w-0">
+                      <dt className="text-[11px] font-medium capitalize text-muted-foreground">{formatFieldLabel(key)}</dt>
+                      <dd className="break-words text-xs text-foreground">{value}</dd>
+                    </div>)}
+                  </dl> : <p className="text-xs text-muted-foreground">No displayable details.</p>}
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button>
+                  <button type="button" onClick={() => void deleteRecord(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-3.5" /></button>
+                </div>
+              </article>;
+            })}
           </div>
         </section>
         <section className="rounded-lg border bg-card p-4">
