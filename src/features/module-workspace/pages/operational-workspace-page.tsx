@@ -85,17 +85,17 @@ function asText(value: unknown) {
   return value == null ? "" : String(value);
 }
 
-const UUID_TEXT_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
+const UUID_TEXT_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
 
 function safeWorkspaceSummary(row: WorkspaceRow, audit: boolean) {
   if (audit) return row.actor_id ? "Actor: Authenticated user · Activity recorded" : "System activity recorded";
   if (row.summary) {
-    const safeSummary = row.summary.replace(UUID_TEXT_PATTERN, "").trim();
+    const safeSummary = row.summary.replace(new RegExp(UUID_TEXT_PATTERN.source, "gi"), "").trim();
     if (safeSummary) return safeSummary;
   }
   return Object.entries((row.record_data ?? {}) as Record<string, unknown>)
-    .filter(([key, value]) => !/(^id$|_id$)/i.test(key) && !UUID_TEXT_PATTERN.test(asText(value)))
-    .map(([key, value]) => key.replaceAll("_", " ") + ": " + asText(value).replace(UUID_TEXT_PATTERN, "").trim())
+    .filter(([key, value]) => !/(^id$|_id$)/i.test(key) && !new RegExp("^" + UUID_TEXT_PATTERN.source + "$", "i").test(asText(value)))
+    .map(([key, value]) => key.replaceAll("_", " ") + ": " + asText(value).replace(new RegExp(UUID_TEXT_PATTERN.source, "gi"), "").trim())
     .filter((entry) => !entry.endsWith(": "))
     .join(" · ");
 }
