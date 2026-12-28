@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Activity, AlertTriangle, BookOpen, Building2, CalendarDays, CheckCircle2,
   Clock3, DoorOpen, GraduationCap, Layers3, Map, Pencil, Plus, RefreshCw,
   Search, Trash2, Users, Wrench, X,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase/client";
 
 type Row = Record<string, any>;
@@ -75,6 +76,7 @@ export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: 
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [nowClock, setNowClock] = useState(localSchoolClock);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -122,14 +124,16 @@ export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: 
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs the asynchronous workspace query.
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowClock(localSchoolClock()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const selectedBuilding = buildings.find((building) => building.id === selectedBuildingId) ?? buildings[0];
   const buildingFloors = floors.filter((floor) => floor.building_id === selectedBuilding?.id).sort((a, b) => a.floor_number - b.floor_number);
   const selectedFloor = buildingFloors.find((floor) => floor.id === selectedFloorId) ?? buildingFloors[0];
   const floorRooms = rooms.filter((room) => room.floor_id === selectedFloor?.id);
   const selectedRoom = floorRooms.find((room) => room.id === selectedRoomId) ?? null;
-  const clock = useMemo(() => localSchoolClock(), []);
-  const nowClock = localSchoolClock();
   const runningAllocations = allocations.filter((allocation) => allocation.weekday === nowClock.weekday && allocation.starts_at.slice(0, 5) <= nowClock.time && allocation.ends_at.slice(0, 5) > nowClock.time);
   const scheduledAllocations = allocations.filter((allocation) => allocation.weekday === nowClock.weekday && allocation.starts_at.slice(0, 5) > nowClock.time);
   const roomStatus = (room: Room) => {
@@ -300,7 +304,7 @@ export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: 
     </form>}
   </>;
 
-  const selectedRoomAllocation = selectedRoom ? roomAllocation(selectedRoom.id) : undefined;
+  const selectedRoomAllocation = selectedRoom?.status === "active" ? roomAllocation(selectedRoom.id) : undefined;
   const selectedRoutine = selectedRoomAllocation ? routineForAllocation(selectedRoomAllocation) : undefined;
   const currentRoomDetails = selectedRoom && <section className="rounded-lg border bg-card p-4">
     <div className="flex items-start justify-between gap-2"><div><p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Selected room</p><h3 className="mt-1 text-lg font-semibold">{selectedRoom.room_number} · {selectedRoom.name}</h3></div><StatusBadge status={roomStatus(selectedRoom)} /></div>
@@ -313,7 +317,7 @@ export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: 
 
   return <div className="space-y-5">
     {header}
-    <nav className="flex gap-1 overflow-x-auto border-b pb-2" aria-label="Floor Operations pages">{pageLinks.map(([slug, label]) => <a key={slug} href={`/app?module=floor-operations&page=${slug}`} className={`shrink-0 rounded-md px-3 py-2 text-xs ${pageSlug === slug ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{label}</a>)}</nav>
+    <nav className="flex gap-1 overflow-x-auto border-b pb-2" aria-label="Floor Operations pages">{pageLinks.map(([slug, label]) => <Link key={slug} to={`/app?module=floor-operations&page=${slug}`} className={`shrink-0 rounded-md px-3 py-2 text-xs ${pageSlug === slug ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{label}</Link>)}</nav>
     {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-md border bg-muted p-3 text-xs">{notice}</p>}
     {loading ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map((item) => <div key={item} className="h-24 animate-pulse rounded-lg bg-muted" />)}</div> : <>
