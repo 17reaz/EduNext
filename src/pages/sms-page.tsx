@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2, Clock3, CreditCard, MessageSquare, RefreshCw, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock3, CreditCard, MessageSquare, RefreshCw, Send, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { supabase } from "@/lib/supabase/client";
