@@ -74,3 +74,6 @@
 
 - HR actionable data checks and expanded employee profile fields: `3669708338f4cfa7d824326081242b461a0d6821` (latest page revision)
 - HR progress update: `c502961d951a9f8edbef39ff15697291171d2619`
+
+- HR actionable checks and employee profile lifecycle fields: `b7825696ba9b2cc3e3d14545cdac2593a5133264`
+- Human-readable HR record labels: `352873f3ab0508476e628ed75ec381bd001efb12`
