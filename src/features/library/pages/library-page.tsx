@@ -72,7 +72,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Library data could not be loaded.");
     } finally { setLoading(false); }
-  }, [schoolId]);
+  }, [schoolId, pageSlug]);
 
   useEffect(() => { void load(); }, [load]);
 
