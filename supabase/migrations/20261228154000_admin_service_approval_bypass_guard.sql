@@ -29,6 +29,7 @@ begin
       new.status:='waiting';
     else
       new.approval_status:='not_required';
+      new.status:='open';
     end if;
   elsif tg_op='UPDATE' and old.approver_id is distinct from new.approver_id
     and new.approver_id is not null and new.approval_status='not_required' then
