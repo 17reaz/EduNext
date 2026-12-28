@@ -211,7 +211,7 @@ end $$;
 -- Prevent edits to received purchase lines and manual receipt-state changes.
 create or replace function inventory.guard_purchase_line()
 returns trigger language plpgsql security invoker set search_path = ''
-as $
+as $inventory_fn$
 declare v_purchase inventory.purchases%rowtype; v_school uuid; v_purchase_id uuid;
 begin
   v_school := coalesce(new.school_id,old.school_id);
@@ -222,7 +222,7 @@ begin
   if tg_op='DELETE' then return old; end if;
   return new;
 end;
-$;
+$inventory_fn$;
 revoke all on function inventory.guard_purchase_line() from public,anon,authenticated;
 drop trigger if exists inventory_purchase_line_guard on inventory.purchase_lines;
 create trigger inventory_purchase_line_guard before insert or update or delete on inventory.purchase_lines
@@ -230,7 +230,7 @@ for each row execute function inventory.guard_purchase_line();
 
 create or replace function inventory.guard_purchase_status()
 returns trigger language plpgsql security invoker set search_path = ''
-as $
+as $inventory_fn$
 begin
   if new.status='received' and old.status is distinct from 'received'
      and (new.received_at is null or not exists(
@@ -244,7 +244,7 @@ begin
   end if;
   return new;
 end;
-$;
+$inventory_fn$;
 revoke all on function inventory.guard_purchase_status() from public,anon,authenticated;
 drop trigger if exists inventory_purchase_status_guard on inventory.purchases;
 create trigger inventory_purchase_status_guard before update on inventory.purchases
@@ -254,7 +254,7 @@ create or replace function inventory.create_purchase(
   p_school_id uuid,p_purchase_no text,p_supplier_id uuid,p_purchase_date date,
   p_expected_date date,p_notes text,p_lines jsonb
 ) returns uuid language plpgsql security invoker set search_path = ''
-as $
+as $inventory_fn$
 declare v_id uuid; v_line jsonb; v_item uuid; v_qty numeric; v_cost numeric;
 begin
   if auth.uid() is null
@@ -281,7 +281,7 @@ begin
   end loop;
   return v_id;
 end;
-$;
+$inventory_fn$;
 revoke all on function inventory.create_purchase(uuid,text,uuid,date,date,text,jsonb) from public,anon;
 grant execute on function inventory.create_purchase(uuid,text,uuid,date,date,text,jsonb) to authenticated;
 
@@ -309,7 +309,7 @@ for each row execute function inventory.refresh_purchase_total();
 
 create or replace function inventory.receive_purchase(p_school_id uuid,p_purchase_id uuid)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $inventory_fn$
 declare v_purchase inventory.purchases%rowtype; v_line record; v_balance numeric; v_old_cost numeric;
 begin
   if auth.uid() is null
@@ -343,7 +343,7 @@ grant execute on function inventory.receive_purchase(uuid,uuid) to authenticated
 
 create or replace function inventory.post_depreciation(p_school_id uuid,p_entry_id uuid)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $inventory_fn$
 declare v_entry inventory.depreciation_entries%rowtype; v_asset inventory.fixed_assets%rowtype;
 begin
   if auth.uid() is null
@@ -373,7 +373,7 @@ grant update (asset_code,name,category,serial_number,purchase_date,purchase_cost
 
 create or replace function inventory.guard_depreciation_entry()
 returns trigger language plpgsql security invoker set search_path = ''
-as $
+as $inventory_fn$
 begin
   if tg_op='INSERT' and (new.status<>'calculated' or new.posted_at is not null or new.posted_by is not null) then
     raise exception 'Depreciation entries must be created in calculated status' using errcode='23514';
@@ -381,7 +381,7 @@ begin
   if tg_op<>'INSERT' then raise exception 'Depreciation entries are immutable; posting is handled by the approved workflow' using errcode='55000'; end if;
   return new;
 end;
-$;
+$inventory_fn$;
 revoke all on function inventory.guard_depreciation_entry() from public,anon,authenticated;
 drop trigger if exists inventory_depreciation_entry_guard on inventory.depreciation_entries;
 create trigger inventory_depreciation_entry_guard before insert on inventory.depreciation_entries
