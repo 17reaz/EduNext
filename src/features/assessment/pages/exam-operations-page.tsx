@@ -67,6 +67,7 @@ function RemarksPage({ schoolId }: { schoolId: string }) {
         db("exam_remarks").select("*").eq("school_id", schoolId).eq("exam_id", selectedExam.id).order("created_at"),
       ]);
       if (remarkRows.error) throw remarkRows.error;
+      if (subjectNameRows.error) throw subjectNameRows.error;
       setStudents(studentRows); setRemarks((remarkRows.data ?? []) as Remark[]);
       setDrafts(Object.fromEntries((remarkRows.data ?? []).map((x: Remark) => [x.student_id, x.remark])));
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load student remarks."); }
@@ -165,9 +166,9 @@ function ReportsPage({ schoolId }: { schoolId: string }) {
         const total = values.reduce<number>((sum, x) => sum + (x ?? 0), 0);
         const percent = full ? total / full * 100 : 0;
         const passed = complete && subjectRows.every((subject) => (map.get(subject.id + ":" + student.id) ?? 0) >= Number(subject.pass_marks));
-        const grade = complete ? ((gradeRows.data ?? []) as Grade[]).find((g) => percent >= Number(g.min_percentage) && percent <= Number(g.max_percentage))?.letter_grade ?? "—" : "Pending";
+        const grade = complete ? ((gradeRows.data ?? []) as { letter_grade: string; min_percentage: number; max_percentage: number }[]).find((g) => percent >= Number(g.min_percentage) && percent <= Number(g.max_percentage))?.letter_grade ?? (percent >= 80 ? "A+" : percent >= 70 ? "A" : percent >= 60 ? "A-" : percent >= 50 ? "B" : percent >= 40 ? "C" : percent >= 33 ? "D" : "F") : "Pending";
         return { student, total, full, percent, grade, complete, passed, subjectMarks };
-      }).sort((a, b) => Number(b.complete) - Number(a.complete) || Number(b.passed) - Number(a.passed) || b.percent - a.percent || String(a.student.roll_number ?? "").localeCompare(String(b.student.roll_number ?? ""), undefined, { numeric: true }));
+      }).sort((a, b) => Number(b.complete) - Number(a.complete) || b.percent - a.percent || String(a.student.roll_number ?? "").localeCompare(String(b.student.roll_number ?? ""), undefined, { numeric: true }));
       setSubjects(subjectRows); setSubjectNames(Object.fromEntries((subjectNameRows.data ?? []).map((x: { id: string; name: string }) => [x.id, x.name]))); setRemarks((remarkRows.data ?? []) as Remark[]); setResults(computed);
     } catch (e) { throw e; }
     finally { setReportLoading(false); }
