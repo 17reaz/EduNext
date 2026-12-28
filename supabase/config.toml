@@ -1,0 +1,7 @@
+# Public endpoints validate a one-time application upload token or an authenticated
+# school permission inside the function. Do not enable gateway JWT verification.
+[functions.upload-public-application-document]
+verify_jwt = false
+
+[functions.application-notification-dispatch]
+verify_jwt = false
