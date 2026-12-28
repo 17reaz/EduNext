@@ -243,9 +243,17 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
   }
 
   function exportCsv() {
-    const headers = ["title", "status", "summary", "created_at"];
-    const csv = [headers.join(","), ...visibleRows.map((row) => headers.map((key) => JSON.stringify(asText((row as unknown as Record<string, unknown>)[key]))).join(","))].join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const headers = definition.audit
+      ? ["operation", "module_key", "page_key", "actor", "created_at"]
+      : ["title", "status", "summary", "module_key", "page_key", "record_data", "created_at"];
+    const cell = (value: unknown) => '"' + asText(typeof value === "object" ? JSON.stringify(value) : value).replaceAll('"', '""') + '"';
+    const csv = [
+      headers.join(","),
+      ...visibleRows.map((row) => headers.map((key) => key === "actor"
+        ? cell(row.actor_id ? "Authenticated user" : "System")
+        : cell((row as unknown as Record<string, unknown>)[key])).join(","))
+    ].join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = moduleKey + "-" + pageKey + ".csv"; anchor.click(); URL.revokeObjectURL(url);
   }
