@@ -10,7 +10,7 @@ const baseKeys: Record<string, string[]> = {
   student: ["full_name","email","phone","date_of_birth","gender","father_name","mother_name","guardian_name","guardian_phone","applied_class_id","previous_school","present_address","message"],
   teacher: ["full_name","email","phone","date_of_birth","gender","position","qualification","experience","present_address","message"],
   staff: ["full_name","email","phone","date_of_birth","gender","position","qualification","experience","present_address","message"],
-  alumni: ["full_name","email","phone","passing_year","last_class","last_roll","present_address","position","message"],
+  alumni: ["full_name","email","phone","passing_year","batch_name","last_class","last_roll","city","present_address","position","public_profile","message"],
 };
 const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "custom_field";
 
