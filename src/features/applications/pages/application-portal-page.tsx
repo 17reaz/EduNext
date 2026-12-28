@@ -109,7 +109,7 @@ export function PublicApplicationPage() {
 
 export function PublicApplicationStatusPage() {
   const { schoolSlug = "" } = useParams(); const [portal, setPortal] = useState<Portal | null>(null); const [loading, setLoading] = useState(true);
-  useEffect(() => { let active = true; void (async () => { const { data } = await (supabase as any).rpc("get_public_application_portal", { p_school_slug: schoolSlug }); if (active) { setPortal(data as Portal | null); setLoading(false); } })(); return () => { active = false; }; }, [schoolSlug]);
+  useEffect(() => { let active = true; void (async () => { const { data } = await supabase.rpc("get_public_application_portal", { p_school_slug: schoolSlug }); if (active) { setPortal(data as Portal | null); setLoading(false); } })(); return () => { active = false; }; }, [schoolSlug]);
   if (loading) return <main className="min-h-screen p-8 text-center text-sm text-muted-foreground">Loading...</main>;
   if (!portal) return <main className="min-h-screen p-8 text-center">School not found.</main>;
   return <main className="min-h-screen bg-muted/30 px-5 py-12"><div className="mx-auto max-w-xl"><Link to={`/apply/${schoolSlug}`} className="mb-5 inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Back to applications</Link><TrackApplication portal={portal} /></div></main>;
