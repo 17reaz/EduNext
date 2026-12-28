@@ -89,7 +89,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     setError("");
     const { data: authData } = await supabase.auth.getUser();
     setCurrentUserId(authData.user?.id ?? null);
-    await supabase.rpc("generate_sla_alerts", { p_school_id: schoolId });
+    await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
     const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult] = await Promise.all([
       db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name"),
       db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to,approver_id,approval_status,approved_by,approved_at,approval_note").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
@@ -202,7 +202,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   async function decideApproval(request: ServiceRequest, decision: "approved" | "rejected") {
     const currentUser = (await supabase.auth.getUser()).data.user?.id;
     if (!canUpdate && request.approver_id !== currentUser) return;
-    await run(async () => { const { error } = await supabase.rpc("decide_request_approval", { p_school_id: schoolId, p_request_id: request.id, p_decision: decision, p_note: null }); return { error }; }, decision === "approved" ? "Request approved." : "Request rejected.");
+    await run(async () => { const { error } = await db.rpc("decide_request_approval", { p_school_id: schoolId, p_request_id: request.id, p_decision: decision, p_note: null }); return { error }; }, decision === "approved" ? "Request approved." : "Request rejected.");
   }
 
   async function acknowledgeAlert(alert: SlaAlert) {
