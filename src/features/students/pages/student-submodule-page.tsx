@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Plus, RefreshCw, Search, Settings2, Trash2, X } from "lucide-react";
+import { Check, Plus, RefreshCw, Search, Settings2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { listSchoolStudents, type StudentRecord } from "@/features/students/student-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
@@ -179,7 +179,9 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
   async function reviewProfile(row: Row, decision: "approved" | "rejected") {
     if (!canUpdate) return;
     await run(async () => {
-      const { error } = await supabase.rpc("review_student_profile_update_request", {
+      // The generated database type is refreshed independently from this feature migration.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (supabase as any).rpc("review_student_profile_update_request", {
         p_school_id:schoolId,p_request_id:row.id,p_decision:decision,p_review_note:draft.review_note || null,
       });
       if (error) throw error;
@@ -210,6 +212,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     </div>
     {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
+    <div className="relative max-w-sm"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><input className={field+" pl-9"} value={search} onChange={e=>setSearch(e.target.value)} placeholder={"Search "+pageTitle.toLowerCase()+"..."} /></div>
     {pageSlug === "prefects" && <>
       <div className="grid gap-3 sm:grid-cols-3"><Stat title="Total assignments" value={rows.length} detail="All prefect appointments" /><Stat title="Active prefects" value={totalActive} detail="Currently serving" /><Stat title="Students" value={students.length} detail="In this school" /></div>
       {canCreate && <form onSubmit={(e)=>void submit(e)} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -314,7 +317,7 @@ function pageDescription(slug: string) {
   return descriptions[slug] ?? "Manage student information for your school.";
 }
 
-function RowsTable({ rows, columns, onAction, actionLabel, canUpdate }: {
+function RowsTable({ rows, columns, onAction, actionLabel, canUpdate, onSecondaryAction, secondaryActionLabel }: {
   rows: Row[]; columns: [string,(row:Row)=>string][]; onAction:(row:Row)=>void; actionLabel:string; canUpdate:boolean; onSecondaryAction?:(row:Row)=>void; secondaryActionLabel?:string;
 }) {
   const [query,setQuery] = useState("");
