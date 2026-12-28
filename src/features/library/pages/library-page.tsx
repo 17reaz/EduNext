@@ -60,9 +60,9 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
 
   useEffect(() => { void load(); }, [load]);
 
-  const bookById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books]);
-  const copyById = useMemo(() => new Map(copies.map((copy) => [copy.id, copy])), [copies]);
-  const studentById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
+  const bookById = useMemo(() => new Map<string, Book>(books.map((book): [string, Book] => [book.id, book])), [books]);
+  const copyById = useMemo(() => new Map<string, Copy>(copies.map((copy): [string, Copy] => [copy.id, copy])), [copies]);
+  const studentById = useMemo(() => new Map<string, Student>(students.map((student): [string, Student] => [student.id, student])), [students]);
   const activeLoans = loans.filter((loan) => loan.status === "issued" && !loan.returned_at);
   const overdueLoans = activeLoans.filter((loan) => isActiveOverdueLoan(loan, today()));
   const availableCopies = copies.filter((copy) => copy.status === "available");
