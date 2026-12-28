@@ -236,7 +236,11 @@ begin
   if jsonb_typeof(v_settings.form_fields->p_application_type)='array' and exists (
     select 1 from jsonb_array_elements(v_settings.form_fields->p_application_type) f
     where f->>'required'='true' and coalesce(f->>'enabled','true')<>'false'
-      and coalesce(f->>'key','') ~ '^[a-z][a-z0-9_]{1,39}
+      and coalesce(f->>'key','') ~ '^[a-z][a-z0-9_]{1,39}$'
+      and nullif(btrim(coalesce(p_payload->>(f->>'key'),'')),'') is null
+  ) then raise exception 'Complete all required custom fields.'; end if;
+
+  v_name:=btrim(coalesce(p_payload->>'full_name',''));
   v_email:=nullif(lower(btrim(coalesce(p_payload->>'email',p_payload->>'applicant_email',''))),'');
   v_phone:=nullif(regexp_replace(btrim(coalesce(p_payload->>'phone',p_payload->>'applicant_phone','')),'[[:space:]-]','','g'),'');
   if char_length(v_name) not between 2 and 160 then raise exception 'Enter your full name (2–160 characters).'; end if;
