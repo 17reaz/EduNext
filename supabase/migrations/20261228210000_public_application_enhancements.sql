@@ -106,6 +106,8 @@ alter table alumni.records add column if not exists profile_photo_path text;
 alter table alumni.records add column if not exists updated_at timestamptz not null default now();
 create index if not exists alumni_public_directory_idx on alumni.records(school_id,graduation_year,full_name) where profile_visibility=true;
 
+alter table alumni.records add constraint alumni_records_school_id_id_key unique(school_id,id);
+
 create table if not exists alumni.events (
  id uuid primary key default gen_random_uuid(),
  school_id uuid not null references core.schools(id) on delete cascade,
@@ -123,6 +125,7 @@ create table if not exists alumni.events (
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now(),
  unique(school_id,slug),
+ unique(school_id,id),
  check(ends_at is null or ends_at>=starts_at)
 );
 create index if not exists alumni_events_school_start_idx on alumni.events(school_id,starts_at desc);
