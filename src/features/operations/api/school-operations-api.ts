@@ -72,7 +72,7 @@ export async function listAttendance(schoolId: string, sessionId: string, date: 
 }
 export async function saveAttendance(input: { schoolId: string; sessionId: string; date: string; records: { studentId: string; status: AttendanceStatus }[] }) {
   if (input.records.length === 0) return;
-  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).schema("operations").rpc("save_attendance_batch", {
     p_school_id: input.schoolId,
     p_session_id: input.sessionId,
@@ -111,7 +111,7 @@ export async function createFeeInvoice(input: { schoolId: string; studentId: str
     throw new Error("Discount must be non-negative and cannot exceed the invoice subtotal.");
   }
   const invoiceNumber = "EN-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
-  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).schema("finance").rpc("create_fee_invoice_with_item", {
     p_school_id: input.schoolId,
     p_student_id: input.studentId,
@@ -129,7 +129,7 @@ export async function listFeePayments(schoolId: string): Promise<FeePayment[]> {
   return (data ?? []) as FeePayment[];
 }
 export async function recordFeePayment(input: { schoolId: string; studentId: string; invoiceId: string; amount: number; method: string; reference: string }) {
-  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).schema("finance").rpc("record_fee_payment_atomic", {
     p_school_id: input.schoolId,
     p_student_id: input.studentId,
