@@ -116,6 +116,7 @@ begin
   if not found then raise exception 'School not found.'; end if;
   select * into v_settings from public.application_portal_settings where school_id=v_school.id;
   if not coalesce(v_settings.is_published,false) then raise exception 'This school is not accepting public applications yet.'; end if;
+  if p_application_type='student' and not coalesce((select admission_open from admission.school_settings where school_id=v_school.id),true) then raise exception 'Student admissions are currently closed.'; end if;
   if case p_application_type
     when 'student' then not coalesce(v_settings.student_enabled,true)
     when 'teacher' then not coalesce(v_settings.teacher_enabled,true)
@@ -138,9 +139,7 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended(v_school.id::text||':'||p_application_type||':'||v_year,0));
   if p_application_type='student' then
-    select academic_session_id,application_fee into v_session,v_fee
-      from public.application_portal_settings where school_id=v_school.id;
-    select academic_session_id,application_fee into v_session,v_fee
+      select academic_session_id,application_fee into v_session,v_fee
       from admission.school_settings where school_id=v_school.id;
     v_no:='APP-'||v_year||'-'||lpad((coalesce((select max(split_part(applicant_no,'-',3)::bigint)
       from admission.applicants where school_id=v_school.id and applicant_no like 'APP-'||v_year||'-%'),0)+1)::text,5,'0');
