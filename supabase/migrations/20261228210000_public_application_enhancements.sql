@@ -6,6 +6,12 @@ alter table public.application_portal_settings add column if not exists notifica
 alter table public.application_portal_settings add column if not exists max_documents_per_application smallint not null default 8 check (max_documents_per_application between 1 and 12);
 alter table public.application_portal_settings add column if not exists allowed_document_types text[] not null default array['cv','certificate','photo','other']::text[];
 
+do $block$ begin
+ if not exists(select 1 from pg_constraint where conname='application_submissions_school_id_id_key' and conrelid='public.application_submissions'::regclass) then
+  alter table public.application_submissions add constraint application_submissions_school_id_id_key unique(school_id,id);
+ end if;
+end $block$;
+
 create table if not exists public.application_documents (
  id uuid primary key default gen_random_uuid(),
  school_id uuid not null references core.schools(id) on delete cascade,
@@ -106,7 +112,11 @@ alter table alumni.records add column if not exists profile_photo_path text;
 alter table alumni.records add column if not exists updated_at timestamptz not null default now();
 create index if not exists alumni_public_directory_idx on alumni.records(school_id,graduation_year,full_name) where profile_visibility=true;
 
-alter table alumni.records add constraint alumni_records_school_id_id_key unique(school_id,id);
+do $block$ begin
+ if not exists(select 1 from pg_constraint where conname='alumni_records_school_id_id_key' and conrelid='alumni.records'::regclass) then
+  alter table alumni.records add constraint alumni_records_school_id_id_key unique(school_id,id);
+ end if;
+end $block$;
 
 create table if not exists alumni.events (
  id uuid primary key default gen_random_uuid(),
