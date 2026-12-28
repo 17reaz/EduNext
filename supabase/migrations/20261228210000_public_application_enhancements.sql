@@ -192,12 +192,15 @@ create or replace function public.register_public_alumni_event(p_school_slug tex
 returns jsonb language plpgsql security definer set search_path='' as $function$
 declare v_school core.schools%rowtype; v_event alumni.events%rowtype; v_id uuid; v_name text; v_email text; v_phone text;
 begin
+ if jsonb_typeof(p_payload)<>'object' or pg_catalog.octet_length(p_payload::text)>4096 then raise exception 'Invalid registration details.'; end if;
  select * into v_school from core.schools where slug=lower(btrim(p_school_slug)) and status<>'suspended';
  if not found then raise exception 'School not found.'; end if;
  select * into v_event from alumni.events where school_id=v_school.id and slug=lower(btrim(p_event_slug)) and status='published' for update;
- if not found or (v_event.registration_deadline is not null and v_event.registration_deadline<now()) then raise exception 'Registration is closed.'; end if;
+ if not found or v_event.starts_at<now() or (v_event.registration_deadline is not null and v_event.registration_deadline<now()) then raise exception 'Registration is closed.'; end if;
  v_name:=btrim(coalesce(p_payload->>'full_name','')); v_email:=nullif(lower(btrim(p_payload->>'email')),''); v_phone:=nullif(regexp_replace(coalesce(p_payload->>'phone',''),'[[:space:]-]','','g'),'');
  if char_length(v_name)<2 or (v_email is null and v_phone is null) then raise exception 'Enter your name and at least one contact method.'; end if;
+ if v_email is not null and (char_length(v_email)>254 or v_email !~ '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$') then raise exception 'Enter a valid email address.'; end if;
+ if v_phone is not null and v_phone !~ '^\\+?[0-9]{7,15}$' then raise exception 'Enter a valid phone number.'; end if;
  if v_event.capacity is not null and (select count(*) from alumni.event_registrations where event_id=v_event.id and status='registered')>=v_event.capacity then raise exception 'This event has reached its capacity.'; end if;
  insert into alumni.event_registrations(school_id,event_id,full_name,email,phone,notes)
  values(v_school.id,v_event.id,v_name,v_email,v_phone,nullif(btrim(p_payload->>'notes'),'')) returning id into v_id;
@@ -229,6 +232,94 @@ begin
     or (p_application_type='alumni' and not coalesce(v_settings.alumni_enabled,true)) then
     raise exception 'This application type is currently closed.';
   end if;
+
+  if jsonb_typeof(v_settings.form_fields->p_application_type)='array' and exists (
+    select 1 from jsonb_array_elements(v_settings.form_fields->p_application_type) f
+    where f->>'required'='true' and coalesce(f->>'enabled','true')<>'false'
+      and coalesce(f->>'key','') ~ '^[a-z][a-z0-9_]{1,39}
+  v_email:=nullif(lower(btrim(coalesce(p_payload->>'email',p_payload->>'applicant_email',''))),'');
+  v_phone:=nullif(regexp_replace(btrim(coalesce(p_payload->>'phone',p_payload->>'applicant_phone','')),'[[:space:]-]','','g'),'');
+  if char_length(v_name) not between 2 and 160 then raise exception 'Enter your full name (2–160 characters).'; end if;
+  if v_email is null and v_phone is null then raise exception 'Provide at least one email address or phone number.'; end if;
+  if v_email is not null and (char_length(v_email)>254 or v_email !~ '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$') then raise exception 'Enter a valid email address.'; end if;
+  if v_phone is not null and v_phone !~ '^\+?[0-9]{7,15}$' then raise exception 'Enter a valid phone number.'; end if;
+  if exists(select 1 from public.application_submissions s where s.school_id=v_school.id
+    and s.application_type=p_application_type and s.created_at>now()-interval '60 seconds'
+    and ((v_email is not null and lower(s.email)=v_email) or (v_phone is not null and s.phone=v_phone))) then
+    raise exception 'A recent application was already received. Please wait before trying again.';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(case when p_application_type='student' then v_school.id::text||':'||v_year else v_school.id::text||':'||p_application_type||':'||v_year end,0));
+  if p_application_type='student' then
+      select academic_session_id,application_fee into v_session,v_fee
+      from admission.school_settings where school_id=v_school.id;
+    v_no:='APP-'||v_year||'-'||lpad((coalesce((select max(split_part(applicant_no,'-',3)::bigint)
+      from admission.applicants where school_id=v_school.id and applicant_no like 'APP-'||v_year||'-%'),0)+1)::text,5,'0');
+    insert into admission.applicants(school_id,applicant_no,full_name,date_of_birth,gender,guardian_name,guardian_phone,
+      applicant_phone,applicant_email,father_name,mother_name,present_address,previous_school,applied_class_id,
+      applied_session_id,application_fee,remarks,status)
+    values(v_school.id,v_no,v_name,nullif(p_payload->>'date_of_birth','')::date,
+      nullif(initcap(lower(btrim(coalesce(p_payload->>'gender','')))),''),nullif(btrim(p_payload->>'guardian_name'),''),
+      nullif(regexp_replace(btrim(coalesce(p_payload->>'guardian_phone','')),'[[:space:]-]','','g'),''),
+      v_phone,v_email,nullif(btrim(p_payload->>'father_name'),''),nullif(btrim(p_payload->>'mother_name'),''),
+      nullif(btrim(p_payload->>'present_address'),''),nullif(btrim(p_payload->>'previous_school'),''),
+      nullif(p_payload->>'applied_class_id','')::uuid,v_session,v_fee,nullif(btrim(p_payload->>'message'),''),'submitted')
+    returning id into v_student_id;
+  else
+    v_no:='PUB-'||upper(substr(p_application_type,1,3))||'-'||v_year||'-'||lpad((coalesce((select max(split_part(application_no,'-',4)::bigint)
+      from public.application_submissions where school_id=v_school.id and application_type=p_application_type
+      and application_no like 'PUB-'||upper(substr(p_application_type,1,3))||'-'||v_year||'-%'),0)+1)::text,5,'0');
+  end if;
+
+  v_upload_token:=encode(extensions.gen_random_bytes(32),'hex');
+  insert into public.application_submissions(school_id,application_type,application_no,full_name,email,phone,payload,admission_applicant_id,upload_token_hash,upload_token_expires_at)
+  values(v_school.id,p_application_type,v_no,v_name,v_email,v_phone,p_payload,v_student_id,encode(pg_catalog.sha256(convert_to(v_upload_token,'UTF8')),'hex'),now()+interval '48 hours')
+  returning id into v_id;
+  return jsonb_build_object('id',v_id,'application_no',v_no,'upload_token',v_upload_token);
+end; $function$;
+revoke all on function public.submit_public_application(text,text,jsonb,text) from public;
+grant execute on function public.submit_public_application(text,text,jsonb,text) to anon,authenticated;
+
+
+create or replace function public.review_public_application(
+  p_school_id uuid,p_submission_id uuid,p_status text,p_review_note text default null
+) returns void language plpgsql security definer set search_path='' as $function$
+declare v_submission public.application_submissions%rowtype;
+begin
+  if auth.uid() is null or not private.has_school_permission(p_school_id,'applications.manage.manage') then
+    raise exception 'You do not have permission to review public applications.';
+  end if;
+  if p_status not in ('under_review','shortlisted','more_information_required','approved','rejected','withdrawn') then
+    raise exception 'Unsupported application status.';
+  end if;
+  select * into v_submission from public.application_submissions
+    where id=p_submission_id and school_id=p_school_id for update;
+  if not found then raise exception 'Application not found in this school.'; end if;
+  update public.application_submissions set status=p_status,review_note=nullif(btrim(p_review_note),''),
+    reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now()
+    where id=p_submission_id and school_id=p_school_id;
+  if v_submission.admission_applicant_id is not null then
+    update admission.applicants set status=case p_status
+      when 'under_review' then 'under_review' when 'shortlisted' then 'waitlisted'
+      when 'approved' then 'accepted' when 'rejected' then 'rejected'
+      when 'withdrawn' then 'withdrawn' else status end,
+      remarks=coalesce(nullif(btrim(p_review_note),''),remarks),reviewed_by=auth.uid(),reviewed_at=now()
+    where id=v_submission.admission_applicant_id and school_id=p_school_id;
+  end if;
+  if v_submission.application_type='alumni' and p_status='approved' then
+    insert into alumni.records(school_id,full_name,graduation_year,email,phone,batch_name,current_occupation,city,profile_visibility)
+    values(p_school_id,v_submission.full_name,
+      case when v_submission.payload->>'passing_year' ~ '^[0-9]{4}$' then (v_submission.payload->>'passing_year')::smallint else null end,v_submission.email,v_submission.phone,
+      nullif(btrim(v_submission.payload->>'batch_name'),''),nullif(btrim(v_submission.payload->>'position'),''),
+      nullif(btrim(v_submission.payload->>'city'),''),coalesce(v_submission.payload->>'public_profile' in ('true','1','yes'),false))
+    on conflict do nothing;
+  end if;
+end; $function$;
+revoke all on function public.review_public_application(uuid,uuid,text,text) from public,anon;
+grant execute on function public.review_public_application(uuid,uuid,text,text) to authenticated;
+
+      and nullif(btrim(coalesce(p_payload->>(f->>'key'),'')),'') is null
+  ) then raise exception 'Complete all required custom fields.'; end if;
 
   v_name:=btrim(coalesce(p_payload->>'full_name',''));
   v_email:=nullif(lower(btrim(coalesce(p_payload->>'email',p_payload->>'applicant_email',''))),'');
