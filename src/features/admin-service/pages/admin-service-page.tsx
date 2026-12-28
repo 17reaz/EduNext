@@ -11,6 +11,8 @@ type ServiceRequest = {
   requester_name: string | null; requester_contact: string | null; requested_for: string;
   status: string; priority: string; due_date: string | null; fee_amount: number;
   created_at: string; completed_at: string | null; assigned_to: string | null;
+  approver_id: string | null; approval_status: string; approved_by: string | null;
+  approved_at: string | null; approval_note: string | null;
 };
 type Collection = {
   id: string; request_id: string; receipt_no: string; amount: number; payment_method: string;
@@ -216,7 +218,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
 
   function printReceipt(item: Collection) {
     const request = requestById.get(item.request_id);
-    const safe = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+    const safe = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
     const popup = window.open("", "_blank", "width=760,height=800");
     if (!popup) { setError("Allow pop-ups to print the receipt."); return; }
     popup.document.write(`<!doctype html><html><head><title>${safe(item.receipt_no)}</title><style>body{font:14px Arial,sans-serif;color:#111;padding:36px;max-width:680px;margin:auto}h1{font-size:22px}.muted{color:#555}.line{border-top:1px solid #ddd;margin:22px 0}dl{display:grid;grid-template-columns:180px 1fr;gap:12px}dt{color:#555}dd{margin:0;font-weight:600}.amount{font-size:26px;font-weight:700;margin:24px 0}@media print{button{display:none}}</style></head><body><h1>Payment receipt</h1><p class="muted">Admin Service · School copy</p><div class="line"></div><dl><dt>Receipt number</dt><dd>${safe(item.receipt_no)}</dd><dt>Request number</dt><dd>${safe(request?.request_no ?? "—")}</dd><dt>Requester</dt><dd>${safe(request?.requester_name ?? "—")}</dd><dt>Service</dt><dd>${safe(request?.title ?? "—")}</dd><dt>Payment method</dt><dd>${safe(readable(item.payment_method))}</dd><dt>Transaction reference</dt><dd>${safe(item.transaction_reference ?? "—")}</dd><dt>Date</dt><dd>${safe(new Date(item.collected_at).toLocaleString())}</dd><dt>Status</dt><dd>${safe(readable(item.status))}</dd></dl><p class="amount">${safe(money(Number(item.amount)))}</p><p class="muted">Thank you. Keep this receipt for your records.</p><div class="line"></div><button onclick="window.print()">Print receipt</button></body></html>`);
