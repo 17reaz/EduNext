@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertCircle, ArrowDownToLine, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import type { Json } from "@/lib/supabase/database.types/json.types";
 
 type WorkspaceRow = {
   id: string;
   title: string;
   status: string;
   summary: string | null;
-  record_data: Record<string, unknown>;
+  record_data: Json;
   created_at: string;
   updated_at: string;
   operation?: string;
@@ -113,7 +114,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
           .eq("school_id", schoolId).eq("module_key", moduleKey).eq("page_key", pageKey)
           .order("created_at", { ascending: false }).limit(200);
         if (queryError) setError(queryError.message);
-        else setRows((data ?? []) as WorkspaceRow[]);
+        else setRows((data ?? []) as unknown as WorkspaceRow[]);
       } else {
         let query = supabase.schema("operations").from("module_workspace_records").select("*")
           .eq("school_id", schoolId).eq("module_key", moduleKey).order("created_at", { ascending: false })
@@ -143,7 +144,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
   }), [rows]);
 
   function edit(row: WorkspaceRow) {
-    setDraft({ title: row.title, status: row.status, summary: row.summary ?? "", ...row.record_data });
+    setDraft({ title: row.title, status: row.status, summary: row.summary ?? "", ...(row.record_data as Record<string, unknown>) });
     setEditingId(row.id);
     setNotice("");
   }
@@ -172,7 +173,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
         return;
       }
       const recordData = Object.fromEntries(Object.entries(draft).filter(([key]) => !["title", "status", "summary"].includes(key)));
-      const payload = { title, status: asText(draft.status) || "active", summary: asText(draft.summary) || null, record_data: recordData };
+      const payload = { title, status: asText(draft.status) || "active", summary: asText(draft.summary) || null, record_data: recordData as Json };
       const request = editingId
         ? supabase.schema("operations").from("module_workspace_records").update(payload).eq("id", editingId).eq("school_id", schoolId).eq("module_key", moduleKey).eq("page_key", pageKey)
         : supabase.schema("operations").from("module_workspace_records").insert({ ...payload, school_id: schoolId, module_key: moduleKey, page_key: pageKey });
