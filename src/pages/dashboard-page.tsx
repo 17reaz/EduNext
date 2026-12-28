@@ -113,9 +113,8 @@ export default function DashboardPage() {
   const isUsersPage = searchParams.get("module") === "acl-system" && searchParams.get("page") === "users";
   const isEmailPage = modulePage?.module.slug === "communications" && ["new-message", "messages", "delivery-logs"].includes(modulePage.page.slug);
   const isSaasBillingPage = modulePage?.module.slug === "acl-system" && modulePage.page.slug === "saas-subscription";
-  const isAssessmentPage = modulePage?.module.slug === "exam";
-  const isAssessmentCorePage = isAssessmentPage && ["overview", "exam-management", "marks-evaluation"].includes(modulePage.page.slug);
-  const isExamOperationsPage = isAssessmentPage && !isAssessmentCorePage;
+  const isAssessmentCorePage = modulePage?.module.slug === "exam" && ["overview", "exam-management", "marks-evaluation"].includes(modulePage.page.slug);
+  const isExamOperationsPage = modulePage?.module.slug === "exam" && !isAssessmentCorePage;
   const operationsTab = modulePage?.module.slug === "students" && modulePage.page.slug === "take-attendance"
     ? "attendance"
     : modulePage?.module.slug === "accounts"
