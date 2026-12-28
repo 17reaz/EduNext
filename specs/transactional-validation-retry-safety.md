@@ -1,6 +1,6 @@
 # Transactional validation and retry-safety fixes (#19, #25–#29, #31–#33)
 
-- **Status:** In progress
+- **Status:** Implementation complete; CI passed; ready for merge
 - **Owner:** EduNex maintainers
 - **Created:** 2026-12-28
 - **Related issues:** #19, #25, #26, #27, #28, #29, #31, #32, #33
@@ -56,9 +56,11 @@ The reported workflows contain multi-request writes, incomplete server-side vali
 - [ ] `bun run typecheck`, `bun run lint`, `bun run build`.
 
 ## 7. Delivery record
-- **Implemented commit:** Pending
-- **Files changed:** Pending
-- **Migrations:** Pending
-- **Supabase migration application:** Not run
-- **CI:** Pending
-- **Production deployment:** Not verified
+- **Implemented head:** 4b6fe325554c2ec7cc9522418c2f4acb72612c6d
+- **Files changed:** Academic, operations, assessment and email APIs/pages; invitation and email Edge Functions; Supabase migrations; CI workflow.
+- **Migrations:** transactional validation/idempotency, finance permission mapping and legacy invitation field limits.
+- **Supabase migration application:** Applied to project `yabxfipentvmsrdjqbfg`.
+- **Edge Functions:** `invite-school-member` v12 and `send-email` v5 deployed with JWT verification enabled.
+- **CI:** Bun build/typecheck, Vitest and ESLint passed on PR #305.
+- **Production frontend deployment:** Not verified.
+- **Additional verification limitation:** No production data was modified for concurrency/rollback integration tests; those scenarios are enforced by transaction-scoped RPCs and row/advisory locks, but dedicated database integration tests remain a follow-up.
