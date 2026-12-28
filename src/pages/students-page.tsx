@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent, type FormEvent } from "react";
 import { FormSurface } from "@/components/ui/form-surface";
-import { ArrowLeft, Search, Plus, GraduationCap, UserRound, Phone, Mail, MapPin, Pencil, X, Upload, FileText, Users, BookOpen } from "lucide-react";
+import { ArrowLeft, Search, Plus, GraduationCap, UserRound, Phone, Mail, MapPin, Pencil, X, Upload, FileText, Users, BookOpen, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getMySchools, type SchoolMembership } from "@/features/schools/school-api";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 import { supabase } from "@/lib/supabase/client";
 import {
-  getSchoolStudentProfile, listSchoolStudents, registerStudentDocument, saveSchoolStudent,
+  deleteSchoolStudentDocument, getSchoolStudentProfile, listSchoolStudents, registerStudentDocument, saveSchoolStudent, setSchoolStudentPhoto,
   type StudentDraft, type StudentGuardian, type StudentProfile, type StudentRecord,
 } from "@/features/students/student-api";
 
@@ -149,12 +149,21 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
     setSaving(true); setError(""); setNotice("");
     try {
       let id = selectedId || null;
+      const previousPhotoPath = profile?.student.photo_path ?? null;
       const payload = { ...draft };
-      if (id && photo) payload.photo_path = await uploadPhoto(id, photo);
       id = await saveSchoolStudent(schoolId, id, payload, guardians.filter((g) => g.full_name.trim()));
-      if (!selectedId && photo) {
-        payload.photo_path = await uploadPhoto(id, photo);
-        await saveSchoolStudent(schoolId, id, payload, guardians.filter((g) => g.full_name.trim()));
+      if (photo) {
+        const newPhotoPath = await uploadPhoto(id, photo);
+        try {
+          await setSchoolStudentPhoto(schoolId, id, newPhotoPath);
+        } catch (photoError) {
+          await supabase.storage.from("student-files").remove([newPhotoPath]);
+          throw photoError;
+        }
+        if (previousPhotoPath && previousPhotoPath !== newPhotoPath) {
+          const { error: cleanupError } = await supabase.storage.from("student-files").remove([previousPhotoPath]);
+          if (cleanupError) console.warn("Previous student photo cleanup failed:", cleanupError.message);
+        }
       }
       for (const file of documents) {
         if (file.size > 10 * 1024 * 1024) throw new Error(file.name + " exceeds the 10 MB file limit.");
@@ -169,6 +178,31 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
       navigate("/app/students/" + id);
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to save student profile."); }
     finally { setSaving(false); }
+  }
+
+  async function handleDeleteDocument(documentId: string) {
+    if (!selectedId || !canUpdate || !profile) return;
+    if (!window.confirm("Delete this student document permanently?")) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const document = profile.documents.find((item) => item.id === documentId);
+      if (!document) throw new Error("Student document not found.");
+      await deleteSchoolStudentDocument(schoolId, selectedId, documentId, document.storage_path);
+      setProfile((current) => current ? {
+        ...current,
+        documents: current.documents.filter((document) => document.id !== documentId),
+      } : current);
+      setDocumentUrls((current) => {
+        const next = { ...current };
+        delete next[documentId];
+        return next;
+      });
+      setNotice("Student document deleted.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete student document.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDocumentUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -296,7 +330,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
                 <div><h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><MapPin className="size-3.5" />Addresses</h4><p className="text-sm"><span className="text-muted-foreground">Present:</span> {profile.student.present_address ?? "—"}</p><p className="mt-1 text-sm"><span className="text-muted-foreground">Permanent:</span> {profile.student.permanent_address ?? "—"}</p></div>
                 <div><h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Users className="size-3.5" />Parents & guardians</h4>{profile.guardians.length ? profile.guardians.map((g,i) => <div key={i} className="mb-2 rounded-md border p-3"><p className="text-sm font-medium">{g.full_name} {g.is_primary && <span className="text-[10px] text-primary">Primary</span>}</p><p className="text-xs text-muted-foreground">{g.relationship ?? "Guardian"} · {g.phone ?? "No phone"}</p><p className="text-xs text-muted-foreground">{g.email ?? ""}{g.occupation ? " · " + g.occupation : ""}</p></div>) : <p className="text-sm text-muted-foreground">No guardian details saved.</p>}</div>
                 <div><h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><BookOpen className="size-3.5" />Academic history</h4>{profile.enrollments.length ? profile.enrollments.map((e) => <div key={e.id} className="flex justify-between border-b py-2 text-sm"><span>{e.class_name ?? "Class"}{e.section_name ? " / " + e.section_name : ""} · Roll {e.roll_number ?? "—"}</span><span className="text-xs capitalize text-muted-foreground">{e.status}</span></div>) : <p className="text-sm text-muted-foreground">No class/session enrollment has been linked yet.</p>}</div>
-                <div><div className="mb-2 flex items-center justify-between"><h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><FileText className="size-3.5" />Documents</h4>{canUpdate && <label className="cursor-pointer text-xs font-medium text-primary"><Upload className="mr-1 inline size-3.5" />Upload<input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={handleDocumentUpload} className="hidden" /></label>}</div>{profile.documents.length ? profile.documents.map((doc) => <a key={doc.id} href={documentUrls[doc.id] ?? "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 border-b py-2 text-sm hover:text-primary"><FileText className="size-4 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{doc.file_name}</span><span className="text-[10px] text-muted-foreground">{new Date(doc.created_at).toLocaleDateString()}</span></a>) : <p className="text-sm text-muted-foreground">No documents uploaded.</p>}</div>
+                <div><div className="mb-2 flex items-center justify-between"><h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><FileText className="size-3.5" />Documents</h4>{canUpdate && <label className="cursor-pointer text-xs font-medium text-primary"><Upload className="mr-1 inline size-3.5" />Upload<input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={handleDocumentUpload} className="hidden" /></label>}</div>{profile.documents.length ? profile.documents.map((doc) => <div key={doc.id} className="flex items-center gap-2 border-b py-2 text-sm"><FileText className="size-4 shrink-0 text-muted-foreground" /><a href={documentUrls[doc.id] ?? "#"} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:text-primary">{doc.file_name}</a><span className="shrink-0 text-[10px] text-muted-foreground">{new Date(doc.created_at).toLocaleDateString()}</span>{canUpdate && <button type="button" disabled={saving} onClick={() => void handleDeleteDocument(doc.id)} className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50" aria-label={"Delete " + doc.file_name}><Trash2 className="size-3.5" /></button>}</div>) : <p className="text-sm text-muted-foreground">No documents uploaded.</p>}</div>
                 <div className="rounded-md bg-muted/50 p-3"><p className="text-xs font-medium">Emergency contact</p><p className="mt-1 text-sm">{profile.student.emergency_contact_name ?? "—"} · {profile.student.emergency_contact_phone ?? "—"}</p><p className="mt-2 text-xs text-muted-foreground">Previous school: {profile.student.previous_school ?? "—"}</p></div>
               </div>
             </div>}
