@@ -34,7 +34,7 @@ All domain tables use `school_id`, composite tenant foreign keys where appropria
 ## Boundaries
 - No negative stock is allowed.
 - Partial purchase receipts are not currently supported; receiving posts all purchase lines at once.
-- Weighted-average cost is updated on purchase receipts. Manual stock adjustments do not create accounting valuation layers.
+- Weighted-average cost is updated on purchase receipts. Manual stock-in does not capture unit cost; use purchase receiving for costed stock additions.
 - Depreciation posting updates the fixed-asset register; it does not yet create a journal voucher in Accounts.
 - Inventory and Material Distribution remain separate modules.
 
