@@ -206,6 +206,84 @@ begin
   end loop;
 end $$;
 
+
+-- Prevent edits to received purchase lines and manual receipt-state changes.
+create or replace function inventory.guard_purchase_line()
+returns trigger language plpgsql security invoker set search_path = ''
+as $
+declare v_purchase inventory.purchases%rowtype; v_school uuid; v_purchase_id uuid;
+begin
+  v_school := coalesce(new.school_id,old.school_id);
+  v_purchase_id := coalesce(new.purchase_id,old.purchase_id);
+  select * into v_purchase from inventory.purchases where school_id=v_school and id=v_purchase_id for update;
+  if not found then raise exception 'Purchase not found' using errcode='P0002'; end if;
+  if v_purchase.status not in ('draft','ordered') then raise exception 'Received or cancelled purchase lines cannot be changed' using errcode='23514'; end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$;
+revoke all on function inventory.guard_purchase_line() from public,anon,authenticated;
+drop trigger if exists inventory_purchase_line_guard on inventory.purchase_lines;
+create trigger inventory_purchase_line_guard before insert or update or delete on inventory.purchase_lines
+for each row execute function inventory.guard_purchase_line();
+
+create or replace function inventory.guard_purchase_status()
+returns trigger language plpgsql security invoker set search_path = ''
+as $
+begin
+  if new.status='received' and old.status is distinct from 'received'
+     and (new.received_at is null or not exists(
+       select 1 from inventory.stock_movements m where m.school_id=new.school_id
+       and m.source_type='purchase' and m.source_id=new.id
+     )) then
+    raise exception 'Use the Receive action to post stock into inventory' using errcode='23514';
+  end if;
+  if old.status='received' and new.status<>'received' then
+    raise exception 'A received purchase cannot be reopened or cancelled' using errcode='23514';
+  end if;
+  return new;
+end;
+$;
+revoke all on function inventory.guard_purchase_status() from public,anon,authenticated;
+drop trigger if exists inventory_purchase_status_guard on inventory.purchases;
+create trigger inventory_purchase_status_guard before update on inventory.purchases
+for each row execute function inventory.guard_purchase_status();
+
+create or replace function inventory.create_purchase(
+  p_school_id uuid,p_purchase_no text,p_supplier_id uuid,p_purchase_date date,
+  p_expected_date date,p_notes text,p_lines jsonb
+) returns uuid language plpgsql security invoker set search_path = ''
+as $
+declare v_id uuid; v_line jsonb; v_item uuid; v_qty numeric; v_cost numeric;
+begin
+  if auth.uid() is null
+     or not private.has_school_table_permission(p_school_id,'inventory','purchases','create')
+     or not private.has_school_table_permission(p_school_id,'inventory','purchase_lines','create') then
+    raise exception 'You do not have permission to create purchases' using errcode='42501';
+  end if;
+  if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 then
+    raise exception 'At least one purchase line is required' using errcode='22023';
+  end if;
+  if exists(select 1 from jsonb_array_elements(p_lines) x group by x->>'item_id' having count(*)>1) then
+    raise exception 'An item can appear only once in a purchase' using errcode='23505';
+  end if;
+  insert into inventory.purchases(school_id,purchase_no,supplier_id,purchase_date,expected_date,notes)
+  values(p_school_id,btrim(p_purchase_no),p_supplier_id,p_purchase_date,p_expected_date,nullif(btrim(coalesce(p_notes,'')),''))
+  returning id into v_id;
+  for v_line in select value from jsonb_array_elements(p_lines) loop
+    v_item := (v_line->>'item_id')::uuid;
+    v_qty := (v_line->>'quantity')::numeric;
+    v_cost := (v_line->>'unit_cost')::numeric;
+    if v_qty<=0 or v_cost<0 then raise exception 'Invalid purchase quantity or unit cost' using errcode='22023'; end if;
+    insert into inventory.purchase_lines(school_id,purchase_id,item_id,quantity,unit_cost)
+    values(p_school_id,v_id,v_item,v_qty,v_cost);
+  end loop;
+  return v_id;
+end;
+$;
+revoke all on function inventory.create_purchase(uuid,text,uuid,date,date,text,jsonb) from public,anon;
+grant execute on function inventory.create_purchase(uuid,text,uuid,date,date,text,jsonb) to authenticated;
+
 -- Purchases may only be edited before receiving; totals are always calculated from lines.
 create or replace function inventory.refresh_purchase_total()
 returns trigger language plpgsql security invoker set search_path = ''
