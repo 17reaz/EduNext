@@ -6,7 +6,7 @@ type Service = {
   id: string; service_code: string; name: string; description: string | null;
   category: string; default_fee: number; requires_approval: boolean; estimated_days: number; is_active: boolean;
 };
-type CollectionRequestLabel = { id: string; request_no: string; title: string };
+type CollectionRequestLabel = { id: string; request_no: string; title: string; requester_name: string | null; fee_amount: number };
 type ServiceRequest = {
   id: string; request_no: string; service_id: string | null; title: string; description: string | null;
   requester_name: string | null; requester_contact: string | null; requested_for: string;
@@ -117,7 +117,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
         ? db.from("sla_alerts").select("id,request_id,alert_type,due_date,acknowledged_at").eq("school_id", schoolId).is("acknowledged_at", null).order("due_date").limit(100)
         : Promise.resolve({ data: [], error: null }),
       !canViewRequestDetails && permissionKeys.includes("admin-service.collections.view") && pageSlug === "collections"
-        ? supabase.rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
+        ? (supabase as any).rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
         : Promise.resolve({ data: [], error: null }),
     ]);
     const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult].find((result) => result.error);
