@@ -163,9 +163,10 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
       if(payload.staff_id&&!staff.some(person=>person.id===payload.staff_id))throw new Error("Choose an active teacher.");
       if(config.table==="teacher_assignments"&&rows.some(row=>row.id!==editingId&&row.session_id===payload.session_id&&row.staff_id===payload.staff_id&&row.class_id===payload.class_id&&row.section_id===payload.section_id&&row.subject_id===payload.subject_id))throw new Error("This teacher assignment already exists.");
       if(config.table==="class_routines"){
-        const conflicts=rows.filter(row=>row.id!==editingId&&Number(row.weekday)===Number(payload.weekday)&&Number(row.period_no)===Number(payload.period_no));
-        if(conflicts.some(row=>row.class_id===payload.class_id&&(!row.section_id||!payload.section_id||row.section_id===payload.section_id)))throw new Error("This class or section already has a routine in the selected period.");
-        if(payload.staff_id&&conflicts.some(row=>row.staff_id===payload.staff_id))throw new Error("This teacher already has a routine in the selected period.");
+        const sameDay=rows.filter(row=>row.id!==editingId&&Number(row.weekday)===Number(payload.weekday));
+        const overlaps=(leftStart:string,leftEnd:string,rightStart:string,rightEnd:string)=>leftStart<rightEnd&&rightStart<leftEnd;
+        if(sameDay.some(row=>row.class_id===payload.class_id&&(!row.section_id||!payload.section_id||row.section_id===payload.section_id)&&overlaps(payload.starts_at,payload.ends_at,row.starts_at,row.ends_at)))throw new Error("This class or section already has a routine during the selected time.");
+        if(payload.staff_id&&sameDay.some(row=>row.staff_id===payload.staff_id&&overlaps(payload.starts_at,payload.ends_at,row.starts_at,row.ends_at)))throw new Error("This teacher already has a routine during the selected time.");
       }
       const query=editingId?table(config.table).update(payload).eq("school_id",schoolId).eq("id",editingId):table(config.table).insert(payload);
       const {error:saveError}=await query;
