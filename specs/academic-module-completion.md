@@ -1,6 +1,6 @@
 # Academic Module Completion
 
-- **Status:** In progress
+- **Status:** Implemented; CI verified
 - **Owner:** EduNex
 - **Created:** 2026-12-28
 - **Related issue/PR:** Direct main-branch delivery
@@ -30,13 +30,13 @@ The Academic module has a core setup page and several operational workspaces, bu
 - Do not rewrite already-applied migrations.
 
 ## 4. Acceptance criteria
-- [ ] Core academic setup remains functional and tenant-scoped.
-- [ ] Operational workspaces support create, edit, delete, refresh, loading, empty, error and success states.
-- [ ] Class-dependent section selection and relationship validation prevent invalid cross-class records.
-- [ ] Timetable and teacher-assignment conflicts are detected before save.
-- [ ] Reports and data checks use actual records rather than hardcoded success states.
-- [ ] Existing session migration remains safe and idempotent.
-- [ ] Typecheck, lint and production build pass; CI and live migration state are reported honestly.
+- [x] Core academic setup remains functional and tenant-scoped; sessions, classes, sections and subjects now support edit as well as create/delete.
+- [x] Operational workspaces support create, edit, delete, refresh, loading, empty, error and success states.
+- [x] Class-dependent section selection and relationship validation prevent invalid cross-class records.
+- [x] Timetable overlapping class/section and teacher periods, plus duplicate teacher assignments, are detected before save.
+- [x] Reports and data checks use live school-scoped records, including subject coverage.
+- [x] Existing session migration remains unchanged and retains its copy-only/idempotent behavior.
+- [x] GitHub CI passed on the implementation commit: TypeScript production build, Vitest and ESLint.
 
 ## 5. Database impact
 - No new tables or columns planned for this completion batch.
@@ -77,9 +77,9 @@ The Academic module has a core setup page and several operational workspaces, bu
 | Live build environment | GitHub connector cannot run Bun commands locally | Verification constraint |
 
 ## 12. Delivery record
-- **Implemented commit:** Pending
-- **Files changed:** Pending
-- **Migrations:** None planned
-- **Supabase deployment/application:** No schema change planned
-- **CI run:** Pending
+- **Implemented commit:** `d2886b1bb2f03205c630a9898002d080614d6131` (implementation tip)
+- **Files changed:** `src/features/academic/pages/academic-core-page.tsx`, `src/features/academic/pages/academic-workspace-page.tsx`, `src/features/academic/api/academic-api.ts`
+- **Migrations:** None; existing live schema already contains the required Academic tables.
+- **Supabase deployment/application:** No schema change required; inspected live EduNext project tables, RLS policies and migration history.
+- **CI run:** Passed — [GitHub Actions run](https://github.com/17reaz/EduNext/actions/runs/52271472744)
 - **Production deployment:** Not verified
