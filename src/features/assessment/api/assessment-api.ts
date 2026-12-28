@@ -66,9 +66,23 @@ export async function listExamMarks(schoolId: string, examSubjectIds: string[]):
   if (error) throw error;
   return (data ?? []) as ExamMark[];
 }
-export async function saveExamMark(input: Pick<ExamMark, "school_id" | "exam_subject_id" | "student_id" | "obtained_marks">) {
-  const { error } = await assessmentTable("marks").upsert(input, { onConflict: "school_id,exam_subject_id,student_id" });
+export async function saveExamMarksBatch(input: { school_id: string; exam_subject_id: string; records: { student_id: string; obtained_marks: number }[] }) {
+  if (input.records.length === 0) return;
+  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  const { error } = await (supabase as any).schema("assessment").rpc("save_exam_marks_batch", {
+    p_school_id: input.school_id,
+    p_exam_subject_id: input.exam_subject_id,
+    p_records: input.records,
+  });
   if (error) throw error;
+}
+
+export async function saveExamMark(input: Pick<ExamMark, "school_id" | "exam_subject_id" | "student_id" | "obtained_marks">) {
+  return saveExamMarksBatch({
+    school_id: input.school_id,
+    exam_subject_id: input.exam_subject_id,
+    records: [{ student_id: input.student_id, obtained_marks: input.obtained_marks }],
+  });
 }
 export async function listExamStudents(schoolId: string, exam: Exam): Promise<ExamStudent[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- people schema is not yet represented in generated Database types.
