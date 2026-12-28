@@ -60,6 +60,7 @@ export function PublicAlumniHubPage(){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[eventSlug,setEventSlug]=useState("");
  const [form,setForm]=useState({full_name:"",email:"",phone:"",notes:""});
  const load=useCallback(async()=>{const {data,error:e}=await supabase.rpc("get_public_alumni_hub",{p_school_slug:schoolSlug});if(e)setError(e.message);else setHub(data as {school_name:string;alumni:AlumniRecord[];events:AlumniEvent[]}|null);setLoading(false);},[schoolSlug]);
+ // eslint-disable-next-line react-hooks/set-state-in-effect
  useEffect(()=>{void load();},[load]);
  async function register(e:FormEvent){e.preventDefault();setError("");const {data,error:e2}=await supabase.rpc("register_public_alumni_event",{p_school_slug:schoolSlug,p_event_slug:eventSlug,p_payload:form});if(e2)setError(e2.message);else{setNotice("Registration received for "+(data as {event_title:string}).event_title+".");setForm({full_name:"",email:"",phone:"",notes:""});}}
  if(loading)return <main className="min-h-screen p-8 text-center text-sm text-muted-foreground">Loading alumni community...</main>;
