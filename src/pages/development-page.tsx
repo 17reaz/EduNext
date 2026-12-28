@@ -54,10 +54,10 @@ const moduleProgress: Record<string, {
     next: "Add lesson-plan authoring and richer timetable context, leave balance calculations, payslip document generation, attendance check-out and notification delivery.",
   },
   accounts: {
-    progress: 55, status: "In progress", batch: 3,
-    summary: "Fee, invoice, payment and expense operations are available; accounting controls and reconciliation need completion.",
-    delivered: ["Fee structures and student invoice foundation", "Atomic invoice plus invoice-item creation", "Atomic payment allocation and invoice-status update with invoice row locking", "Server-side discount validation", "School expense recording and billing workspace"],
-    next: "Complete fee concessions, group invoices, vouchers, ledger/reconciliation, reports and accounting settings.",
+    progress: 82, status: "In progress", batch: 3,
+    summary: "Fee operations now connect to a school-scoped double-entry ledger with a seeded chart of accounts, fiscal years, balanced vouchers, immutable posting, bank registers, reconciliation and trial-balance reporting.",
+    delivered: ["Fee structures, student invoices, payment allocation and expense recording", "Atomic invoice and payment workflows with server-side discount and balance validation", "Six school-scoped accounting tables: fiscal years, chart of accounts, journal entries/lines, bank accounts and statement lines", "Standard 16-account school chart and current fiscal-year provisioning", "Balanced journal voucher creation with active-account and open-period validation", "Voucher posting validates debit/credit equality and locks posted journal lines", "Posted journal entries are immutable; corrections use a new voucher", "Bank account register with masked account-number storage", "Bank statement line register and amount-based journal matching workflow", "Trial balance, income and expenditure summaries with CSV export", "New fee invoices, completed payments and expenses automatically post accounting journal entries", "School-scoped RLS and dynamic role grants for accounting tables"],
+    next: "Complete fee concession approval and bulk group invoicing, multi-line voucher editor, bank statement CSV import and strict account/date matching, supplier payables, payroll and inventory journal integration, fiscal-year overlap/closing controls and browser acceptance tests.",
   },
   hr: {
     progress: 95, status: "In progress", batch: 3,
@@ -154,7 +154,7 @@ const pageAuditGroups = [
   {
     id: "workspace-prototype",
     title: "Generic workspace / prototype — not a complete domain module",
-    count: 28,
+    count: 25,
     tone: "amber" as const,
     description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a record here does not mean its real domain workflow is complete.",
     recommendation: "Show a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they use their real domain tables, permissions, validation and workflow transitions.",
@@ -162,7 +162,7 @@ const pageAuditGroups = [
       { name: "ACL & System", pages: ["Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
       { name: "Library", pages: ["Browse books", "Patrons", "Overdue", "Reports", "Settings"] },
       { name: "Transport", pages: ["Fuel", "Maintenance", "Reports", "Settings"] },
-      { name: "Accounts", pages: ["Vouchers", "Reports", "Settings"] },
+      { name: "Accounts", pages: ["Fee concessions", "Group invoices"] },
       { name: "Communications", pages: ["Templates", "Newsletters", "Settings"] },
       { name: "Material Distribution", pages: ["Reports", "Settings"] },
       { name: "Alumni", pages: ["Applications"] },
@@ -177,6 +177,7 @@ const recentDeliveries = [
   { title: "Transactional and security hardening", detail: "Issues #19, #25–#29 and #31–#33 fixed and merged to main; CI passed (build, Vitest and ESLint).", modules: "Academic · Students · Exam · Accounts · Communications · ACL & System" },
   { title: "Student service workspace", detail: "Student submodule workspaces and completion hardening are in main; remaining service workflows are still tracked separately.", modules: "Students" },
   { title: "Admin Service", detail: "Core request, approval, collection, receipt, SLA and audit workflows are implemented; end-to-end school acceptance checks remain.", modules: "Admin Service · 95% estimated" },
+  { title: "Accounts accounting foundation", detail: "School-scoped double-entry ledger, 16 default accounts, fiscal years, vouchers, bank register, reconciliation and trial balance added; fee/payment/expense events now sync to the journal.", modules: "Accounts · 82% estimated" },
 ];
 
 const modules = SCHOOL_MODULES.map((module) => ({
