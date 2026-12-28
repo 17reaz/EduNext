@@ -216,6 +216,7 @@ drop policy if exists admin_service_requests_select on admin_service.requests;
 create policy admin_service_requests_select on admin_service.requests
 for select to authenticated using (
   private.has_school_table_permission(school_id,'admin_service','requests','view')
+  or private.has_school_permission(school_id,'admin-service.collections.view')
 );
 drop policy if exists admin_service_requests_insert on admin_service.requests;
 create policy admin_service_requests_insert on admin_service.requests
@@ -250,6 +251,7 @@ drop policy if exists admin_service_catalogue_select on admin_service.service_ca
 create policy admin_service_catalogue_select on admin_service.service_catalogue
 for select to authenticated using (
   private.has_school_table_permission(school_id,'admin_service','requests','view')
+  or private.has_school_permission(school_id,'admin-service.settings.view')
 );
 drop policy if exists admin_service_catalogue_insert on admin_service.service_catalogue;
 create policy admin_service_catalogue_insert on admin_service.service_catalogue
@@ -273,6 +275,7 @@ drop policy if exists admin_service_collections_select on admin_service.collecti
 create policy admin_service_collections_select on admin_service.collections
 for select to authenticated using (
   private.has_school_table_permission(school_id,'admin_service','requests','view')
+  or private.has_school_permission(school_id,'admin-service.collections.view')
 );
 drop policy if exists admin_service_collections_insert on admin_service.collections;
 create policy admin_service_collections_insert on admin_service.collections
@@ -297,6 +300,7 @@ drop policy if exists admin_service_settings_select on admin_service.school_sett
 create policy admin_service_settings_select on admin_service.school_settings
 for select to authenticated using (
   private.has_school_table_permission(school_id,'admin_service','requests','view')
+  or private.has_school_permission(school_id,'admin-service.settings.view')
 );
 drop policy if exists admin_service_settings_insert on admin_service.school_settings;
 create policy admin_service_settings_insert on admin_service.school_settings
