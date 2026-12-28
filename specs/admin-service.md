@@ -43,3 +43,13 @@ Turn the existing Admin Service navigation entries into operational school-scope
 - Source changes are delivered via PR to main.
 - CI checks are required before merge.
 - Migration application and Vercel deployment are reported separately.
+
+
+## Final workflow extension (28 Dec 2026)
+- Approval routing: assign an active school staff approver, approve/reject through an atomic RPC, require a rejection reason, and retain approval history.
+- Staff assignment: assign requests to active staff within the same school; database triggers reject cross-school or inactive staff.
+- Receipts and reporting: print-ready receipt view and CSV exports for filtered requests and collections.
+- SLA: due-soon/overdue alerts with acknowledgement; hourly Supabase Cron scheduling is installed when pg_cron is enabled, with workspace-open generation as a fallback.
+- Security: approval fields can only transition through the approval RPC; request creation cannot self-mark a request approved; approval history is append-only and SLA acknowledgement is column-restricted.
+- Validation: CI runs typecheck, lint and production build; SQL guardrail tests cover RLS, RPC privileges, trigger protections and relational integrity.
+- Remaining acceptance: verify the complete workflow with a real school user/staff set and confirm the project's pg_cron job status after the production migration.
