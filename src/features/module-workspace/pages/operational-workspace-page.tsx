@@ -10,6 +10,11 @@ type WorkspaceRow = {
   record_data: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+  operation?: string;
+  module_key?: string;
+  page_key?: string;
+  actor_id?: string | null;
+  record_id?: string;
 };
 type Field = { key: string; label: string; type?: "text" | "number" | "date" | "email" | "textarea" | "select"; options?: string[]; required?: boolean };
 type PageDefinition = { label: string; fields: Field[]; report?: boolean; audit?: boolean; settings?: boolean };
@@ -101,7 +106,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
       const { data, error: queryError } = await supabase.schema("operations").from("module_workspace_settings")
         .select("settings").eq("school_id", schoolId).eq("module_key", moduleKey).eq("page_key", "settings").maybeSingle();
       if (queryError) setError(queryError.message);
-      else setSettings((data?.settings as Record<string, unknown> | undefined) ?? {});
+      else { const saved = (data?.settings as Record<string, unknown> | undefined) ?? {}; setSettings(saved); setDraft(saved); }
     } else {
       let query = supabase.schema("operations").from(definition.audit ? "module_workspace_events" : "module_workspace_records").select("*")
         .eq("school_id", schoolId).eq("module_key", moduleKey).eq("page_key", pageKey).order("created_at", { ascending: false }).limit(200);
