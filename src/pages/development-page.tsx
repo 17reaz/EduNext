@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed,
-  Clock3, Database, FileWarning, Layers3, ListChecks, Search, Target, TrendingUp, Workflow,
+  Clock3, FileWarning, Layers3, ListChecks, Search, Target, TrendingUp, Workflow,
 } from "lucide-react";
 import { SCHOOL_MODULES } from "@/config/school-modules";
 
