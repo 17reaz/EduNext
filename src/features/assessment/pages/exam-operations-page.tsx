@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, BookOpen, CheckCircle2, ClipboardCheck, FileText, Plus, RefreshCw, Save, Search, Trash2, Trophy } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { AlertCircle, CheckCircle2, FileText, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import ExamConfigurationPanel from "@/features/assessment/pages/exam-configuration-panel";
 import { listAcademicClasses, type AcademicClass } from "@/features/academic/api/academic-api";
 import { listExamMarks, listExamStudents, listExamSubjects, listExams, type Exam, type ExamMark, type ExamStudent, type ExamSubject } from "@/features/assessment/api/assessment-api";
@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase/client";
 type Remark = { id: string; exam_id: string; student_id: string; remark: string; is_published: boolean; created_at: string };
 type DocumentRecord = { id: string; exam_id: string | null; document_type: string; title: string; document_url: string; notes: string | null; created_at: string };
 type Grade = { letter_grade: string; min_percentage: number; max_percentage: number; grade_point: number };
-type ResultRow = { student: ExamStudent; total: number; full: number; percent: number; grade: string; complete: boolean; passed: boolean };
+type ResultRow = { student: ExamStudent; total: number; full: number; percent: number; grade: string; complete: boolean; passed: boolean; subjectMarks: Record<string, number | undefined> };
 const db = (table: string) => (supabase as any).schema("assessment").from(table);
 const field = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const primary = "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50";
@@ -103,7 +103,7 @@ function DocumentsPage({ schoolId }: { schoolId: string }) {
     setRows((data ?? []) as DocumentRecord[]);
   }, [schoolId]);
   useEffect(() => { void loadRows().catch((e) => setError(e instanceof Error ? e.message : "Unable to load documents.")); }, [loadRows]);
-  async function add(event: React.FormEvent) {
+  async function add(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
       const url = new URL(form.document_url);
@@ -140,7 +140,7 @@ function ReportsPage({ schoolId }: { schoolId: string }) {
   const [examId, setExamId] = useState("");
   const [results, setResults] = useState<ResultRow[]>([]);
   const [subjects, setSubjects] = useState<ExamSubject[]>([]);
-  const [grades, setGrades] = useState<Grade[]>([]);
+  const [subjectNames, setSubjectNames] = useState<Record<string, string>>({});
   const [remarks, setRemarks] = useState<Remark[]>([]);
   const [reportLoading, setReportLoading] = useState(false);
   const selected = exams.find((x) => x.id === examId);
@@ -148,10 +148,11 @@ function ReportsPage({ schoolId }: { schoolId: string }) {
     if (!selected) { setResults([]); return; }
     setReportLoading(true);
     try {
-      const [subjectRows, studentRows, gradeRows, remarkRows] = await Promise.all([
+      const [subjectRows, studentRows, gradeRows, remarkRows, subjectNameRows] = await Promise.all([
         listExamSubjects(schoolId, selected.id), listExamStudents(schoolId, selected),
         db("grade_scales").select("letter_grade,min_percentage,max_percentage,grade_point").eq("school_id", schoolId).order("sort_order"),
         db("exam_remarks").select("*").eq("school_id", schoolId).eq("exam_id", selected.id),
+        (supabase as any).schema("academics").from("subjects").select("id,name").eq("school_id", schoolId),
       ]);
       if (gradeRows.error) throw gradeRows.error;
       if (remarkRows.error) throw remarkRows.error;
@@ -159,15 +160,16 @@ function ReportsPage({ schoolId }: { schoolId: string }) {
       const map = new Map(markRows.map((x: ExamMark) => [x.exam_subject_id + ":" + x.student_id, Number(x.obtained_marks)]));
       const full = subjectRows.reduce((sum, x) => sum + Number(x.total_marks), 0);
       const computed = studentRows.map((student) => {
-        const values = subjectRows.map((subject) => map.get(subject.id + ":" + student.id));
+        const subjectMarks = Object.fromEntries(subjectRows.map((subject) => [subject.id, map.get(subject.id + ":" + student.id)]));
+        const values = subjectRows.map((subject) => subjectMarks[subject.id]);
         const complete = values.length > 0 && values.every((x) => x !== undefined);
         const total = values.reduce<number>((sum, x) => sum + (x ?? 0), 0);
         const percent = full ? total / full * 100 : 0;
         const passed = complete && subjectRows.every((subject) => (map.get(subject.id + ":" + student.id) ?? 0) >= Number(subject.pass_marks));
         const grade = complete ? ((gradeRows.data ?? []) as Grade[]).find((g) => percent >= Number(g.min_percentage) && percent <= Number(g.max_percentage))?.letter_grade ?? "—" : "Pending";
-        return { student, total, full, percent, grade, complete, passed };
+        return { student, total, full, percent, grade, complete, passed, subjectMarks };
       }).sort((a, b) => Number(b.complete) - Number(a.complete) || Number(b.passed) - Number(a.passed) || b.percent - a.percent || String(a.student.roll_number ?? "").localeCompare(String(b.student.roll_number ?? ""), undefined, { numeric: true }));
-      setSubjects(subjectRows); setGrades((gradeRows.data ?? []) as Grade[]); setRemarks((remarkRows.data ?? []) as Remark[]); setResults(computed);
+      setSubjects(subjectRows); setSubjectNames(Object.fromEntries((subjectNameRows.data ?? []).map((x: { id: string; name: string }) => [x.id, x.name]))); setRemarks((remarkRows.data ?? []) as Remark[]); setResults(computed);
     } catch (e) { throw e; }
     finally { setReportLoading(false); }
   }, [schoolId, selected]);
@@ -177,8 +179,8 @@ function ReportsPage({ schoolId }: { schoolId: string }) {
   return <div className="space-y-5"><WorkspaceHeader title="Exam reports & tabulation" description="Review subject-wise results, aggregate totals, merit position and printable report cards." onRefresh={() => { void load(); void loadReport(); }} busy={loading || reportLoading} />{error && <Notice error={error} notice="" />}
     <section className="rounded-lg border bg-card p-4"><label className="block max-w-md space-y-1 text-xs font-medium text-muted-foreground">Examination<select className={field} value={examId} onChange={(e) => setExamId(e.target.value)}><option value="">Select examination</option>{exams.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.status}</option>)}</select></label></section>
     {selected && <><section className="grid gap-3 sm:grid-cols-4"><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Students</p><p className="mt-2 text-2xl font-semibold">{results.length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Completed</p><p className="mt-2 text-2xl font-semibold">{publishedRows.length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Class average</p><p className="mt-2 text-2xl font-semibold">{average.toFixed(1)}%</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Subjects</p><p className="mt-2 text-2xl font-semibold">{subjects.length}</p></article></section>
-      <section className="overflow-hidden rounded-lg border bg-card"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">Tabulation sheet</h3><p className="mt-1 text-xs text-muted-foreground">Merit order uses percentage after completed-result filtering.</p></div><button type="button" className={secondary} onClick={() => window.print()} disabled={selected.status !== "published"}><FileText className="size-4" />Print report</button></div><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="p-3">Position</th><th className="p-3">Roll / Student</th>{subjects.map((s) => <th key={s.id} className="p-3 text-right">{s.subject_id.slice(0, 5)}…</th>)}<th className="p-3 text-right">Total</th><th className="p-3 text-right">%</th><th className="p-3">Grade</th><th className="p-3">Result</th></tr></thead><tbody className="divide-y">{results.map((row, index) => <tr key={row.student.id}><td className="p-3 font-medium">{row.complete ? index + 1 : "—"}</td><td className="p-3"><p className="font-medium">{row.student.first_name} {row.student.last_name ?? ""}</p><p className="text-xs text-muted-foreground">Roll {row.student.roll_number ?? "—"}</p></td>{subjects.map((s) => <td key={s.id} className="p-3 text-right tabular-nums">{row.complete ? (row.total / (row.full || 1) * Number(s.total_marks)).toFixed(1) : "—"}</td>)}<td className="p-3 text-right tabular-nums">{row.complete ? row.total.toFixed(1) : "—"}</td><td className="p-3 text-right">{row.complete ? row.percent.toFixed(1) + "%" : "Pending"}</td><td className="p-3">{row.grade}</td><td className="p-3">{row.complete ? row.passed ? "Pass" : "Fail" : "Pending"}</td></tr>)}{!results.length && <tr><td colSpan={subjects.length + 7} className="p-8 text-center text-muted-foreground">{reportLoading ? "Calculating results..." : "No students or subjects are available."}</td></tr>}</tbody></table></div></section>
-      <section className="grid gap-3 lg:grid-cols-2">{results.filter((x) => x.complete).slice(0, 10).map((row, index) => <article key={row.student.id} className="rounded-lg border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">Report card · Position {index + 1}</p><h3 className="mt-1 font-semibold">{row.student.first_name} {row.student.last_name ?? ""}</h3><p className="text-xs text-muted-foreground">Roll {row.student.roll_number ?? "—"} · {row.student.student_code}</p></div><span className="rounded-md border px-2 py-1 text-sm font-semibold">{row.grade}</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-sm"><div className="rounded-md bg-muted/50 p-2"><p className="text-[11px] text-muted-foreground">Total</p><p className="font-semibold">{row.total.toFixed(1)} / {row.full}</p></div><div className="rounded-md bg-muted/50 p-2"><p className="text-[11px] text-muted-foreground">Percentage</p><p className="font-semibold">{row.percent.toFixed(1)}%</p></div><div className="rounded-md bg-muted/50 p-2"><p className="text-[11px] text-muted-foreground">Outcome</p><p className="font-semibold">{row.passed ? "Pass" : "Fail"}</p></div></div><p className="mt-3 text-xs text-muted-foreground">{remarks.find((x) => x.student_id === row.student.id)?.remark ?? "No teacher remark recorded."}</p></article>)}</section>
+      <section className="overflow-hidden rounded-lg border bg-card"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">Tabulation sheet</h3><p className="mt-1 text-xs text-muted-foreground">Merit order uses percentage after completed-result filtering.</p></div><button type="button" className={secondary} onClick={() => window.print()} disabled={selected.status !== "published"}><FileText className="size-4" />Print report</button></div><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="p-3">Position</th><th className="p-3">Roll / Student</th>{subjects.map((s) => <th key={s.id} className="p-3 text-right">{subjectNames[s.subject_id] ?? "Subject"}</th>)}<th className="p-3 text-right">Total</th><th className="p-3 text-right">%</th><th className="p-3">Grade</th><th className="p-3">Result</th></tr></thead><tbody className="divide-y">{results.map((row, index) => <tr key={row.student.id}><td className="p-3 font-medium">{row.complete ? index + 1 : "—"}</td><td className="p-3"><p className="font-medium">{row.student.first_name} {row.student.last_name ?? ""}</p><p className="text-xs text-muted-foreground">Roll {row.student.roll_number ?? "—"}</p></td>{subjects.map((s) => <td key={s.id} className="p-3 text-right tabular-nums">{row.complete ? (row.subjectMarks[s.id] ?? 0).toFixed(1) : "—"}</td>)}<td className="p-3 text-right tabular-nums">{row.complete ? row.total.toFixed(1) : "—"}</td><td className="p-3 text-right">{row.complete ? row.percent.toFixed(1) + "%" : "Pending"}</td><td className="p-3">{row.grade}</td><td className="p-3">{row.complete ? row.passed ? "Pass" : "Fail" : "Pending"}</td></tr>)}{!results.length && <tr><td colSpan={subjects.length + 7} className="p-8 text-center text-muted-foreground">{reportLoading ? "Calculating results..." : "No students or subjects are available."}</td></tr>}</tbody></table></div></section>
+      <section className="grid gap-3 lg:grid-cols-2">{results.filter((x) => x.complete).map((row, index) => <article key={row.student.id} className="rounded-lg border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">Report card · Position {index + 1}</p><h3 className="mt-1 font-semibold">{row.student.first_name} {row.student.last_name ?? ""}</h3><p className="text-xs text-muted-foreground">Roll {row.student.roll_number ?? "—"} · {row.student.student_code}</p></div><span className="rounded-md border px-2 py-1 text-sm font-semibold">{row.grade}</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-sm"><div className="rounded-md bg-muted/50 p-2"><p className="text-[11px] text-muted-foreground">Total</p><p className="font-semibold">{row.total.toFixed(1)} / {row.full}</p></div><div className="rounded-md bg-muted/50 p-2"><p className="text-[11px] text-muted-foreground">Percentage</p><p className="font-semibold">{row.percent.toFixed(1)}%</p></div><div className="rounded-md bg-muted/50 p-2"><p className="text-[11px] text-muted-foreground">Outcome</p><p className="font-semibold">{row.passed ? "Pass" : "Fail"}</p></div></div><p className="mt-3 text-xs text-muted-foreground">{remarks.find((x) => x.student_id === row.student.id)?.remark ?? "No teacher remark recorded."}</p></article>)}</section>
     </>}
   </div>;
 }
