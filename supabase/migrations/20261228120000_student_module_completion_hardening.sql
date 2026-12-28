@@ -365,7 +365,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 begin
   if coalesce(new.enrollment_status, 'active') = 'active' then
     perform pg_advisory_xact_lock(
@@ -409,7 +409,7 @@ begin
   end if;
   return new;
 end;
-$;
+$function$;
 
 drop trigger if exists student_enrollments_integrity_guard on people.student_enrollments;
 create trigger student_enrollments_integrity_guard
