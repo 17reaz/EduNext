@@ -1,121 +1,75 @@
-# Blank Workspace Pages — Operational Completion
+# Remaining Workspace Pages — Operational Configuration
 
-- **Status:** In progress
+- **Status:** Configured baseline; dedicated domain workflows still pending on prototype pages
 - **Owner:** EduNex maintainers
-- **Created:** 2026-12-28
-- **Related issue/PR:** TBD
+- **Updated:** 2026-12-28
+- **Related PR:** #325
 - **Target branch:** `main`
-- **Working branch:** `feat/complete-blank-workspace-pages`
+- **Working branch:** `feat/configure-remaining-workspace-pages`
 
-## 1. Problem and outcome
-- **Current behavior / problem:** 33 child pages across ACL & System, Inventory, Library, Transport, Accounts, Communications, Material Distribution, Alumni and Resources render a generic "data connection pending" blueprint or have no operational data workflow.
-- **Desired outcome:** Every listed page has a usable, school-scoped workflow backed by persisted Supabase data, including CRUD where appropriate, reports, and per-school settings.
-- **Why needed:** The dashboard navigation should lead to working operational pages rather than placeholders.
+## 1. Audit correction
 
-## 2. Scope
-### In scope
-- ACL & System: Audit Trail, Institutions, Print template catalog, Payment gateways, Attendance connections, Critical alerts, Feature announcements, Bank logs.
-- Inventory: Purchases, Fixed assets, Depreciation, Reports, Settings.
-- Library: Browse books, Patrons, Overdue, Reports, Settings.
-- Transport: Fuel, Maintenance, Reports, Settings.
-- Accounts: Vouchers, Reports, Settings.
-- Communications: Templates, Newsletters, Settings.
-- Material Distribution: Reports, Settings.
-- Alumni: Applications.
-- Resources: Documents, Settings.
-- Add a typed shared workspace API and consistent forms, tables, filters, report summaries and settings editor.
-- Add tenant-scoped persistence, per-page permission checks and append-only record change events.
-- Preserve existing module navigation, page slugs, dashboard shell, existing domain tables and existing RBAC preview mode.
+The initial 33-page inventory counted several destinations that are already routed through dedicated feature pages. The dashboard's actual route precedence was checked before implementation.
 
-### Out of scope
-- Enabling global RBAC navigation enforcement or changing role names/templates.
-- Exposing payment gateway secrets or bank credentials to browser clients.
-- Replacing existing domain tables or changing existing Admission, Student, Teaching & Self-Care, Admin Service, or other working workflows.
-- Creating fabricated/demo records.
-- Deploying frontend production release; Vercel deployment is verified separately.
+- **22 destinations remain in this generic-workspace slice:** 19 prototype pages and 3 real-table CRUD pages.
+- Library catalogue, circulation, patrons, overdue, reports and settings use the dedicated `LibraryPage`.
+- Inventory, Accounts and Alumni destinations use their dedicated module pages and are not part of this remaining-workspace scope.
 
-### Constraints and dependencies
-- All records are scoped to the authenticated school and protected by RLS.
-- Permission keys use the existing dynamic permission catalog; the UI is not an authorization boundary.
-- Reports are derived from persisted records; settings are school-specific.
-- Sensitive platform-wide data remains inaccessible to ordinary school memberships.
+## 2. In-scope destinations
 
-## 3. User flows and behavior
-1. A signed-in school user opens one of the listed pages from the existing menu.
-2. The page loads records/settings for the active school and page only.
-3. Users with the corresponding permission can create, edit and delete operational records; read-only reports and audit screens do not expose mutation controls.
-4. Settings save per school and page.
-5. Each record mutation writes an immutable audit event.
-6. Loading, empty, error, success and permission-denied states are shown.
+### Prototype workspace — 19 pages
+
+- ACL & System (8): Audit Trail, Institutions, Print template catalog, Payment gateways, Attendance connections, Critical alerts, Feature announcements, Bank logs.
+- Transport (4): Fuel, Maintenance, Reports, Settings.
+- Communications (3): Templates, Newsletters, Settings.
+- Material Distribution (2): Reports, Settings.
+- Resources (2): Documents, Settings.
+
+These pages now have school-scoped forms, persistence, search, edit/delete where appropriate, report summaries/CSV export, settings persistence and required-field/type/business-rule validation. They remain clearly labelled as prototypes because they do not yet replace their generic workspace store with dedicated domain tables and complete domain lifecycle rules.
+
+### Real-table CRUD — 3 pages
+
+- Transport: Routes & Stops (`transport.routes`).
+- Transport: Fleet Vehicles (`transport.vehicles`).
+- Material Distribution: Stock Distribution Ledger (`inventory.stock_movements`).
+
+These use typed forms and school-scoped related-record selectors. Stock movements are append-only; corrections must be made with compensating movements.
+
+## 3. Security and data behavior
+
+- Prototype records/settings are school-scoped and protected by Supabase RLS and the existing dynamic permission catalogue.
+- Transport route/vehicle and inventory stock movement tables retain their existing table-level permission policies.
+- Gateway pages store non-secret configuration metadata only; credentials and bank secrets are not accepted.
+- Audit events are append-only. Record create/update/delete and settings insert/update operations are captured by private trigger functions.
+- The Audit Trail page reads the school-wide workspace event stream using the dedicated `acl-system.audit_trail.view` permission.
+- Settings saves merge edited values with the previously saved settings object instead of overwriting untouched keys.
+- CSV exports include record data or audit action context and avoid displaying internal UUID identifiers as labels.
 
 ## 4. Acceptance criteria
-- [ ] AC-1: All 33 listed pages resolve to an operational page, report, or settings workspace; none shows "Data connection pending".
-- [ ] AC-2: Records and settings persist in Supabase and reload after navigation.
-- [ ] AC-3: RLS enforces school isolation and page-specific view/create/update/delete permissions.
-- [ ] AC-4: Audit events are append-only and record actor, operation and changed data.
-- [ ] AC-5: Reports are read-only and summarize persisted module records.
-- [ ] AC-6: Forms validate required fields and prevent client-supplied tenant/identity fields.
-- [ ] AC-7: Existing menu routes and working module pages remain unchanged.
-- [ ] AC-8: Typecheck, lint, build and focused database verification pass, or failures are recorded.
 
-## 5. Database impact
-- **Schemas/tables/views affected:** Add `operations.module_workspace_records`, `operations.module_workspace_settings`, `operations.module_workspace_events`; add a private trigger function for immutable event capture.
-- **Columns/constraints/indexes:** School/module/page scope, title/status/summary/JSON record payload, audit actor and timestamps; indexes by tenant/module/page and status.
-- **RLS/grants/policies:** Per-page permission checks using `private.has_school_permission`; event log read-only to clients; event writes only through a private trigger function.
-- **RPC/functions/triggers:** Private audit trigger and updated-at trigger; no client-callable privileged RPC.
-- **Migration required:** Yes — forward-only migration `20261228140500_module_workspace_pages.sql`.
-- **Backfill/data compatibility:** No existing data is rewritten; existing business tables remain intact.
-- **Tenant isolation and authorization:** `school_id` FK to `core.schools`; RLS checks the permission key derived from module/page; membership is checked by the existing trusted helper.
-- **Rollback/recovery:** No destructive changes; rollback by disabling page routing and preserving workspace records. Do not drop the new tables after use.
+- [x] AC-1: All 22 in-scope destinations resolve to configured forms, reports, settings or typed table CRUD.
+- [x] AC-2: Prototype records/settings use school-scoped Supabase persistence.
+- [x] AC-3: RLS and existing page/table permission helpers enforce tenant access.
+- [x] AC-4: Workspace record and settings changes are captured in the immutable audit stream.
+- [x] AC-5: Reports are read-only and derive summaries from persisted workspace records.
+- [x] AC-6: Forms validate required fields, numeric/date/email values and selected cross-field business rules.
+- [x] AC-7: Existing dedicated Library, Inventory, Accounts and Alumni pages remain on their dedicated feature routes.
+- [x] AC-8: GitHub CI passed TypeScript build, Vitest and ESLint on commit `b03d5d5`; a final rerun covers the subsequent export/audit migration commits.
+- [ ] AC-9: Browser acceptance across school roles and real tenant data.
+- [ ] AC-10: Verify production Vercel deployment after merge.
 
-## 6. API and integration impact
-- **Frontend API/service/hooks:** Add a typed workspace API adapter and shared page component.
-- **Supabase queries/RPC:** Use the three new operations tables with explicit select lists and tenant/page filters.
-- **Edge Functions/external providers:** None; no gateway credentials or bank credentials are handled in the browser.
-- **Types/validation:** Strict TypeScript page/field registry and Zod validation.
-- **Backward compatibility:** Existing page routes and current feature APIs remain unchanged.
+## 5. Database changes
 
-## 7. UI and accessibility impact
-- **Routes/components:** Existing `/app?module=...&page=...` routes; shared module workspace page.
-- **States:** Loading, empty, error, success and permission denied.
-- **Responsive behavior:** Compact desktop tables and mobile stacked record cards.
-- **Keyboard/screen-reader behavior:** Labelled fields, semantic tables and accessible action labels.
-- **Design-system components reused:** Existing shadcn/ui controls and shared dashboard shell.
+- Existing workspace tables: `operations.module_workspace_records`, `operations.module_workspace_settings`, `operations.module_workspace_events`.
+- Existing record/settings RLS policies and dynamic page permission entries were verified in the connected Supabase project.
+- `20261228140700_workspace_audit_visibility.sql`: audit stream select policy uses the dedicated school audit permission.
+- `20261228140800_workspace_settings_audit.sql`: captures settings insert/update events in the audit stream.
+- Both migrations above were applied to Supabase project `yabxfipentvmsrdjqbfg`.
+- No existing business tables or records were destructively changed.
 
-## 8. Security and privacy review
-- Authentication and authorization: Require authenticated Supabase session; derive actor from `auth.uid()`.
-- RLS and tenant boundary: Every row carries `school_id`; every policy checks membership plus page-specific permission.
-- Input validation and abuse cases: Zod and database constraints; no client writes to audit events.
-- Sensitive data exposure: Do not store credentials or secrets in generic workspace payloads.
-- Audit/logging requirements: Immutable record-change events.
+## 6. Remaining work
 
-## 9. Implementation sequence
-1. Add the forward-only database migration and verify RLS policies.
-2. Add the typed page/field registry and workspace API adapter.
-3. Replace the blank-state renderer for the listed modules with list, form, report and settings workflows.
-4. Add tests and verify all 33 routes.
-
-## 10. Verification plan
-- [ ] Typecheck: `bun run typecheck`
-- [ ] Lint: `bun run lint`
-- [ ] Production build: `bun run build`
-- [ ] Unit/integration tests: focused registry and validation tests.
-- [ ] RLS/tenant-isolation tests: cross-school read/write denial and page permission checks.
-- [ ] Manual UX verification: all 33 listed routes.
-- [ ] Migration applied to intended Supabase project: pending verification.
-
-## 11. Risks, decisions, and open questions
-| Item | Decision / risk | Owner | Status |
-|---|---|---|---|
-| Platform-wide ACL data | Only school-scoped configuration and school-visible audit data are exposed; global gateway secrets remain out of scope | Maintainers | Decided |
-| Existing domain models | Keep existing specialized tables intact; use the workspace store for new workflow records | Maintainers | Decided |
-| RBAC rollout | Keep navigation in preview mode; enforce data policies through the existing trusted permission helper | Maintainers | Decided |
-
-## 12. Delivery record
-- **Implemented commit:** TBD
-- **Files changed:** TBD
-- **Migration(s):** `20261228140500_module_workspace_pages.sql`
-- **Supabase deployment/application:** Pending
-- **CI run:** TBD
-- **Acceptance criteria:** Not verified
-- **Production deployment:** Not verified
+1. Replace the 19 prototype pages' generic workspace records with dedicated domain tables and full domain workflows, module by module.
+2. Add purpose-built workflow transitions and domain-specific reporting for Transport and Material Distribution.
+3. Complete browser acceptance for view/create/update/delete and audit visibility using separate school roles.
+4. Verify the Vercel production deployment after the final merge.
