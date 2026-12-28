@@ -6,6 +6,8 @@ import {
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase/client";
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
+
 type Row = Record<string, any>;
 type Building = Row & { id: string; building_code: string; name: string };
 type Floor = Row & { id: string; building_id: string; name: string; floor_number: number; map_columns: number; map_rows: number };
