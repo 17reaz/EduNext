@@ -84,10 +84,10 @@ const moduleProgress: Record<string, {
     next: "Add warehouse/location-based balances and transfers, partial purchase receipts, purchase approval routing, accounting journal integration for depreciation, and end-to-end acceptance testing with real school roles.",
   },
   library: {
-    progress: 25, status: "Foundation", batch: 4,
-    summary: "NCTB content and basic catalogue/circulation data connections exist; library operations are incomplete.",
-    delivered: ["NCTB page integration", "Catalogue and loan data foundations"],
-    next: "Complete book catalogue, patrons, issue/return, renewals, fines, overdue notices and reports.",
+    progress: 82, status: "In progress", batch: 4,
+    summary: "Library now has a dedicated school-scoped catalogue, physical copy register, borrower directory linked to existing students, atomic issue/return/renewal workflows, overdue tracking, circulation reports and configurable loan policies. NCTB remains a separate public textbook browser.",
+    delivered: ["Dedicated Library page dispatcher; NCTB route and PDF browser preserved", "Book catalogue with ISBN validation, metadata, archive lifecycle and physical accession copy management", "Browse Books search, category filtering and real availability counts", "Borrower directory sourced from existing school student identities; no duplicate patron identity table", "Atomic issue workflow with copy row locking, active-student validation, loan limits and due-date checks", "Atomic return workflow with configurable grace period and fine snapshot; no automatic Accounts posting", "Renewal workflow with per-school renewal limits", "Overdue tracking derived from active loan due dates", "Inventory/circulation CSV export and live report summaries", "School-specific loan period, maximum active loans, renewal limit and fine settings", "Permission-aware RLS and narrow security-definer borrower/circulation RPCs"],
+    next: "Apply the forward-only Library migrations in the target Supabase project, run database/RLS concurrency tests and verify all page permissions with real Owner/Admin/Librarian/Staff accounts.",
   },
   transport: {
     progress: 15, status: "Foundation", batch: 4,
@@ -152,12 +152,12 @@ const pageAuditGroups = [
   {
     id: "table-crud",
     title: "Generic table CRUD — data connected, workflow UI incomplete",
-    count: 5,
+    count: 3,
     tone: "amber" as const,
     description: "These pages currently use the shared generic JSON record editor. They connect to a table, but do not yet provide purpose-built forms, business rules or complete end-to-end workflows.",
     recommendation: "Show a visible “Generic CRUD · Incomplete” label. Keep the data safe, then replace the JSON editor with domain-specific forms, validation, filters and workflow actions.",
     modules: [
-      { name: "Library", pages: ["Catalogue", "Circulation"] },
+      
       { name: "Transport", pages: ["Transport requests", "Passenger assignments"] },
       { name: "Material Distribution", pages: ["Distribution"] },
     ],
@@ -165,13 +165,13 @@ const pageAuditGroups = [
   {
     id: "workspace-prototype",
     title: "Generic workspace / prototype — not a complete domain module",
-    count: 24,
+    count: 19,
     tone: "amber" as const,
     description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a record here does not mean its real domain workflow is complete.",
     recommendation: "Show a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they use their real domain tables, permissions, validation and workflow transitions.",
     modules: [
       { name: "ACL & System", pages: ["Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
-      { name: "Library", pages: ["Browse books", "Patrons", "Overdue", "Reports", "Settings"] },
+      
       { name: "Transport", pages: ["Fuel", "Maintenance", "Reports", "Settings"] },
       { name: "Communications", pages: ["Templates", "Newsletters", "Settings"] },
       { name: "Material Distribution", pages: ["Reports", "Settings"] },
@@ -184,7 +184,7 @@ const pageAuditGroups = [
 const recentDeliveries = [
   { title: "Public Applications & Alumni", detail: "Public applications, configurable forms, private document uploads, applicant tracking, review workflow, alumni directory/events and RSVP are merged. Notifications queue for authorized admin dispatch.", modules: "Applications · 90% | Alumni · 85%" },
   { title: "Floor Operations", detail: "Interactive building/floor/room map, timetable-linked room allocation, live class view, maintenance and utilization reports. Model High School demo seed: 1 building, 3 floors, 18 rooms.", modules: "Floor Operations · 88%" },
-  { title: "Inventory module", detail: "Purpose-built catalogue, suppliers, purchasing/receiving, immutable stock ledger, fixed assets, depreciation and reports; tenant controls and CI verified.", modules: "Inventory · 85%" },
+  { title: "Library module", detail: "Dedicated book catalogue and copy register, student-linked patrons, secure circulation RPCs, issue/return/renewal, overdue and reports/settings. NCTB remains independent. Forward-only migrations are committed but still require deployment and database acceptance tests.", modules: "Library · 82%" },\n  { title: "Inventory module", detail: "Purpose-built catalogue, suppliers, purchasing/receiving, immutable stock ledger, fixed assets, depreciation and reports; tenant controls and CI verified.", modules: "Inventory · 85%" },
   { title: "Student service workflows", detail: "Prefects, diary, student applications, enrollment, sibling verification, profile requests, reports and data checks now have dedicated school-scoped screens.", modules: "Students · 82%" },
   { title: "HR & Admin Service", detail: "HR leave balances, approvals, payroll lifecycle and private documents; Admin Service approvals, staff assignment, collections, receipts, SLA alerts and audit history are implemented.", modules: "HR · 95% | Admin Service · 95%" },
 ];
@@ -344,12 +344,12 @@ export default function DevelopmentPage() {
           <p className="mt-1 text-sm text-muted-foreground">The menu has pages that look complete but are still shared generic CRUD screens or prototype workspaces. These are separated here so progress is not overstated.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">5</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">24</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">3</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">19</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Dedicated Exam destinations</p><p className="mt-2 text-2xl font-semibold tabular-nums">9</p><p className="mt-1 text-xs text-muted-foreground">Core, reports, documents, checks and settings</p></article>
         </div>
         <div className="rounded-lg border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
-          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 29 pages still use generic CRUD/prototype implementations. They must not be counted as fully delivered domain workflows.
+          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 22 pages still use generic CRUD/prototype implementations. They must not be counted as fully delivered domain workflows.
         </div>
         <div className="space-y-3">
           {pageAuditGroups.map((group) => (
