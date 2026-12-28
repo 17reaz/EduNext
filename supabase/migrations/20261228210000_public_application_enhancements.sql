@@ -311,13 +311,3 @@ begin
 end; $function$;
 revoke all on function public.review_public_application(uuid,uuid,text,text) from public,anon;
 grant execute on function public.review_public_application(uuid,uuid,text,text) to authenticated;
-
- then (v_submission.payload->>'passing_year')::smallint else null end,v_submission.email,v_submission.phone,
-      nullif(btrim(v_submission.payload->>'batch_name'),''),nullif(btrim(v_submission.payload->>'position'),''),
-      nullif(btrim(v_submission.payload->>'city'),''),coalesce((v_submission.payload->>'public_profile')::boolean,false))
-    on conflict do nothing;
-  end if;
-end; $function$;
-revoke all on function public.review_public_application(uuid,uuid,text,text) from public,anon;
-grant execute on function public.review_public_application(uuid,uuid,text,text) to authenticated;
-
