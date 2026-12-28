@@ -46,6 +46,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
     try {
       const min = Number(grade.min_percentage), max = Number(grade.max_percentage), point = Number(grade.grade_point);
       if (!grade.letter_grade.trim() || min < 0 || max > 100 || min > max || point < 0 || point > 5) throw new Error("Check grade name, percentage range and GPA (0–5).");
+      if (grades.some(existing => existing.letter_grade.toLowerCase() !== grade.letter_grade.trim().toLowerCase() && min <= Number(existing.max_percentage) && max >= Number(existing.min_percentage))) throw new Error("Grade percentage ranges cannot overlap another configured grade.");
       const { error: saveError } = await client("grade_scales").upsert({ school_id: schoolId, letter_grade: grade.letter_grade.trim(), min_percentage: min, max_percentage: max, grade_point: point, remarks: grade.remarks.trim() || null, sort_order: Number(grade.sort_order) }, { onConflict: "school_id,letter_grade" });
       if (saveError) throw saveError;
       setNotice("Grading scale saved."); await load();
@@ -57,6 +58,9 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
     try {
       if (!routine.exam_id || !routine.exam_subject_id || !routine.starts_at || !routine.ends_at) throw new Error("Exam, subject and both times are required.");
       if (new Date(routine.ends_at) <= new Date(routine.starts_at)) throw new Error("End time must be after start time.");
+      const starts = new Date(routine.starts_at).getTime(); const ends = new Date(routine.ends_at).getTime();
+      const conflict = routines.some(existing => existing.exam_id === routine.exam_id && starts < new Date(existing.ends_at).getTime() && ends > new Date(existing.starts_at).getTime() && ((routine.invigilator_id && existing.invigilator_id === routine.invigilator_id) || (routine.room.trim() && existing.room?.trim().toLowerCase() === routine.room.trim().toLowerCase())));
+      if (conflict) throw new Error("The selected invigilator or room is already assigned during this time.");
       const { error: saveError } = await client("exam_routines").insert({ school_id: schoolId, exam_id: routine.exam_id, exam_subject_id: routine.exam_subject_id, starts_at: new Date(routine.starts_at).toISOString(), ends_at: new Date(routine.ends_at).toISOString(), room: routine.room.trim() || null, invigilator_id: routine.invigilator_id || null, notes: routine.notes.trim() || null });
       if (saveError) throw saveError;
       setNotice("Exam routine saved."); setRoutine(v => ({ ...v, starts_at: "", ends_at: "", room: "", notes: "" })); await load();
