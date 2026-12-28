@@ -358,6 +358,65 @@ $$;
 revoke all on function public.delete_student_document(uuid,uuid,uuid) from public, anon;
 grant execute on function public.delete_student_document(uuid,uuid,uuid) to authenticated;
 
+
+-- Guard class enrollment at the database boundary, not only in the UI.
+create or replace function private.validate_student_enrollment()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if coalesce(new.enrollment_status, 'active') = 'active' then
+    perform pg_advisory_xact_lock(
+      hashtextextended(new.school_id::text || ':' || new.student_id::text || ':' || new.session_id::text, 0)
+    );
+
+    if not exists (
+      select 1 from people.students s
+      where s.school_id = new.school_id and s.id = new.student_id and s.status = 'active'
+    ) then
+      raise exception 'Only active students can be enrolled' using errcode = '23514';
+    end if;
+    if not exists (
+      select 1 from academics.academic_sessions a
+      where a.school_id = new.school_id and a.id = new.session_id
+    ) then
+      raise exception 'Academic session does not belong to this school' using errcode = '23503';
+    end if;
+    if not exists (
+      select 1 from academics.classes c
+      where c.school_id = new.school_id and c.id = new.class_id
+    ) then
+      raise exception 'Class does not belong to this school' using errcode = '23503';
+    end if;
+    if not exists (
+      select 1 from academics.sections sec
+      where sec.school_id = new.school_id and sec.id = new.section_id and sec.class_id = new.class_id
+    ) then
+      raise exception 'Section does not belong to the selected class and school' using errcode = '23503';
+    end if;
+    if exists (
+      select 1 from people.student_enrollments e
+      where e.school_id = new.school_id
+        and e.student_id = new.student_id
+        and e.session_id = new.session_id
+        and e.enrollment_status = 'active'
+        and e.id <> new.id
+    ) then
+      raise exception 'Student already has an active enrollment in this academic session' using errcode = '23505';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists student_enrollments_integrity_guard on people.student_enrollments;
+create trigger student_enrollments_integrity_guard
+before insert or update of school_id, student_id, session_id, class_id, section_id, enrollment_status
+on people.student_enrollments
+for each row execute function private.validate_student_enrollment();
+
 -- A converted applicant may only reference a student in the same school.
 do $$
 begin
