@@ -179,7 +179,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const accountIds = [...new Set(nextRows.map((row) => String(row.bank_account_id ?? "")).filter(Boolean))];
         const { data: accounts, error: accountError } = await db.schema("finance").from("bank_accounts").select("id,account_name,bank_name").eq("school_id", schoolId).in("id", accountIds);
         if (accountError) setError(accountError.message);
-        const names = new Map((accounts ?? []).map((account) => [account.id, account.account_name + (account.bank_name ? " · " + account.bank_name : "")]));
+        const names = new Map((accounts ?? []).map((account: { id: string; account_name: string; bank_name: string | null }) => [account.id, account.account_name + (account.bank_name ? " · " + account.bank_name : "")]));
         nextRows = nextRows.map((row) => ({ ...row, bank_account_name: names.get(String(row.bank_account_id)) ?? "Bank account" }));
       }
       setRows(nextRows);
@@ -205,7 +205,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
       } else if (key === "bankAccounts") {
         const { data: values, error } = await db.schema("finance").from("bank_accounts").select("id,account_name,bank_name").eq("school_id", schoolId).limit(300);
         if (error) setError(error.message);
-        next.bankAccounts = (values ?? []).map((v) => ({ value: v.id, label: v.account_name + (v.bank_name ? " · " + v.bank_name : "") }));
+        next.bankAccounts = (values ?? []).map((v: { id: string; account_name: string; bank_name: string | null }) => ({ value: v.id, label: v.account_name + (v.bank_name ? " · " + v.bank_name : "") }));
       }
     }
     setLookups(next);
