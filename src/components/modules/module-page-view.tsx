@@ -5,12 +5,58 @@ import type { ModuleConfig, ModulePageConfig } from "@/config/school-modules";
 import AdminServicePage from "@/features/admin-service/pages/admin-service-page";
 import OperationalWorkspacePage from "@/features/module-workspace/pages/operational-workspace-page";
 import { supabase } from "@/lib/supabase/client";
+import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 
-type ResourceField = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; lookup?: "bookCopies" | "students" | "vehicles" | "items"; options?: string[] };
+type ResourceField = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; lookup?: "bookCopies" | "students" | "vehicles" | "items" | "bankAccounts"; options?: string[] };
 type Resource = { schema: string; table: string; label: string; fields?: ResourceField[]; immutable?: boolean };
 type RowData = Record<string, unknown> & { id: string };
 
 const resources: Record<string, Record<string, Resource>> = {
+  "acl-system": {
+    "print-template-catalog": { schema: "operations", table: "print_templates", label: "Print templates", fields: [
+      { key: "template_type", label: "Template type", type: "select", options: ["receipt", "invoice", "admit-card", "certificate", "id-card", "letter"], required: true },
+      { key: "template_code", label: "Template code", required: true },
+      { key: "template_content", label: "Template content / markup", type: "textarea", required: true },
+      { key: "status", label: "Status", type: "select", options: ["draft", "published", "archived"], required: true },
+    ] },
+    "payment-gateways": { schema: "operations", table: "payment_gateway_configs", label: "Payment gateway configurations", fields: [
+      { key: "provider", label: "Provider", type: "select", options: ["manual", "sslcommerz", "bkash", "nagad", "stripe", "other"], required: true },
+      { key: "merchant_reference", label: "Merchant / account reference" },
+      { key: "mode", label: "Mode", type: "select", options: ["sandbox", "live"], required: true },
+      { key: "status", label: "Configuration status", type: "select", options: ["disabled", "pending_credentials", "testing", "active"], required: true },
+      { key: "credential_reference", label: "Server-side secret reference (never enter the secret)" },
+      { key: "notes", label: "Notes", type: "textarea" },
+    ] },
+    "attendance-connections": { schema: "operations", table: "attendance_connections", label: "Attendance device connections", fields: [
+      { key: "device_type", label: "Connection type", type: "select", options: ["biometric", "rfid", "mobile", "api", "other"], required: true },
+      { key: "device_name", label: "Device / connection name", required: true },
+      { key: "location", label: "Location" },
+      { key: "integration_reference", label: "Server-side integration reference" },
+      { key: "status", label: "Status", type: "select", options: ["active", "inactive", "error"], required: true },
+      { key: "notes", label: "Notes", type: "textarea" },
+    ] },
+    "critical-alerts": { schema: "operations", table: "critical_alerts", label: "Critical alerts", fields: [
+      { key: "severity", label: "Severity", type: "select", options: ["low", "medium", "high", "critical"], required: true },
+      { key: "source", label: "Source", required: true },
+      { key: "details", label: "Alert details", type: "textarea", required: true },
+      { key: "status", label: "Status", type: "select", options: ["open", "acknowledged", "resolved"], required: true },
+      { key: "resolution_note", label: "Resolution note", type: "textarea" },
+    ] },
+    "feature-announcements": { schema: "operations", table: "feature_announcements", label: "Feature announcements", fields: [
+      { key: "audience", label: "Audience", type: "select", options: ["all", "staff", "students", "parents", "teachers"], required: true },
+      { key: "publish_date", label: "Publish date", type: "date", required: true },
+      { key: "expiry_date", label: "Expiry date", type: "date" },
+      { key: "content", label: "Announcement", type: "textarea", required: true },
+      { key: "status", label: "Status", type: "select", options: ["draft", "published", "archived"], required: true },
+    ] },
+    "bank-logs": { schema: "finance", table: "bank_statement_lines", label: "Bank statement logs", immutable: true, fields: [
+      { key: "bank_account_id", label: "Bank account", type: "select", lookup: "bankAccounts", required: true },
+      { key: "transaction_date", label: "Transaction date", type: "date", required: true },
+      { key: "description", label: "Description", required: true },
+      { key: "reference", label: "Reference" },
+      { key: "amount", label: "Amount (+/-)", type: "number", required: true },
+    ] },
+  },
   admission: { applicants: { schema: "admission", table: "applicants", label: "Applicants" } },
   discipline: { "incident-reports": { schema: "discipline", table: "incidents", label: "Incidents" } },
   academic: {
@@ -101,6 +147,11 @@ function PageHeading({ module, page }: { module: ModuleConfig; page: ModulePageC
 
 function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
   const resource = resources[module.slug]?.[page.slug];
+  const access = useSchoolPermissions(schoolId);
+  const canView = access.can(page.permissionKey as never);
+  const canCreate = access.can(page.permissionKey.replace(/\.view$/, ".create") as never);
+  const canUpdate = access.can(page.permissionKey.replace(/\.view$/, ".update") as never);
+  const canDelete = access.can(page.permissionKey.replace(/\.view$/, ".delete") as never);
   const [rows, setRows] = useState<RowData[]>([]);
   const [json, setJson] = useState("{}");
   const [draft, setDraft] = useState<Record<string, unknown>>({});
@@ -113,14 +164,24 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
-    if (!resource || !schoolId) return;
+    if (!resource || !schoolId || access.loading || !canView) return;
     setLoading(true);
     setError("");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module schema/table names are runtime registry entries.
     const client = (supabase as any).schema(resource.schema).from(resource.table);
     const { data, error: queryError } = await client.select("*").eq("school_id", schoolId).limit(100);
     if (queryError) setError(queryError.message);
-    else setRows((data ?? []) as RowData[]);
+    else {
+      let nextRows = (data ?? []) as RowData[];
+      if (resource.table === "bank_statement_lines" && nextRows.length) {
+        const accountIds = [...new Set(nextRows.map((row) => String(row.bank_account_id ?? "")).filter(Boolean))];
+        const { data: accounts, error: accountError } = await supabase.schema("finance").from("bank_accounts").select("id,name,bank_name").eq("school_id", schoolId).in("id", accountIds);
+        if (accountError) setError(accountError.message);
+        const names = new Map((accounts ?? []).map((account) => [account.id, account.name + (account.bank_name ? " · " + account.bank_name : "")]));
+        nextRows = nextRows.map((row) => ({ ...row, bank_account_name: names.get(String(row.bank_account_id)) ?? "Bank account" }));
+      }
+      setRows(nextRows);
+    }
     const next: Record<string, { value: string; label: string }[]> = {};
     for (const key of [...new Set((resource.fields ?? []).map((field) => field.lookup).filter(Boolean))]) {
       if (key === "bookCopies") {
@@ -139,11 +200,15 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const { data: values, error } = await supabase.schema("inventory").from("items").select("id,sku,name,unit").eq("school_id", schoolId).eq("is_active", true).limit(1000);
         if (error) setError(error.message);
         next.items = (values ?? []).map((v) => ({ value: v.id, label: (v.sku ? v.sku + " · " : "") + v.name + " (" + v.unit + ")" }));
+      } else if (key === "bankAccounts") {
+        const { data: values, error } = await supabase.schema("finance").from("bank_accounts").select("id,name,bank_name").eq("school_id", schoolId).eq("is_active", true).limit(300);
+        if (error) setError(error.message);
+        next.bankAccounts = (values ?? []).map((v) => ({ value: v.id, label: v.name + (v.bank_name ? " · " + v.bank_name : "") }));
       }
     }
     setLookups(next);
     setLoading(false);
-  }, [resource, schoolId]);
+  }, [resource, schoolId, access.loading, canView]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs the asynchronous table request.
   useEffect(() => { void load(); }, [load]);
@@ -173,6 +238,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   async function saveRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!resource || !schoolId) return;
+    if (editingId ? !canUpdate : !canCreate) { setError("You do not have permission to save this record."); return; }
     let payload: Record<string, unknown>;
     if (resource.fields?.length) {
       payload = {};
@@ -182,7 +248,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         if (!value) continue;
         if (field.type === "number") {
           const parsed = Number(value);
-          if (!Number.isFinite(parsed) || parsed < 0) { setError(field.label + " must be a non-negative number."); return; }
+          if (!Number.isFinite(parsed) || (parsed < 0 && resource.table !== "bank_statement_lines")) { setError(field.label + " must be a valid number."); return; }
           payload[field.key] = parsed;
         } else payload[field.key] = value;
       }
@@ -215,13 +281,16 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   }
 
   async function deleteRecord(id: string) {
-    if (!resource || !schoolId || resource.immutable || !window.confirm("Delete this record? This cannot be undone.")) return;
+    if (!resource || !schoolId || resource.immutable || !canDelete || !window.confirm("Delete this record? This cannot be undone.")) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module schema/table names are runtime registry entries.
     const client = (supabase as any).schema(resource.schema).from(resource.table);
     const { error: deleteError } = await client.delete().eq("id", id).eq("school_id", schoolId);
     if (deleteError) setError(deleteError.message);
     else { setNotice("Record deleted."); await load(); }
   }
+
+  if (access.loading) return <p className="p-8 text-sm text-muted-foreground">Checking page permissions...</p>;
+  if (!canView) return <section className="rounded-lg border bg-card p-8 text-center"><h3 className="font-semibold">Access restricted</h3><p className="mt-1 text-sm text-muted-foreground">Your assigned school roles do not grant access to this page.</p></section>;
 
   return <div className="space-y-6">
     <PageHeading module={module} page={page} />
@@ -251,15 +320,15 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
                     </div>)}
                   </dl> : <p className="text-xs text-muted-foreground">No displayable details.</p>}
                 </div>
-                {!resource.immutable && <div className="flex shrink-0 gap-1">
-                  <button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button>
-                  <button type="button" onClick={() => void deleteRecord(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-3.5" /></button>
+                {!resource.immutable && (canUpdate || canDelete) && <div className="flex shrink-0 gap-1">
+                  {canUpdate && <button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button>}
+                  {canDelete && <button type="button" onClick={() => void deleteRecord(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-3.5" /></button>}
                 </div>}
               </article>;
             })}
           </div>
         </section>
-        <section className="rounded-lg border bg-card p-4">
+        {(canCreate || (editingId && canUpdate)) && <section className="rounded-lg border bg-card p-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="text-sm font-semibold">{editingId ? "Edit record" : "Create record"}</h3><p className="mt-1 text-xs text-muted-foreground">Enter the record fields as JSON. school_id is assigned automatically.</p></div>{editingId && <button type="button" onClick={resetEditor} className="rounded-md border p-2 hover:bg-muted" aria-label="Cancel edit"><X className="size-4" /></button>}</div>
           <form onSubmit={(event) => void saveRecord(event)} className="space-y-3">
             {resource.fields?.length ? resource.fields.map((field) => <label key={field.key} className="block space-y-1.5 text-sm font-medium">{field.label}
@@ -268,9 +337,9 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
                 <input required={field.required} type={field.type ?? "text"} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal" />}
             </label>) : <textarea value={json} onChange={(event) => setJson(event.target.value)} rows={16} spellCheck={false} className="w-full rounded-md border bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" aria-label="Record JSON" />}
             <button type="submit" disabled={saving || !schoolId || Boolean(resource.immutable && editingId)} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4" />{saving ? "Saving..." : editingId ? "Save changes" : "Create record"}</button>
-            {resource.immutable && <p className="text-xs text-muted-foreground">Stock ledger entries are append-only. Correct mistakes with a compensating movement; edit and delete are disabled.</p>}
+            {resource.immutable && <p className="text-xs text-muted-foreground">{resource.table === "bank_statement_lines" ? "Bank statement lines are append-only. Use Accounts → Reconciliation to match or correct statement entries." : "Ledger entries are append-only. Correct mistakes with a compensating entry; edit and delete are disabled."}</p>}
           </form>
-        </section>
+        </section>}
       </div>
     </> : <section className="rounded-lg border bg-card p-8 text-center"><FileText className="mx-auto size-8 text-muted-foreground" /><h3 className="mt-3 text-sm font-semibold">Data connection pending</h3><p className="mx-auto mt-1 max-w-xl text-xs text-muted-foreground">This page blueprint is ready. Its dedicated workflow and table mapping will be connected in a later module slice.</p></section>}
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Permission key: <code className="rounded bg-muted px-1.5 py-1">{page.permissionKey}</code></span><Link to="/app" className="inline-flex items-center gap-1 hover:text-foreground">Dashboard <ArrowUpRight className="size-3" /></Link></div>
@@ -278,7 +347,6 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
 }
 
 const operationalPages: Record<string, string[]> = {
-  "acl-system": ["audit-trail", "institutions", "print-template-catalog", "payment-gateways", "attendance-connections", "critical-alerts", "feature-announcements", "bank-logs"],
   transport: ["fuel", "maintenance", "reports", "settings"],
   communications: ["templates", "newsletters", "settings"],
   "material-distribution": ["reports", "settings"],
