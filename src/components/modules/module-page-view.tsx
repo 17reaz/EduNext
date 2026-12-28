@@ -52,8 +52,7 @@ function PageHeading({ module, page }: { module: ModuleConfig; page: ModulePageC
   </div>;
 }
 
-export default function ModulePageView({ module, page, schoolId }: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
-  if (module.slug === "admin-service") return <AdminServicePage schoolId={schoolId} pageSlug={page.slug} />;
+function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
   const resource = resources[module.slug]?.[page.slug];
   const [rows, setRows] = useState<RowData[]>([]);
   const [json, setJson] = useState("{}");
@@ -167,4 +166,11 @@ export default function ModulePageView({ module, page, schoolId }: { module: Mod
     </> : <section className="rounded-lg border bg-card p-8 text-center"><FileText className="mx-auto size-8 text-muted-foreground" /><h3 className="mt-3 text-sm font-semibold">Data connection pending</h3><p className="mx-auto mt-1 max-w-xl text-xs text-muted-foreground">This page blueprint is ready. Its dedicated workflow and table mapping will be connected in a later module slice.</p></section>}
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Permission key: <code className="rounded bg-muted px-1.5 py-1">{page.permissionKey}</code></span><Link to="/app" className="inline-flex items-center gap-1 hover:text-foreground">Dashboard <ArrowUpRight className="size-3" /></Link></div>
   </div>;
+}
+
+export default function ModulePageView(props: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
+  if (props.module.slug === "admin-service") {
+    return <AdminServicePage schoolId={props.schoolId} pageSlug={props.page.slug} />;
+  }
+  return <GenericModulePageView {...props} />;
 }
