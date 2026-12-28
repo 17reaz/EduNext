@@ -36,10 +36,10 @@ const moduleProgress: Record<string, {
     next: "Add student-profile integration, escalation rules, notifications, analytics and complete settings.",
   },
   academic: {
-    progress: 55, status: "In progress", batch: 2,
-    summary: "Academic setup and selected planning workspaces exist; the full curriculum and teaching lifecycle remains open.",
-    delivered: ["Academic sessions, classes, sections and subject foundations", "Atomic academic-session activation with one-active-session-per-school protection", "Routines, teacher assignments and lesson-plan workspaces", "Academic API foundation"],
-    next: "Complete substitutions, syllabus, curriculum frameworks, book lists, teacher studio, session migration, reports and settings.",
+    progress: 90, status: "In progress", batch: 2,
+    summary: "Academic core and operational workspaces are now connected to live school data with create, edit and delete flows, dependent selectors, timetable conflict checks, session migration, live reporting and data checks.",
+    delivered: ["Academic sessions, classes, sections and subjects with create, edit and delete workflows", "Atomic academic-session activation with one-active-session-per-school protection", "Class-subject mapping and duplicate-safe student enrollment", "Class routines with overlapping class/section and teacher schedule validation", "Teacher assignments with duplicate assignment checks", "Lesson plans and teacher studio workflows", "Teacher substitutions, syllabus units, curriculum frameworks and plans, and academic book lists", "Class-dependent section selectors and school-scoped relationship validation", "Copy-only, idempotent student enrollment migration between academic sessions", "Live academic reports and data checks backed by existing Supabase records", "GitHub CI verified: TypeScript build, Vitest and ESLint passed"],
+    next: "Persist institution-specific academic settings, complete teacher-specific access acceptance and perform end-to-end browser verification across the full academic lifecycle.",
   },
   exam: {
     progress: 45, status: "In progress", batch: 2,
