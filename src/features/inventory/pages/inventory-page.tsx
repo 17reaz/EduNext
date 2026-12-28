@@ -137,7 +137,7 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
   async function createMovement(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setSaving(true);setError("");setNotice("");
     try{
-      const type=draft.movement_type as string;
+      const type=(draft.movement_type??"in") as string;
       const qty=Number(draft.quantity);
       if(!Number.isFinite(qty)||qty===0)throw new Error("Enter a valid non-zero quantity.");
       if(type!=="adjustment"&&qty<0)throw new Error("Quantity must be positive for stock in/out.");
@@ -175,8 +175,8 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
   }
   async function saveSettings(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setSaving(true);setError("");setNotice("");
-    const {error:e}=await supabase.schema("operations").from("module_workspace_settings").upsert({school_id:schoolId,module_key:"inventory",page_key:"settings",settings:draft,updated_at:new Date().toISOString()},{onConflict:"school_id,module_key,page_key"});
-    if(e)setError(e.message);else{setSettings(draft);setNotice("Inventory settings saved.");}
+    const {error:e}=await supabase.schema("operations").from("module_workspace_settings").upsert({school_id:schoolId,module_key:"inventory",page_key:"settings",settings:{...settings,...draft},updated_at:new Date().toISOString()},{onConflict:"school_id,module_key,page_key"});
+    if(e)setError(e.message);else{setSettings({...settings,...draft});setDraft({});setNotice("Inventory settings saved.");}
     setSaving(false);
   }
   const itemOptions=items.filter(x=>x.is_active).map(x=>({value:x.id,label:x.name+(x.sku?" · "+x.sku:"")}));
