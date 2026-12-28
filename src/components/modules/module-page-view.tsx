@@ -32,10 +32,6 @@ const resources: Record<string, Record<string, Resource>> = {
     "stock-operations": { schema: "inventory", table: "stock_movements", label: "Stock movements" },
   },
   hr: { attendance: { schema: "operations", table: "attendance_records", label: "Attendance records" } },
-  library: {
-    catalogue: { schema: "library", table: "books", label: "Books", fields: [{ key: "title", label: "Book title", required: true }, { key: "isbn", label: "ISBN" }, { key: "author", label: "Author" }, { key: "publisher", label: "Publisher" }, { key: "category", label: "Category" }] },
-    circulation: { schema: "library", table: "loans", label: "Book loans", fields: [{ key: "book_copy_id", label: "Book copy", type: "select", lookup: "bookCopies", required: true }, { key: "student_id", label: "Student", type: "select", lookup: "students", required: true }, { key: "issued_at", label: "Issue date", type: "date", required: true }, { key: "due_at", label: "Due date", type: "date", required: true }, { key: "returned_at", label: "Returned date", type: "date" }, { key: "status", label: "Status", type: "select", options: ["issued", "returned", "overdue"] }] },
-  },
   transport: {
     "transport-requests": { schema: "transport", table: "routes", label: "Routes & stops", fields: [{ key: "name", label: "Route name", required: true }, { key: "start_point", label: "Starting point" }, { key: "end_point", label: "Destination" }, { key: "monthly_fee", label: "Monthly fee", type: "number", required: true }, { key: "vehicle_id", label: "Assigned vehicle", type: "select", lookup: "vehicles" }, { key: "status", label: "Status", type: "select", options: ["active", "inactive", "suspended"] }] },
     "passenger-assignments": { schema: "transport", table: "vehicles", label: "Fleet vehicles", fields: [{ key: "registration_no", label: "Registration number", required: true }, { key: "vehicle_type", label: "Vehicle type" }, { key: "capacity", label: "Passenger capacity", type: "number" }, { key: "status", label: "Status", type: "select", options: ["active", "maintenance", "inactive"] }] },
@@ -283,13 +279,9 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
 
 const operationalPages: Record<string, string[]> = {
   "acl-system": ["audit-trail", "institutions", "print-template-catalog", "payment-gateways", "attendance-connections", "critical-alerts", "feature-announcements", "bank-logs"],
-  inventory: ["purchases", "fixed-assets", "depreciation", "reports", "settings"],
-  library: ["browse-books", "patrons", "overdue", "reports", "settings"],
   transport: ["fuel", "maintenance", "reports", "settings"],
-  accounts: ["vouchers", "reports", "settings"],
   communications: ["templates", "newsletters", "settings"],
   "material-distribution": ["reports", "settings"],
-  alumni: ["applications"],
   resources: ["documents", "settings"],
 };
 
