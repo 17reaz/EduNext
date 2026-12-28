@@ -68,7 +68,7 @@ export async function listExamMarks(schoolId: string, examSubjectIds: string[]):
 }
 export async function saveExamMarksBatch(input: { school_id: string; exam_subject_id: string; records: { student_id: string; obtained_marks: number }[] }) {
   if (input.records.length === 0) return;
-  // @ts-expect-error custom schema RPC is not in generated Supabase types yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).schema("assessment").rpc("save_exam_marks_batch", {
     p_school_id: input.school_id,
     p_exam_subject_id: input.exam_subject_id,
