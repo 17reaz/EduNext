@@ -187,7 +187,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
   const checkOutToday = async () => {
     setSaving(true); setError(""); setNotice("");
     try {
-      const { error: checkOutError } = await db.rpc("teacher_attendance_check_out", { p_school_id: schoolId });
+      const { error: checkOutError } = await db.rpc("teacher_attendance_check_out", { p_school_id: schoolId, p_attendance_date: today(), p_check_out: new Date().toTimeString().slice(0, 8) });
       if (checkOutError) throw checkOutError;
       setNotice("Attendance check-out recorded."); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to check out."); }
