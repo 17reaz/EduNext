@@ -147,6 +147,8 @@ function PageHeading({ module, page }: { module: ModuleConfig; page: ModulePageC
 
 function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
   const resource = resources[module.slug]?.[page.slug];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bank account lookup is outside the generated Finance type set.
+  const db = supabase as any;
   const access = useSchoolPermissions(schoolId);
   const canView = access.can(page.permissionKey as never);
   const canCreate = access.can(page.permissionKey.replace(/\.view$/, ".create") as never);
@@ -175,9 +177,9 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
       let nextRows = (data ?? []) as RowData[];
       if (resource.table === "bank_statement_lines" && nextRows.length) {
         const accountIds = [...new Set(nextRows.map((row) => String(row.bank_account_id ?? "")).filter(Boolean))];
-        const { data: accounts, error: accountError } = await supabase.schema("finance").from("bank_accounts").select("id,name,bank_name").eq("school_id", schoolId).in("id", accountIds);
+        const { data: accounts, error: accountError } = await db.schema("finance").from("bank_accounts").select("id,account_name,bank_name").eq("school_id", schoolId).in("id", accountIds);
         if (accountError) setError(accountError.message);
-        const names = new Map((accounts ?? []).map((account) => [account.id, account.name + (account.bank_name ? " · " + account.bank_name : "")]));
+        const names = new Map((accounts ?? []).map((account) => [account.id, account.account_name + (account.bank_name ? " · " + account.bank_name : "")]));
         nextRows = nextRows.map((row) => ({ ...row, bank_account_name: names.get(String(row.bank_account_id)) ?? "Bank account" }));
       }
       setRows(nextRows);
@@ -201,9 +203,9 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         if (error) setError(error.message);
         next.items = (values ?? []).map((v) => ({ value: v.id, label: (v.sku ? v.sku + " · " : "") + v.name + " (" + v.unit + ")" }));
       } else if (key === "bankAccounts") {
-        const { data: values, error } = await supabase.schema("finance").from("bank_accounts").select("id,name,bank_name").eq("school_id", schoolId).eq("is_active", true).limit(300);
+        const { data: values, error } = await db.schema("finance").from("bank_accounts").select("id,account_name,bank_name").eq("school_id", schoolId).limit(300);
         if (error) setError(error.message);
-        next.bankAccounts = (values ?? []).map((v) => ({ value: v.id, label: v.name + (v.bank_name ? " · " + v.bank_name : "") }));
+        next.bankAccounts = (values ?? []).map((v) => ({ value: v.id, label: v.account_name + (v.bank_name ? " · " + v.bank_name : "") }));
       }
     }
     setLookups(next);
