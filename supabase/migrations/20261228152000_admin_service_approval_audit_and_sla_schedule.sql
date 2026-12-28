@@ -1,6 +1,11 @@
 -- Finish approval auditability and schedule SLA alert generation where pg_cron is enabled.
 begin;
 
+-- Enable Supabase Cron so SLA reminders are generated on an hourly schedule.
+create extension if not exists pg_cron with schema pg_catalog;
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
+
 create or replace function admin_service.guard_request_staff()
 returns trigger language plpgsql security definer set search_path=''
 as $$
