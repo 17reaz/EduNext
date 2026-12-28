@@ -253,7 +253,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
         ? cell(row.actor_id ? "Authenticated user" : "System")
         : cell((row as unknown as Record<string, unknown>)[key])).join(","))
     ].join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = moduleKey + "-" + pageKey + ".csv"; anchor.click(); URL.revokeObjectURL(url);
   }
