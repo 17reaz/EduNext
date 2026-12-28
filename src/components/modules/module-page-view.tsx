@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, FileText, Pencil, Plus, RefreshCw, Search, Tra
 import { Link } from "react-router-dom";
 import type { ModuleConfig, ModulePageConfig } from "@/config/school-modules";
 import AdminServicePage from "@/features/admin-service/pages/admin-service-page";
+import OperationalWorkspacePage from "@/features/module-workspace/pages/operational-workspace-page";
 import { supabase } from "@/lib/supabase/client";
 
 type Resource = { schema: string; table: string; label: string };
@@ -168,9 +169,29 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   </div>;
 }
 
+const operationalPages: Record<string, string[]> = {
+  "acl-system": ["audit-trail", "institutions", "print-template-catalog", "payment-gateways", "attendance-connections", "critical-alerts", "feature-announcements", "bank-logs"],
+  inventory: ["purchases", "fixed-assets", "depreciation", "reports", "settings"],
+  library: ["browse-books", "patrons", "overdue", "reports", "settings"],
+  transport: ["fuel", "maintenance", "reports", "settings"],
+  accounts: ["vouchers", "reports", "settings"],
+  communications: ["templates", "newsletters", "settings"],
+  "material-distribution": ["reports", "settings"],
+  alumni: ["applications"],
+  resources: ["documents", "settings"],
+};
+
 export default function ModulePageView(props: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
   if (props.module.slug === "admin-service") {
     return <AdminServicePage schoolId={props.schoolId} pageSlug={props.page.slug} />;
+  }
+  if (operationalPages[props.module.slug]?.includes(props.page.slug)) {
+    return <OperationalWorkspacePage
+      moduleKey={props.module.slug}
+      pageKey={props.page.slug}
+      pageTitle={props.page.title}
+      schoolId={props.schoolId}
+    />;
   }
   return <GenericModulePageView {...props} />;
 }
