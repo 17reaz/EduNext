@@ -53,22 +53,29 @@ export type PublicSchema = {
         Row: {
           channel: string
           created_at: string
+          dedupe_key: string | null
           error_message: string | null
           event_type: string
           id: string
+          idempotency_key: string | null
+          message_body: string | null
           provider_message_id: string | null
           recipient: string
           school_id: string
           status: string
+          subject: string | null
           submission_id: string
         }
         ComputedFields: never
         Insert: {
           channel: string
           created_at?: string
+          dedupe_key?: string | null
           error_message?: string | null
           event_type: string
           id?: string
+          idempotency_key?: string | null
+          message_body?: string | null
           provider_message_id?: string | null
           recipient: string
           school_id: string
@@ -78,13 +85,17 @@ export type PublicSchema = {
         Update: {
           channel?: string
           created_at?: string
+          dedupe_key?: string | null
           error_message?: string | null
           event_type?: string
           id?: string
+          idempotency_key?: string | null
+          message_body?: string | null
           provider_message_id?: string | null
           recipient?: string
           school_id?: string
           status?: string
+          subject?: string | null
           submission_id?: string
         }
         Relationships: [
