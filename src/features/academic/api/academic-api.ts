@@ -77,3 +77,8 @@ export async function deleteAcademicRecord(name: "academic_sessions" | "classes"
   const { error } = await table(name).delete().eq("school_id", schoolId).eq("id", id);
   if (error) throw error;
 }
+
+export async function updateAcademicRecord(name: "academic_sessions" | "classes" | "sections" | "subjects", schoolId: string, id: string, values: Record<string, unknown>) {
+  const { error } = await table(name).update(values).eq("school_id", schoolId).eq("id", id);
+  if (error) throw error;
+}
