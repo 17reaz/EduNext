@@ -80,6 +80,7 @@ export type PublicSchema = {
           recipient: string
           school_id: string
           status: string
+          subject?: string | null
           submission_id: string
         }
         Update: {
