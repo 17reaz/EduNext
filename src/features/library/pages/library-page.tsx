@@ -39,20 +39,36 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     if (!schoolId) return;
     setLoading(true); setError("");
     try {
-      const [bookResult, copyResult, loanResult, settingResult] = await Promise.all([
-        supabase.schema("library").from("books").select("id,isbn,title,author,publisher,category,edition,publication_year,language,shelf_location,description,archived_at").eq("school_id", schoolId).is("archived_at", null).order("title").limit(500),
-        supabase.schema("library").from("book_copies").select("id,book_id,accession_no,status,condition,acquired_at,price").eq("school_id", schoolId).order("accession_no").limit(1500),
-        supabase.schema("library").from("loans").select("id,book_copy_id,student_id,issued_at,due_at,returned_at,status,renewal_count,fine_amount").eq("school_id", schoolId).order("issued_at", { ascending: false }).limit(1000),
-        supabase.schema("library").from("settings").select("loan_period_days,max_active_loans,renewal_limit,fine_per_day,grace_days").eq("school_id", schoolId).maybeSingle(),
-      ]);
-      for (const result of [bookResult, copyResult, loanResult, settingResult]) if (result.error) throw result.error;
-      setBooks((bookResult.data ?? []) as Book[]);
-      setCopies((copyResult.data ?? []) as Copy[]);
-      setLoans((loanResult.data ?? []) as Loan[]);
-      if (settingResult.data) setSettings(settingResult.data as Settings);
-      const studentResult = await supabase.schema("library").rpc("get_library_students", { p_school_id: schoolId });
-      if (studentResult.error) setStudents([]);
-      else setStudents((studentResult.data ?? []) as Student[]);
+      const needsCatalogue = pageSlug !== "settings";
+      const needsLoans = ["circulation", "patrons", "overdue", "reports"].includes(pageSlug);
+      const needsStudents = ["circulation", "patrons", "overdue", "reports"].includes(pageSlug);
+      if (needsCatalogue) {
+        const [bookResult, copyResult] = await Promise.all([
+          supabase.schema("library").from("books").select("id,isbn,title,author,publisher,category,edition,publication_year,language,shelf_location,description,archived_at").eq("school_id", schoolId).is("archived_at", null).order("title").limit(500),
+          supabase.schema("library").from("book_copies").select("id,book_id,accession_no,status,condition,acquired_at,price").eq("school_id", schoolId).order("accession_no").limit(1500),
+        ]);
+        if (bookResult.error) throw bookResult.error;
+        if (copyResult.error) throw copyResult.error;
+        setBooks((bookResult.data ?? []) as Book[]);
+        setCopies((copyResult.data ?? []) as Copy[]);
+      } else {
+        setBooks([]); setCopies([]);
+      }
+      if (needsLoans) {
+        const { data, error: loanError } = await supabase.schema("library").from("loans").select("id,book_copy_id,student_id,issued_at,due_at,returned_at,status,renewal_count,fine_amount").eq("school_id", schoolId).order("issued_at", { ascending: false }).limit(1000);
+        if (loanError) throw loanError;
+        setLoans((data ?? []) as Loan[]);
+      } else setLoans([]);
+      if (pageSlug === "settings") {
+        const { data, error: settingsError } = await supabase.schema("library").from("settings").select("loan_period_days,max_active_loans,renewal_limit,fine_per_day,grace_days").eq("school_id", schoolId).maybeSingle();
+        if (settingsError) throw settingsError;
+        setSettings(data ? data as Settings : defaultSettings);
+      }
+      if (needsStudents) {
+        const { data, error: studentError } = await supabase.schema("library").rpc("get_library_students", { p_school_id: schoolId });
+        if (studentError) throw studentError;
+        setStudents((data ?? []) as Student[]);
+      } else setStudents([]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Library data could not be loaded.");
     } finally { setLoading(false); }
