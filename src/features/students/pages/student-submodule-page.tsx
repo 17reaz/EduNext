@@ -33,8 +33,8 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
   const permissions = useSchoolPermissions(schoolId);
-  const canView = permissions.can(SCHOOL_PERMISSIONS.studentsView)
-    || (pageSlug === "diary" && permissions.can("students.diary.view"));
+  const canViewStudents = permissions.can(SCHOOL_PERMISSIONS.studentsView);
+  const canView = canViewStudents || (pageSlug === "diary" && permissions.can("students.diary.view"));
   const canCreate = permissions.can(SCHOOL_PERMISSIONS.studentsCreate) || permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const canUpdate = permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -74,7 +74,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     if (!schoolId || !canView) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
-      if (permissions.can(SCHOOL_PERMISSIONS.studentsView)
+      if (canViewStudents
         && ["prefects","diary","applications","sibling-verification","profile-update-requests","enrollment","reports","data-checks"].includes(pageSlug)) {
         const studentRows = await listSchoolStudents(schoolId);
         setStudents(studentRows);
@@ -134,7 +134,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load this student workspace.");
     } finally { setLoading(false); }
-  }, [schoolId, canView, pageSlug]);
+  }, [schoolId, canView, canViewStudents, pageSlug]);
 
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
 
