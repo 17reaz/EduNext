@@ -62,9 +62,9 @@ using (
 -- #296: enforce limits for direct API writes as well as browser forms.
 alter table people.student_diary_entries
   add constraint student_diary_title_length_check
-    check (char_length(btrim(title)) between 1 and 160),
+    check (char_length(btrim(title)) between 1 and 160) not valid,
   add constraint student_diary_content_length_check
-    check (char_length(btrim(content)) between 1 and 10000);
+    check (char_length(btrim(content)) between 1 and 10000) not valid;
 
 -- #297: external requester policy is enforced even for direct PostgREST inserts.
 create or replace function admin_service.enforce_external_requester_setting()
