@@ -123,3 +123,40 @@ export async function reconcileBankLine(schoolId: string, statementLineId: strin
   const { error } = await db().rpc("reconcile_statement_line", { p_school_id: schoolId, p_statement_line_id: statementLineId, p_journal_line_id: journalLineId });
   if (error) throw error;
 }
+
+export interface AccountStudent { id: string; student_code: string; first_name: string; last_name: string | null; status: string; }
+export interface AccountInvoice { id: string; invoice_number: string; student_id: string; total_amount: number; discount: number; status: string; }
+export interface FeeConcession { id: string; invoice_id: string; student_id: string; requested_amount: number; approved_amount: number | null; reason: string; status: string; review_note: string | null; created_at: string; }
+export async function listAccountStudents(schoolId: string): Promise<AccountStudent[]> {
+  const { data, error } = await (supabase as any).schema("people").from("students")
+    .select("id,student_code,first_name,last_name,status").eq("school_id",schoolId).order("first_name").limit(1000);
+  if(error) throw error;
+  return (data ?? []) as AccountStudent[];
+}
+export async function listAccountInvoices(schoolId: string): Promise<AccountInvoice[]> {
+  const { data, error } = await db().from("fee_invoices")
+    .select("id,invoice_number,student_id,total_amount,discount,status").eq("school_id",schoolId).order("invoice_date",{ascending:false}).limit(1000);
+  if(error) throw error;
+  return (data ?? []) as AccountInvoice[];
+}
+export async function listFeeConcessions(schoolId: string): Promise<FeeConcession[]> {
+  const { data, error } = await db().from("fee_concessions")
+    .select("id,invoice_id,student_id,requested_amount,approved_amount,reason,status,review_note,created_at").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(500);
+  if(error) throw error;
+  return (data ?? []) as FeeConcession[];
+}
+export async function requestFeeConcession(input:{schoolId:string;invoiceId:string;studentId:string;amount:number;reason:string}) {
+  if(!input.invoiceId||!input.studentId||!Number.isFinite(input.amount)||input.amount<=0||input.reason.trim().length<5) throw new Error("Choose an invoice, enter a positive concession amount and explain the reason.");
+  const {error}=await db().from("fee_concessions").insert({school_id:input.schoolId,invoice_id:input.invoiceId,student_id:input.studentId,requested_amount:input.amount,reason:input.reason.trim()});
+  if(error) throw error;
+}
+export async function reviewFeeConcession(input:{schoolId:string;concessionId:string;decision:"approved"|"rejected";approvedAmount:number;note:string}) {
+  const {error}=await db().rpc("review_fee_concession",{p_school_id:input.schoolId,p_concession_id:input.concessionId,p_decision:input.decision,p_approved_amount:input.decision==="approved"?input.approvedAmount:null,p_review_note:input.note.trim()||null});
+  if(error) throw error;
+}
+export async function createGroupInvoices(input:{schoolId:string;studentIds:string[];description:string;amount:number;discount:number;dueDate:string}) {
+  if(input.studentIds.length===0||input.studentIds.length>500||!input.description.trim()||!Number.isFinite(input.amount)||input.amount<=0||!Number.isFinite(input.discount)||input.discount<0||input.discount>=input.amount) throw new Error("Select students and enter a valid description, amount and discount.");
+  const {data,error}=await db().rpc("create_group_fee_invoices",{p_school_id:input.schoolId,p_student_ids:input.studentIds,p_description:input.description.trim(),p_amount:input.amount,p_discount:input.discount,p_due_date:input.dueDate||null});
+  if(error) throw error;
+  return Number(data??0);
+}
