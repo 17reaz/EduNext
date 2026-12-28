@@ -42,10 +42,10 @@ const moduleProgress: Record<string, {
     next: "Persist institution-specific academic settings, complete teacher-specific access acceptance and perform end-to-end browser verification across the full academic lifecycle.",
   },
   exam: {
-    progress: 45, status: "In progress", batch: 2,
-    summary: "Exam and assessment foundations are present, but end-to-end result processing is not yet complete.",
-    delivered: ["Exam management and marks workspace", "Atomic assessment mark batch validation and save", "Exam configuration and assessment page foundation", "Assessment API foundation"],
-    next: "Complete marking schemes, evaluation, result processing, approvals, report cards, exam documents and reports.",
+    progress: 80, status: "In progress", batch: 2,
+    summary: "Exam setup, marks entry, grading, timetable/invigilation, junior exam filtering, student remarks, document register, result tabulation, printable report cards and data checks now have dedicated school-scoped screens.",
+    delivered: ["Exam management, class/session scope and subject configuration", "Atomic mark entry with server-side range/enrollment validation and published-result lock", "School-configurable grading bands and exam routine/invigilation", "Junior assessment register filtered by configured class level", "Persisted per-student exam remarks", "School-scoped exam document register with validated HTTP(S) references", "Result tabulation with aggregate totals, percentage, grade, pass/fail and merit order", "Printable result report cards and summary", "Exam data checks for missing subjects, student scope and incomplete marks", "Dedicated destinations for all nine Exam navigation entries"],
+    next: "Complete secure binary document upload/storage, richer subject-wise report exports, controlled published-result correction workflow and end-to-end browser acceptance across teacher/examiner permissions.",
   },
   "teaching-self-care": {
     progress: 68, status: "In progress", batch: 2,
@@ -171,17 +171,7 @@ const pageAuditGroups = [
       { name: "Resources", pages: ["Documents", "Settings"] },
     ],
   },
-  {
-    id: "exam-aliases",
-    title: "Exam navigation entries sharing one screen",
-    count: 9,
-    tone: "blue" as const,
-    description: "The Exam module currently routes all nine menu entries to the same AssessmentPage component. Exam management and mark entry exist, but the remaining menu items are not separate screens yet.",
-    recommendation: "Keep the entries visible but label unfinished destinations “Planned”. Split the shared screen into dedicated result processing, report cards, exam documents, junior assessment, remarks, data checks and settings pages.",
-    modules: [
-      { name: "Exam", pages: ["Overview", "Exam management", "Marks & evaluation", "Junior assessments", "Remarks & comments", "Reports", "Exam documents", "Data checks", "Settings"] },
-    ],
-  },
+
 ];
 
 const recentDeliveries = [
