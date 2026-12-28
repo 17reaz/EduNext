@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ModuleLoadingState from "@/components/modules/module-loading-state";
 import ExamConfigurationPanel from "@/features/assessment/pages/exam-configuration-panel";
 import { supabase } from "@/lib/supabase/client";
 import { AlertCircle, CheckCircle2, ClipboardCheck, Plus, RefreshCw, Save, Trophy } from "lucide-react";
@@ -144,7 +145,7 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
     <section className="grid gap-3 sm:grid-cols-3"><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Examinations</p><p className="mt-2 text-2xl font-semibold tabular-nums">{exams.length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Configured subjects</p><p className="mt-2 text-2xl font-semibold tabular-nums">{examSubjects.length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Students in scope</p><p className="mt-2 text-2xl font-semibold tabular-nums">{students.length}</p></article></section>
     {error && <p role="alert" className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"><AlertCircle className="size-4 shrink-0" />{error}</p>}
     {notice && <p role="status" className="flex gap-2 rounded-md border border-emerald-600/20 bg-emerald-600/5 p-3 text-sm text-emerald-700"><CheckCircle2 className="size-4" />{notice}</p>}
-    {loading ? <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">Loading examination workspace...</div> : <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+    {loading ? <ModuleLoadingState label="examinations" /> : <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <section className="space-y-4 rounded-lg border bg-card p-4"><div><h3 className="font-semibold">Create examination</h3><p className="mt-1 text-xs text-muted-foreground">Create an exam for an academic session and class.</p></div>
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void handleCreateExam(); }}>
           <label className="block space-y-1 text-xs font-medium text-muted-foreground">Exam name<input className={fieldClass} value={examName} onChange={(event) => setExamName(event.target.value)} placeholder="e.g. Half Yearly Examination" required /></label>
