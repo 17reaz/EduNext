@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, CheckCircle2, GraduationCap, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import type { Tables, TablesInsert } from "@/lib/supabase/database.types";
 import ApplicationFormBuilder from "@/features/applications/components/application-form-builder";
 
 type AppType = "student" | "teacher" | "staff" | "alumni";
@@ -46,7 +47,7 @@ function PublicApplication({ portal, type }: { portal: Portal; type: AppType }) 
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     const payload = Object.fromEntries(visibleFields.map((key) => [key, form[key] || ""]));
-    const { data, error: submitError } = await (supabase as any).rpc("submit_public_application", { p_school_slug: portal.slug, p_application_type: type, p_payload: payload, p_honeypot: honeypot });
+    const { data, error: submitError } = await supabase.rpc("submit_public_application", { p_school_slug: portal.slug, p_application_type: type, p_payload: payload, p_honeypot: honeypot });
     if (submitError) { setBusy(false); setError(submitError.message); return; }
     const submitted = data as { id: string; application_no: string; upload_token: string };
     let documentsUploaded = 0; let uploadWarning = "";
@@ -87,14 +88,14 @@ function PublicApplication({ portal, type }: { portal: Portal; type: AppType }) 
 function TrackApplication({ portal }: { portal: Portal }) {
   const [number, setNumber] = useState(""); const [contact, setContact] = useState("");
   const [result, setResult] = useState<Record<string, string> | null>(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  async function track(event: FormEvent) { event.preventDefault(); setBusy(true); setError(""); setResult(null); const { data, error: e } = await (supabase as any).rpc("track_public_application", { p_school_slug: portal.slug, p_application_no: number, p_contact: contact }); setBusy(false); if (e) setError(e.message); else if (!data) setError("No application matched those details."); else setResult(data); }
+  async function track(event: FormEvent) { event.preventDefault(); setBusy(true); setError(""); setResult(null); const { data, error: e } = await supabase.rpc("track_public_application", { p_school_slug: portal.slug, p_application_no: number, p_contact: contact }); setBusy(false); if (e) setError(e.message); else if (!data) setError("No application matched those details."); else setResult(data as Record<string, string>); }
   return <section className="mx-auto max-w-xl rounded-xl border bg-card p-6"><h2 className="text-xl font-semibold">Track your application</h2><p className="mt-1 text-sm text-muted-foreground">Enter your application number and the email or phone used when applying.</p><form onSubmit={(e) => void track(e)} className="mt-5 space-y-3"><label className={fieldClass}>Application number<input required value={number} onChange={(e) => setNumber(e.target.value)} className={inputClass} placeholder="APP-2026-00001" /></label><label className={fieldClass}>Email or phone<input required value={contact} onChange={(e) => setContact(e.target.value)} className={inputClass} /></label><button disabled={busy} className="h-10 w-full rounded-md bg-primary text-sm font-semibold text-primary-foreground">{busy ? "Checking..." : "Check status"}</button></form>{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}{result && <div className="mt-5 rounded-lg bg-muted p-4"><p className="font-semibold">{result.full_name}</p><p className="mt-1 text-xs text-muted-foreground">{result.application_no} · {result.application_type}</p><p className="mt-3 text-sm">Status: <strong>{statusLabel(result.status)}</strong></p>{result.review_note && <p className="mt-2 text-sm text-muted-foreground">Note: {result.review_note}</p>}</div>}</section>;
 }
 
 export function PublicApplicationPage() {
   const { schoolSlug = "", type: routeType } = useParams();
   const [portal, setPortal] = useState<Portal | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
-  useEffect(() => { let active = true; void (async () => { const { data, error: e } = await (supabase as any).rpc("get_public_application_portal", { p_school_slug: schoolSlug }); if (!active) return; if (e) setError(e.message); else setPortal(data as Portal | null); setLoading(false); })(); return () => { active = false; }; }, [schoolSlug]);
+  useEffect(() => { let active = true; void (async () => { const { data, error: e } = await supabase.rpc("get_public_application_portal", { p_school_slug: schoolSlug }); if (!active) return; if (e) setError(e.message); else setPortal(data as Portal | null); setLoading(false); })(); return () => { active = false; }; }, [schoolSlug]);
   const enabled = useMemo(() => portal ? types.filter((item) => portal[`${item.id}_enabled` as keyof Portal] === true) : [], [portal]);
   const selectedType = types.some((item) => item.id === routeType) ? routeType as AppType : null;
   return <main className="min-h-screen bg-muted/30 text-foreground"><header className="border-b bg-background"><div className="mx-auto flex max-w-5xl items-center gap-3 px-5 py-4"><Link to="/" className="grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground"><GraduationCap className="size-5" /></Link><div><p className="font-semibold">{portal?.school_name ?? "School application portal"}</p><p className="text-xs text-muted-foreground">EduNex public applications</p></div><Link to={`/application-status/${schoolSlug}`} className="ml-auto text-sm font-medium text-primary">Track application</Link></div></header><div className="mx-auto max-w-5xl px-5 py-10">
@@ -115,12 +116,33 @@ export function PublicApplicationStatusPage() {
 }
 
 export default function ApplicationManagementPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
-  const [settings, setSettings] = useState<Record<string, any>>({ is_published: false, student_enabled: true, teacher_enabled: true, staff_enabled: true, alumni_enabled: true, welcome_message: "", instructions: "", form_fields: {} });
-  const [rows, setRows] = useState<Submission[]>([]); const [documents, setDocuments] = useState<Record<string, {id:string;file_name:string;document_type:string;size_bytes:number;storage_path:string}[]>>({}); const [notificationLogs, setNotificationLogs] = useState<Record<string, {id:string;channel:string;recipient:string;status:string;subject:string|null;message_body:string|null;idempotency_key:string|null;error_message:string|null;created_at:string}[]>>({}); const [schoolSlug, setSchoolSlug] = useState(""); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [notes, setNotes] = useState<Record<string,string>>({});
-  const client = useMemo(() => supabase, []);
-  const load = useCallback(async () => { setLoading(true); setError(""); const [s,a,school,docs,logs] = await Promise.all([(client as any).from("application_portal_settings").select("*").eq("school_id",schoolId).maybeSingle(), (client as any).from("application_submissions").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(500), (client as any).schema("core").from("schools").select("slug").eq("id",schoolId).maybeSingle(), (client as any).from("application_documents").select("id,submission_id,file_name,document_type,size_bytes,storage_path").eq("school_id",schoolId), (client as any).from("application_notification_logs").select("id,submission_id,channel,recipient,status,subject,message_body,idempotency_key,error_message,created_at").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(500)]); if (s.error) setError(s.error.message); else if (s.data) { setSettings(s.data); } if (school.data) setSchoolSlug(school.data.slug ?? ""); if (a.error) setError(a.error.message); else setRows((a.data ?? []) as Submission[]); setDocuments((docs.data ?? []).reduce((acc: Record<string, any[]>,item: any)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{})); setNotificationLogs((logs.data ?? []).reduce((acc: Record<string, any[]>,item: any)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{})); setLoading(false); },[client,schoolId]);
+  type PortalSettings = {
+    is_published:boolean; student_enabled:boolean; teacher_enabled:boolean; staff_enabled:boolean; alumni_enabled:boolean;
+    welcome_message:string|null; instructions:string|null; form_fields:Record<string,unknown>;
+    notification_email:string|null; notification_phone:string|null; max_documents_per_application:number;
+    allowed_document_types:string[]; updated_at:string; updated_by:string|null; [key:string]:unknown;
+  };
+  const [settings, setSettings] = useState<PortalSettings>({ is_published:false,student_enabled:true,teacher_enabled:true,staff_enabled:true,alumni_enabled:true,welcome_message:"",instructions:"",form_fields:{},notification_email:null,notification_phone:null,max_documents_per_application:8,allowed_document_types:["cv","certificate","photo","other"],updated_at:new Date().toISOString(),updated_by:null });
+  const [rows, setRows] = useState<Submission[]>([]); const [documents, setDocuments] = useState<Record<string, Tables<"application_documents">[]>>({}); const [notificationLogs, setNotificationLogs] = useState<Record<string, Tables<"application_notification_logs">[]>>({}); const [schoolSlug, setSchoolSlug] = useState(""); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [notes, setNotes] = useState<Record<string,string>>({});
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    const [s,a,school,docs,logs] = await Promise.all([
+      supabase.from("application_portal_settings").select("*").eq("school_id",schoolId).maybeSingle(),
+      supabase.from("application_submissions").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(500),
+      supabase.schema("core").from("schools").select("slug").eq("id",schoolId).maybeSingle(),
+      supabase.from("application_documents").select("id,submission_id,file_name,document_type,size_bytes,storage_path").eq("school_id",schoolId),
+      supabase.from("application_notification_logs").select("id,submission_id,channel,recipient,status,subject,message_body,idempotency_key,error_message,created_at").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(500),
+    ]);
+    if(s.error)setError(s.error.message);else if(s.data)setSettings({...s.data,form_fields:(s.data.form_fields??{}) as Record<string,unknown>});
+    if(school.data)setSchoolSlug(school.data.slug??"");
+    if(a.error)setError(a.error.message);else setRows((a.data??[]) as Submission[]);
+    setDocuments((docs.data??[]).reduce<Record<string,Tables<"application_documents">[]>>((acc,item)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{}));
+    setNotificationLogs((logs.data??[]).reduce<Record<string,Tables<"application_notification_logs">[]>>((acc,item)=>{(acc[item.submission_id]??=[]).push(item);return acc;},{}));
+    setLoading(false);
+  },[schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); },[load]);
-  async function saveSettings(event: FormEvent) { event.preventDefault(); setSaving(true); setError(""); const { error: e } = await (client as any).from("application_portal_settings").upsert({ ...settings, school_id: schoolId, updated_at: new Date().toISOString() }); setSaving(false); if (e) setError(e.message); else setNotice("Portal settings saved."); }
+  async function saveSettings(event: FormEvent) { event.preventDefault(); setSaving(true); setError(""); const payload={...settings,school_id:schoolId,updated_at:new Date().toISOString()} as TablesInsert<"application_portal_settings">; const {error:e}=await supabase.from("application_portal_settings").upsert(payload); setSaving(false); if(e)setError(e.message);else setNotice("Portal settings saved."); }
   async function sendQueuedNotifications(row: Submission) {
     const queued = (notificationLogs[row.id] ?? []).filter((item) => item.status === "queued");
     if (!queued.length) return;
@@ -144,7 +166,7 @@ export default function ApplicationManagementPage({ schoolId, pageSlug }: { scho
         else providerId = data.log_id ?? null;
       }
       const nextStatus = deliveryError ? "failed" : "sent";
-      const { error: updateError } = await (supabase as any).from("application_notification_logs").update({
+      const { error: updateError } = await supabase.from("application_notification_logs").update({
         status: nextStatus, provider_message_id: providerId, error_message: deliveryError,
       }).eq("school_id", schoolId).eq("id", item.id);
       if (deliveryError || updateError) failed += 1; else sent += 1;
@@ -153,7 +175,7 @@ export default function ApplicationManagementPage({ schoolId, pageSlug }: { scho
     setNotice(sent + " notification(s) accepted; " + failed + " failed. Email permissions and SMS wallet balance are enforced by the existing communication services.");
     await load();
   }
-  async function review(row: Submission, status: string) { setSaving(true); setError(""); const { error: e } = await (supabase as any).rpc("review_public_application",{p_school_id:schoolId,p_submission_id:row.id,p_status:status,p_review_note:notes[row.id] || null}); setSaving(false); if (e) setError(e.message); else { const { error: notificationError } = await supabase.functions.invoke("application-notification-dispatch", { body: { submission_id: row.id, event: "application_reviewed" } }); setNotice(notificationError ? `${row.application_no} updated; notification could not be confirmed.` : `${row.application_no} updated and notification queued.`); await load(); } }
+  async function review(row: Submission, status: string) { setSaving(true); setError(""); const { error: e } = await supabase.rpc("review_public_application",{p_school_id:schoolId,p_submission_id:row.id,p_status:status,p_review_note:notes[row.id] || null}); setSaving(false); if (e) setError(e.message); else { const { error: notificationError } = await supabase.functions.invoke("application-notification-dispatch", { body: { submission_id: row.id, event: "application_reviewed" } }); setNotice(notificationError ? `${row.application_no} updated; notification could not be confirmed.` : `${row.application_no} updated and notification queued.`); await load(); } }
   const filtered = rows.filter((row) => (filter === "all" || row.status === filter) && (!search || [row.application_no,row.full_name,row.email,row.phone].some((v) => (v ?? "").toLowerCase().includes(search.toLowerCase()))));
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
   return <div className="space-y-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">Applications / {pageSlug === "settings" ? "Portal settings" : "Submissions"}</p><h2 className="mt-1 text-2xl font-semibold">{pageSlug === "settings" ? "Public portal settings" : "Public applications"}</h2><p className="mt-1 text-sm text-muted-foreground">Manage public submissions for this school.</p></div><button type="button" onClick={() => void load()} className="rounded-md border px-3 py-2 text-sm">Refresh</button></div>{error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}{notice && <p className="rounded-md bg-muted p-3 text-sm">{notice}</p>}
