@@ -29,7 +29,7 @@ The existing communication services use these Supabase Edge Function secrets:
 | Secret | Used for |
 | --- | --- |
 | `RESEND_API_KEY` | Resend email delivery |
-| `EMAIL_FROM` | Verified sender, e.g. `EduNex <no-reply@no-reply.reaz.shop>` |
+| `EMAIL_FROM` | Verified sender, e.g. `EduNex <no-reply@your-verified-domain.example>` |
 | `SMS_API_USER` | SendMySMS account |
 | `SMS_API_KEY` | SendMySMS API credential |
 
