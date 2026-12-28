@@ -120,10 +120,10 @@ const moduleProgress: Record<string, {
     next: "Complete audit trail, institution controls, print templates, payment gateways, attendance connections, alerts, announcements and bank logs.",
   },
   "help-support": {
-    progress: 5, status: "Not started", batch: 6,
-    summary: "The module is present in navigation, but knowledge-base and support-ticket workflows are not implemented.",
-    delivered: ["Module definition and navigation entries"],
-    next: "Build searchable knowledge base, ticket submission, assignment, status workflow, replies and support reporting.",
+    progress: 60, status: "In progress", batch: 6,
+    summary: "Help & Support includes a searchable knowledge base and working support-ticket submission, reply and status workflows.",
+    delivered: ["Knowledge-base pages and API", "Support ticket submission and ticket history", "Ticket replies and status workflow", "Supporting database migration and school-scoped data foundation"],
+    next: "Complete ticket assignment, support-team administration, reporting/analytics, notifications and end-to-end acceptance testing.",
   },
 };
 
