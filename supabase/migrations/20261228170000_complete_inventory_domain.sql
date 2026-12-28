@@ -5,6 +5,7 @@ alter table inventory.items
   add column if not exists description text,
   add column if not exists barcode text,
   add column if not exists is_active boolean not null default true,
+  add column if not exists average_cost numeric(14,2) not null default 0 check (average_cost >= 0),
   add column if not exists updated_at timestamptz not null default now();
 
 create unique index if not exists inventory_items_school_name_unique
@@ -264,7 +265,7 @@ begin
   if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 then
     raise exception 'At least one purchase line is required' using errcode='22023';
   end if;
-  if exists(select 1 from jsonb_array_elements(p_lines) x group by x->>'item_id' having count(*)>1) then
+  if exists(select 1 from jsonb_array_elements(p_lines) as e(value) group by value->>'item_id' having count(*)>1) then
     raise exception 'An item can appear only once in a purchase' using errcode='23505';
   end if;
   insert into inventory.purchases(school_id,purchase_no,supplier_id,purchase_date,expected_date,notes)
@@ -309,7 +310,7 @@ for each row execute function inventory.refresh_purchase_total();
 create or replace function inventory.receive_purchase(p_school_id uuid,p_purchase_id uuid)
 returns void language plpgsql security invoker set search_path = ''
 as $$
-declare v_purchase inventory.purchases%rowtype; v_line record;
+declare v_purchase inventory.purchases%rowtype; v_line record; v_balance numeric; v_old_cost numeric;
 begin
   if auth.uid() is null
      or not private.has_school_table_permission(p_school_id,'inventory','purchases','update')
@@ -324,6 +325,13 @@ begin
     raise exception 'Add at least one item before receiving this purchase' using errcode='23514';
   end if;
   for v_line in select * from inventory.purchase_lines where school_id=p_school_id and purchase_id=p_purchase_id order by item_id loop
+    select coalesce(sum(case movement_type when 'in' then quantity when 'out' then -quantity else quantity end),0)
+      into v_balance from inventory.stock_movements where school_id=p_school_id and item_id=v_line.item_id;
+    select average_cost into v_old_cost from inventory.items where school_id=p_school_id and id=v_line.item_id for update;
+    update inventory.items set average_cost=case when v_balance+v_line.quantity > 0
+      then round(((v_balance*coalesce(v_old_cost,0))+(v_line.quantity*v_line.unit_cost))/(v_balance+v_line.quantity),2)
+      else v_line.unit_cost end
+      where school_id=p_school_id and id=v_line.item_id;
     insert into inventory.stock_movements(school_id,item_id,movement_type,quantity,reference,movement_date,source_type,source_id,notes)
     values(p_school_id,v_line.item_id,'in',v_line.quantity,v_purchase.purchase_no,v_purchase.purchase_date,'purchase',p_purchase_id,'Goods received');
   end loop;
@@ -334,8 +342,8 @@ revoke all on function inventory.receive_purchase(uuid,uuid) from public, anon;
 grant execute on function inventory.receive_purchase(uuid,uuid) to authenticated;
 
 create or replace function inventory.post_depreciation(p_school_id uuid,p_entry_id uuid)
-returns void language plpgsql security invoker set search_path = ''
-as $$
+returns void language plpgsql security definer set search_path = ''
+as $
 declare v_entry inventory.depreciation_entries%rowtype; v_asset inventory.fixed_assets%rowtype;
 begin
   if auth.uid() is null
@@ -358,6 +366,8 @@ end;
 $$;
 revoke all on function inventory.post_depreciation(uuid,uuid) from public, anon;
 grant execute on function inventory.post_depreciation(uuid,uuid) to authenticated;
+revoke update, delete on inventory.depreciation_entries from authenticated;
+revoke update (accumulated_depreciation) on inventory.fixed_assets from authenticated;
 
 -- Create granular permissions and copy existing item-view role assignments (no hardcoded role names).
 with pages(table_name) as (values
