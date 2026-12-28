@@ -303,7 +303,16 @@ begin
   if v_submission.application_type='alumni' and p_status='approved' then
     insert into alumni.records(school_id,full_name,graduation_year,email,phone,batch_name,current_occupation,city,profile_visibility)
     values(p_school_id,v_submission.full_name,
-      nullif(v_submission.payload->>'passing_year','')::smallint,v_submission.email,v_submission.phone,
+      case when v_submission.payload->>'passing_year' ~ '^[0-9]{4},v_submission.email,v_submission.phone,
+      nullif(btrim(v_submission.payload->>'batch_name'),''),nullif(btrim(v_submission.payload->>'position'),''),
+      nullif(btrim(v_submission.payload->>'city'),''),coalesce(v_submission.payload->>'public_profile' in ('true','1','yes'),false))
+    on conflict do nothing;
+  end if;
+end; $function$;
+revoke all on function public.review_public_application(uuid,uuid,text,text) from public,anon;
+grant execute on function public.review_public_application(uuid,uuid,text,text) to authenticated;
+
+ then (v_submission.payload->>'passing_year')::smallint else null end,v_submission.email,v_submission.phone,
       nullif(btrim(v_submission.payload->>'batch_name'),''),nullif(btrim(v_submission.payload->>'position'),''),
       nullif(btrim(v_submission.payload->>'city'),''),coalesce((v_submission.payload->>'public_profile')::boolean,false))
     on conflict do nothing;
