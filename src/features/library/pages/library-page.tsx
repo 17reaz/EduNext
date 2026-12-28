@@ -86,25 +86,19 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
     try {
       const payload = { school_id: schoolId, title: draft.title.trim(), isbn: draft.isbn.trim() || null, author: draft.author.trim() || null, publisher: draft.publisher.trim() || null, category: draft.category.trim() || null, edition: draft.edition.trim() || null, publication_year: draft.publication_year ? Number(draft.publication_year) : null, language: draft.language.trim() || null, shelf_location: draft.shelf_location.trim() || null, description: draft.description.trim() || null };
-      let bookId = editingBookId;
       if (editingBookId) {
         const { error: updateError } = await supabase.schema("library").from("books").update(payload).eq("id", editingBookId).eq("school_id", schoolId);
         if (updateError) throw updateError;
       } else {
-        const { data, error: insertError } = await supabase.schema("library").from("books").insert(payload).select("id").single();
-        if (insertError) throw insertError;
-        bookId = data.id;
-      }
-      const count = editingBookId ? 0 : Math.max(1, Math.min(100, Number(draft.copy_count) || 1));
-      if (count > 0) {
         if (!draft.accession_no.trim()) throw new Error("Enter the first accession number before adding copies.");
-        const prefix = draft.accession_no.trim();
-        const rows = Array.from({ length: count }, (_, index) => ({ school_id: schoolId, book_id: bookId, accession_no: count === 1 ? prefix : prefix + "-" + String(index + 1).padStart(3, "0"), status: "available" }));
-        const { error: copyError } = await supabase.schema("library").from("book_copies").insert(rows);
-        if (copyError) {
-          if (bookId) await supabase.schema("library").from("books").delete().eq("id", bookId).eq("school_id", schoolId);
-          throw copyError;
-        }
+        const { error: createError } = await supabase.schema("library").rpc("create_book_with_copies", {
+          p_school_id: schoolId, p_title: payload.title, p_isbn: payload.isbn, p_author: payload.author,
+          p_publisher: payload.publisher, p_category: payload.category, p_edition: payload.edition,
+          p_publication_year: payload.publication_year, p_language: payload.language, p_shelf_location: payload.shelf_location,
+          p_description: payload.description, p_accession_prefix: draft.accession_no.trim(),
+          p_copy_count: Math.max(1, Math.min(100, Number(draft.copy_count) || 1)),
+        });
+        if (createError) throw createError;
       }
       setNotice(editingBookId ? "Book details updated." : "Book and copies added to the catalogue.");
       resetBook(); await load();
@@ -179,7 +173,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
       {(pageSlug === "circulation") && <form onSubmit={(event)=>void issueBook(event)} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-4">
         <label className={labelClass + " sm:col-span-2"}>Borrower (active student)<select required value={selectedStudent} onChange={e=>setSelectedStudent(e.target.value)} className={inputClass}><option value="">Select student...</option>{students.filter(s=>s.status==="active").map(s=><option key={s.id} value={s.id}>{s.student_code} · {s.first_name} {s.last_name ?? ""}</option>)}</select></label>
         <label className={labelClass + " sm:col-span-2"}>Available copy<select required value={selectedCopy} onChange={e=>setSelectedCopy(e.target.value)} className={inputClass}><option value="">Select book copy...</option>{availableCopies.map(copy=><option key={copy.id} value={copy.id}>{bookById.get(copy.book_id)?.title ?? "Book"} · {copy.accession_no}</option>)}</select></label>
-        <label className={labelClass}>Due date<input required type="date" min={today()} value={dueDate} onChange={e=>setDueDate(e.target.value)} className={inputClass}/></label>
+        <label className={labelClass}>Due date<input required type="date" min={plusDays(1)} value={dueDate} onChange={e=>setDueDate(e.target.value)} className={inputClass}/></label>
         <div className="flex items-end"><button disabled={saving || !students.length || !availableCopies.length} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4"/>Issue book</button></div>
         {!students.length && <p className="text-xs text-muted-foreground sm:col-span-4">Borrower list is unavailable. Confirm the Library Patrons permission and the student directory RPC migration.</p>}
       </form>}
