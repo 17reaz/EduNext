@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- HR tables use dynamic schema records until generated database types are refreshed. */
-import { useCallback,  useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, CheckCircle2, Clock3, Download, FilePlus2, RefreshCw, Search, Users, Wallet } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { listSchoolStaff, type StaffMember } from "@/features/staff/staff-api";
@@ -71,8 +71,10 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
     table="hr_employee_attendance";payload={...payload,staff_id:form.staff_id,attendance_date:form.attendance_date||today(),status:form.status||"present",check_in:form.check_in||null,check_out:form.check_out||null,remarks:form.remarks||null};
    }else if(pageSlug==="applications"){
     table="hr_leave_applications";const start=form.start_date;const end=form.end_date;
-    const days=Math.max(1,Math.floor((Date.parse(end)-Date.parse(start))/86400000)+1);
-    payload={...payload,staff_id:form.staff_id,leave_type_id:form.leave_type_id,start_date:start,end_date:end,days,reason:form.reason};
+    if(!start||!end||!form.leave_type_id||!form.reason?.trim())throw new Error("Complete the leave type, date range and reason.");
+    const elapsed=Date.parse(end)-Date.parse(start);if(!Number.isFinite(elapsed)||elapsed<0)throw new Error("End date must be on or after the start date.");
+    const days=Math.floor(elapsed/86400000)+1;
+    payload={...payload,staff_id:form.staff_id,leave_type_id:form.leave_type_id,start_date:start,end_date:end,days,reason:form.reason.trim()};
    }else if(pageSlug==="payroll"){
     if(form.mode==="period"){
      table="hr_payroll_periods";payload={...payload,period_name:form.period_name,period_start:form.period_start,period_end:form.period_end,payment_date:form.payment_date||null,status:"draft"};
@@ -84,14 +86,21 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
      if(deductions>basic+allowances+bonus){
       throw new Error("Deductions cannot exceed basic salary, allowances and bonus.");
      }
-     table="hr_payroll_entries";payload={...payload,payroll_period_id:form.payroll_period_id,staff_id:form.staff_id,basic_salary:basic,allowances,deductions,bonus};
+     if(!form.payroll_period_id||!form.staff_id)throw new Error("Select an employee and payroll period.");
+     table="hr_payroll_entries";payload={...payload,payroll_period_id:form.payroll_period_id,staff_id:form.staff_id,basic_salary:basic,allowances,deductions,bonus,net_salary:basic+allowances+bonus-deductions};
     }
    }else if(pageSlug==="schedule-override"){
     table="hr_schedule_overrides";payload={...payload,staff_id:form.staff_id,override_date:form.override_date,starts_at:form.starts_at||null,ends_at:form.ends_at||null,reason:form.reason,status:"pending"};
+   }else if(pageSlug==="work-schedules"){
+    table="hr_work_schedules";
+    const starts=form.starts_at,ends=form.ends_at;
+    if(!form.name?.trim()||!starts||!ends||starts>=ends)throw new Error("Enter a schedule name and a valid start/end time.");
+    const breakMinutes=Number(form.break_minutes||0);if(!Number.isInteger(breakMinutes)||breakMinutes<0||breakMinutes>480)throw new Error("Break time must be between 0 and 480 minutes.");
+    payload={...payload,name:form.name.trim(),starts_at:starts,ends_at:ends,break_minutes:breakMinutes,working_days:[0,1,2,3,4],is_default:form.is_default==="true",is_active:true};
    }else if(pageSlug==="settings"){
     table="hr_leave_types";payload={...payload,name:form.name,annual_quota:Number(form.annual_quota||0),is_paid:form.is_paid==="true",is_active:true};
    }else throw new Error("This page does not accept new records.");
-   const write=pageSlug==="attendance"?await client.from(table).upsert(payload,{onConflict:"school_id,staff_id,attendance_date"}):await client.from(table).insert(payload);if(write.error)throw write.error;
+   const write=pageSlug==="attendance"?await client.from(table).upsert(payload,{onConflict:"school_id,staff_id,attendance_date"}):pageSlug==="employees"?await client.from(table).upsert(payload,{onConflict:"school_id,staff_id"}):await client.from(table).insert(payload);if(write.error)throw write.error;
    setForm({});setNotice("Saved successfully.");await load();
   }catch(e){setError(e instanceof Error?e.message:"Unable to save record.");}
   finally{setSaving(false);}
@@ -116,7 +125,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
    {[["Employees",overview.employees,Users],["Active",overview.active_employees,CheckCircle2],["Present today",overview.present_today,Clock3],["Pending leave",overview.pending_leaves,CalendarDays],["Payroll total",money(overview.current_payroll),Wallet]].map(([label,value,Icon]:any)=><article key={label} className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between text-sm text-muted-foreground"><span>{label}</span><Icon className="size-4 text-primary"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{value}</p></article>)}
   </div>
   {pageSlug==="reports"||pageSlug==="data-checks"?<section className="grid gap-3 md:grid-cols-2"><article className="rounded-lg border bg-card p-5"><h3 className="font-semibold">Workforce snapshot</h3><p className="mt-2 text-sm text-muted-foreground">Active employees: {overview.active_employees} of {overview.employees}. Today's attendance: {overview.present_today} marked present, late or half-day.</p></article><article className="rounded-lg border bg-card p-5"><h3 className="font-semibold">Pending actions</h3><p className="mt-2 text-sm text-muted-foreground">{overview.pending_leaves} leave applications and {overview.pending_profile_requests} profile changes awaiting review.</p></article><button onClick={downloadCsv} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm"><Download className="size-4"/>Export current list (CSV)</button></section>:null}
-  {["employees","attendance","applications","payroll","schedule-override","settings"].includes(pageSlug)&&<form id="hr-form" onSubmit={submit} className="rounded-lg border bg-card p-4"><div className="mb-4"><h3 className="font-semibold">{pageSlug==="employees"?"Employee profile":pageSlug==="attendance"?"Record employee attendance":pageSlug==="applications"?"New leave application":pageSlug==="payroll"?"Create payroll record":pageSlug==="settings"?"Add leave type":"Create work schedule"}</h3><p className="mt-1 text-xs text-muted-foreground">All records are scoped to the active school.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  {["employees","attendance","applications","payroll","schedule-override","work-schedules","settings"].includes(pageSlug)&&<form id="hr-form" onSubmit={submit} className="rounded-lg border bg-card p-4"><div className="mb-4"><h3 className="font-semibold">{pageSlug==="employees"?"Employee profile":pageSlug==="attendance"?"Record employee attendance":pageSlug==="applications"?"New leave application":pageSlug==="payroll"?"Create payroll record":pageSlug==="settings"?"Add leave type":pageSlug==="work-schedules"?"Create work schedule":"Create schedule override"}</h3><p className="mt-1 text-xs text-muted-foreground">All records are scoped to the active school.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
    {["employees","attendance","applications","payroll","schedule-override"].includes(pageSlug)&&<label className="space-y-1 text-xs font-medium">Employee *<select required value={form.staff_id??""} onChange={e=>set("staff_id",e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select employee</option>{staff.map(s=><option key={s.id} value={s.id}>{s.employee_code} · {s.full_name}</option>)}</select></label>}
    {pageSlug==="employees"&&<><Field label="Department" value={form.department??""} change={v=>set("department",v)}/><Field label="Email" type="email" value={form.email??""} change={v=>set("email",v)}/><SelectField label="Employment type" value={form.employment_type??"permanent"} change={v=>set("employment_type",v)} options={["permanent","contract","part_time","temporary","intern"]}/><SelectField label="Employment status" value={form.employment_status??"active"} change={v=>set("employment_status",v)} options={["active","probation","on_leave","suspended","resigned","terminated"]}/><Field label="Date of birth" type="date" value={form.date_of_birth??""} change={v=>set("date_of_birth",v)}/><SelectField label="Gender" value={form.gender??""} change={v=>set("gender",v)} options={["male","female","other"]}/><Field label="Emergency contact" value={form.emergency_contact_name??""} change={v=>set("emergency_contact_name",v)}/><Field label="Emergency phone" value={form.emergency_contact_phone??""} change={v=>set("emergency_contact_phone",v)}/></>}
    {pageSlug==="attendance"&&<><Field label="Date" type="date" value={form.attendance_date??today()} change={v=>set("attendance_date",v)}/><SelectField label="Status" value={form.status??"present"} change={v=>set("status",v)} options={["present","absent","late","half_day","on_leave","holiday"]}/><Field label="Check in" type="time" value={form.check_in??""} change={v=>set("check_in",v)}/><Field label="Check out" type="time" value={form.check_out??""} change={v=>set("check_out",v)}/><Field label="Remarks" value={form.remarks??""} change={v=>set("remarks",v)}/></>}
