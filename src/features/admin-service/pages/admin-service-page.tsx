@@ -97,7 +97,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     setCurrentUserId(authData.user?.id ?? null);
     if (canViewRequestDetails) await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
     const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult, requestLabelResult] = await Promise.all([
-      canViewRequestDetails
+      (canViewRequestDetails || permissionKeys.includes("admin-service.settings.view"))
         ? db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name")
         : Promise.resolve({ data: [], error: null }),
       canViewRequestDetails
