@@ -67,7 +67,6 @@ function RemarksPage({ schoolId }: { schoolId: string }) {
         db("exam_remarks").select("*").eq("school_id", schoolId).eq("exam_id", selectedExam.id).order("created_at"),
       ]);
       if (remarkRows.error) throw remarkRows.error;
-      if (subjectNameRows.error) throw subjectNameRows.error;
       setStudents(studentRows); setRemarks((remarkRows.data ?? []) as Remark[]);
       setDrafts(Object.fromEntries((remarkRows.data ?? []).map((x: Remark) => [x.student_id, x.remark])));
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load student remarks."); }
