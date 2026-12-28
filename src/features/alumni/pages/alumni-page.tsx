@@ -16,11 +16,11 @@ export default function AlumniPage({schoolId,pageSlug}:{schoolId:string;pageSlug
  const load=useCallback(async()=>{
   setLoading(true);setError("");
   if(pageSlug==="events"){
-   const {data,error:e}=await supabase.schema("alumni").from("events").select("*").eq("school_id",schoolId).order("starts_at",{ascending:false});
+   const {data,error:e}=await (supabase as any).schema("alumni").from("events").select("*").eq("school_id",schoolId).order("starts_at",{ascending:false});
    if(e)setError(e.message);else setEvents((data??[]) as AlumniEvent[]);
-   if(selectedEvent){const {data:rows,error:re}=await supabase.schema("alumni").from("event_registrations").select("*").eq("school_id",schoolId).eq("event_id",selectedEvent).order("created_at",{ascending:false});if(re)setError(re.message);else setRegistrations((rows??[]) as Registration[]);}
+   if(selectedEvent){const {data:rows,error:re}=await (supabase as any).schema("alumni").from("event_registrations").select("*").eq("school_id",schoolId).eq("event_id",selectedEvent).order("created_at",{ascending:false});if(re)setError(re.message);else setRegistrations((rows??[]) as Registration[]);}
   } else {
-   const {data,error:e}=await supabase.schema("alumni").from("records").select("id,full_name,graduation_year,batch_name,email,phone,current_occupation,city,profile_visibility").eq("school_id",schoolId).order("graduation_year",{ascending:false});
+   const {data,error:e}=await (supabase as any).schema("alumni").from("records").select("id,full_name,graduation_year,batch_name,email,phone,current_occupation,city,profile_visibility").eq("school_id",schoolId).order("graduation_year",{ascending:false});
    if(e)setError(e.message);else setRecords((data??[]) as AlumniRecord[]);
   }
   setLoading(false);
@@ -28,11 +28,11 @@ export default function AlumniPage({schoolId,pageSlug}:{schoolId:string;pageSlug
  useEffect(()=>{void load();},[load]);
  async function createEvent(e:FormEvent){
   e.preventDefault();setSaving(true);setError("");
-  const {error:e2}=await supabase.schema("alumni").from("events").insert({school_id:schoolId,title:form.title.trim(),slug:slugify(form.title),event_type:form.event_type,starts_at:new Date(form.starts_at).toISOString(),ends_at:form.ends_at?new Date(form.ends_at).toISOString():null,venue:form.venue||null,capacity:form.capacity?Number(form.capacity):null,registration_deadline:form.registration_deadline?new Date(form.registration_deadline).toISOString():null,description:form.description||null,status:"draft"});
+  const {error:e2}=await (supabase as any).schema("alumni").from("events").insert({school_id:schoolId,title:form.title.trim(),slug:slugify(form.title),event_type:form.event_type,starts_at:new Date(form.starts_at).toISOString(),ends_at:form.ends_at?new Date(form.ends_at).toISOString():null,venue:form.venue||null,capacity:form.capacity?Number(form.capacity):null,registration_deadline:form.registration_deadline?new Date(form.registration_deadline).toISOString():null,description:form.description||null,status:"draft"});
   setSaving(false);if(e2)setError(e2.message);else{setNotice("Event created as draft.");setForm({title:"",event_type:"reunion",starts_at:"",ends_at:"",venue:"",capacity:"",registration_deadline:"",description:""});await load();}
  }
- async function eventStatus(row:AlumniEvent,status:string){setSaving(true);const {error:e}=await supabase.schema("alumni").from("events").update({status,updated_at:new Date().toISOString()}).eq("school_id",schoolId).eq("id",row.id);setSaving(false);if(e)setError(e.message);else{setNotice(row.title+" is now "+status+".");await load();}}
- async function registrationStatus(row:Registration,status:string){const {error:e}=await supabase.schema("alumni").from("event_registrations").update({status}).eq("school_id",schoolId).eq("id",row.id);if(e)setError(e.message);else await load();}
+ async function eventStatus(row:AlumniEvent,status:string){setSaving(true);const {error:e}=await (supabase as any).schema("alumni").from("events").update({status,updated_at:new Date().toISOString()}).eq("school_id",schoolId).eq("id",row.id);setSaving(false);if(e)setError(e.message);else{setNotice(row.title+" is now "+status+".");await load();}}
+ async function registrationStatus(row:Registration,status:string){const {error:e}=await (supabase as any).schema("alumni").from("event_registrations").update({status}).eq("school_id",schoolId).eq("id",row.id);if(e)setError(e.message);else await load();}
  const filtered=records.filter(row=>[row.full_name,row.email,row.phone,row.batch_name,row.city,row.current_occupation,String(row.graduation_year??"")].some(v=>(v??"").toLowerCase().includes(search.toLowerCase())));
  return <div className="space-y-5">
   <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-muted-foreground">Alumni / {pageSlug}</p><h2 className="mt-1 text-2xl font-semibold">{pageSlug==="events"?"Reunions & Events":"Alumni Directory"}</h2><p className="mt-1 text-sm text-muted-foreground">{pageSlug==="events"?"Plan reunions, publish events and manage registrations.":"Search alumni records and manage public directory visibility."}</p></div><button type="button" onClick={()=>void load()} className="rounded-md border px-3 py-2 text-sm">Refresh</button></div>
