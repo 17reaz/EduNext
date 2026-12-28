@@ -177,10 +177,10 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
     setNotice("");
     if (definition.settings) {
       const { error: saveError } = await supabase.schema("operations").from("module_workspace_settings").upsert({
-        school_id: schoolId, module_key: moduleKey, page_key: "settings", settings: draft as Json
+        school_id: schoolId, module_key: moduleKey, page_key: "settings", settings: { ...settings, ...draft } as Json
       }, { onConflict: "school_id,module_key,page_key" });
       if (saveError) setError(saveError.message);
-      else { setSettings(draft); setNotice("Settings saved."); }
+      else { const merged = { ...settings, ...draft }; setSettings(merged); setDraft(merged); setNotice("Settings saved."); }
     } else {
       const title = asText(draft.title).trim();
       if (!title) {
@@ -220,7 +220,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="text-xs text-muted-foreground">{moduleKey.replaceAll("-", " ")} / {pageTitle}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{definition.label}</h2><p className="mt-1 text-sm text-muted-foreground">{definition.settings ? "Configure defaults for this school." : definition.report ? "Read-only summary of persisted module records." : definition.audit ? "Immutable record of workspace changes." : "Manage school-scoped records with validated, permission-checked persistence."}</p></div>
+      <div><p className="text-xs text-muted-foreground">{moduleKey.replaceAll("-", " ")} / {pageTitle}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{definition.label}</h2><p className="mt-1 text-sm text-muted-foreground">{definition.settings ? "Configure defaults for this school." : definition.report ? "Read-only summary of persisted module records." : definition.audit ? "Immutable record of workspace changes." : definition.report ? "Read-only summary across this module’s saved workspace records." : "Prototype operational workspace. School-scoped records persist, but dedicated domain workflows are still being completed."}</p></div>
       <button type="button" onClick={() => void load()} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-muted"><RefreshCw className="size-4" />Refresh</button>
     </div>
 
@@ -252,7 +252,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
       </div>
 
       {!definition.audit && !definition.report && <form onSubmit={(event) => void save(event)} className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
-        <div className="flex items-center justify-between"><div><h3 className="font-semibold">{editingId ? "Edit record" : "Create record"}</h3><p className="mt-1 text-xs text-muted-foreground">Fields are validated before saving; school scope is enforced by database policy.</p></div>{editingId && <button type="button" onClick={reset} className="rounded-md border p-2" aria-label="Cancel editing"><X className="size-4" /></button>}</div>
+        <div className="flex items-center justify-between"><div><h3 className="font-semibold">{editingId ? "Edit record" : "Create record"}</h3><p className="mt-1 text-xs text-muted-foreground">Prototype record store · school-scoped access is enforced by Supabase policies.</p></div>{editingId && <button type="button" onClick={reset} className="rounded-md border p-2" aria-label="Cancel editing"><X className="size-4" /></button>}</div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm font-medium">Title<input required maxLength={180} value={asText(draft.title)} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal" /></label>
           <label className="space-y-1.5 text-sm font-medium">Status<select value={asText(draft.status) || "active"} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal"><option value="active">Active</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="submitted">Submitted</option><option value="under-review">Under review</option><option value="published">Published</option><option value="completed">Completed</option><option value="archived">Archived</option><option value="cancelled">Cancelled</option></select></label>
