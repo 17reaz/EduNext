@@ -35,7 +35,7 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const [loading,setLoading]=useState(true); const [saving,setSaving]=useState(false);
   const [error,setError]=useState(""); const [notice,setNotice]=useState(""); const [search,setSearch]=useState("");
   const [accountDraft,setAccountDraft]=useState({code:"",name:"",accountType:"expense" as AccountType,normalBalance:"debit" as "debit"|"credit",description:""});
-  const [voucher,setVoucher]=useState({date:today(),type:"journal" as JournalEntry["voucher_type"],reference:"",description:"",debitAccountId:"",creditAccountId:"",amount:""});
+  const [voucher,setVoucher]=useState({date:today(),type:"journal" as JournalEntry["voucher_type"],reference:"",description:"",lines:[{accountId:"",description:"",debit:"",credit:""},{accountId:"",description:"",debit:"",credit:""}]});
   const [bankDraft,setBankDraft]=useState({accountId:"",name:"",bankName:"",accountNumber:"",branchName:"",openingBalance:"0"});
   const [statementDraft,setStatementDraft]=useState({bankAccountId:"",date:today(),description:"",reference:"",amount:""});
   const [yearDraft,setYearDraft]=useState({name:String(new Date().getFullYear()),startsOn:String(new Date().getFullYear())+"-01-01",endsOn:String(new Date().getFullYear())+"-12-31"});
@@ -64,7 +64,7 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
         wantsConcessions?listFeeConcessions(schoolId):Promise.resolve([] as FeeConcession[]),
       ]);
       setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);setStudents(studentRows);setInvoices(invoiceRows);setConcessions(concessionRows);
-      setVoucher(v=>({...v,debitAccountId:v.debitAccountId||a.find(x=>x.code==="1000")?.id||"",creditAccountId:v.creditAccountId||a.find(x=>x.code==="4000")?.id||""}));
+      setVoucher(v=>({...v,lines:v.lines.map((line,index)=>({...line,accountId:line.accountId||(index===0?a.find(x=>x.code==="1000")?.id:a.find(x=>x.code==="4000")?.id)||""}))}));
       setBankDraft(v=>({...v,accountId:v.accountId||a.find(x=>x.code==="1010")?.id||""}));
       setStatementDraft(v=>({...v,bankAccountId:v.bankAccountId||b[0]?.id||""}));
     }catch(e){setError(e instanceof Error?e.message:"Unable to load accounting workspace.");}
@@ -87,6 +87,9 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const visibleAccounts=accounts.filter(a=>[a.code,a.name,a.account_type].join(" ").toLowerCase().includes(search.toLowerCase()));
   const headings:Record<string,string>={overview:"Accounts overview","chart-of-accounts":"Chart of Accounts",vouchers:"Journal vouchers","bank-cash":"Bank & cash",reconciliation:"Bank reconciliation",reports:"Financial reports",settings:"Accounting settings","fee-concessions":"Fee concessions","group-invoices":"Group invoices"};
   const heading=headings[pageSlug]??"Accounts"; const activeYear=years.find(y=>y.status==="open");
+  const voucherDebitTotal=voucher.lines.reduce((sum,line)=>sum+Number(line.debit||0),0);
+  const voucherCreditTotal=voucher.lines.reduce((sum,line)=>sum+Number(line.credit||0),0);
+  const voucherBalanced=voucher.lines.length>=2&&voucherDebitTotal>0&&Math.round(voucherDebitTotal*100)===Math.round(voucherCreditTotal*100)&&voucher.lines.every(line=>line.accountId&&((Number(line.debit||0)>0)!==(Number(line.credit||0)>0)));
 
   async function run(action:()=>Promise<unknown>,message:string){
     setSaving(true);setError("");setNotice("");
@@ -95,7 +98,16 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
     finally{setSaving(false);}
   }
   async function submitAccount(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>saveAccount({schoolId,...accountDraft}),"Account created.");setAccountDraft({code:"",name:"",accountType:"expense",normalBalance:"debit",description:""});}
-  async function submitVoucher(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>createVoucher({schoolId,...voucher,amount:Number(voucher.amount)}),"Balanced draft voucher created. Review and post it when ready.");setVoucher(v=>({...v,reference:"",description:"",amount:""}));}
+  async function submitVoucher(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    await run(()=>createVoucher({schoolId,date:voucher.date,type:voucher.type,reference:voucher.reference,description:voucher.description,lines:voucher.lines.map(line=>({accountId:line.accountId,description:line.description,debit:Number(line.debit||0),credit:Number(line.credit||0)}))}),"Balanced draft voucher created. Review and post it when ready.");
+    setVoucher(v=>({...v,reference:"",description:"",lines:v.lines.map(line=>({...line,debit:"",credit:"",description:""}))}));
+  }
+  function updateVoucherLine(index:number,patch:Partial<{accountId:string;description:string;debit:string;credit:string}>){
+    setVoucher(v=>({...v,lines:v.lines.map((line,i)=>i===index?{...line,...patch}:line)}));
+  }
+  function addVoucherLine(){setVoucher(v=>({...v,lines:[...v.lines,{accountId:"",description:"",debit:"",credit:""}]}));}
+  function removeVoucherLine(index:number){setVoucher(v=>({...v,lines:v.lines.length<=2?v.lines:v.lines.filter((_,i)=>i!==index)}));}
   async function submitBank(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>createBankAccount({schoolId,...bankDraft,openingBalance:Number(bankDraft.openingBalance)}),"Bank account added.");setBankDraft(v=>({...v,name:"",bankName:"",accountNumber:"",branchName:"",openingBalance:"0"}));}
   async function submitStatement(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>addBankStatementLine({schoolId,...statementDraft,amount:Number(statementDraft.amount)}),"Statement line added.");setStatementDraft(v=>({...v,description:"",reference:"",amount:""}));}
   async function submitYear(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>createFiscalYear({schoolId,...yearDraft}),"Fiscal year created.");}
@@ -127,16 +139,35 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
         <section className="rounded-lg border bg-card p-4"><h2 className="font-semibold">Add custom account</h2><form className="mt-4 space-y-3" onSubmit={submitAccount}><label className="block space-y-1 text-xs text-muted-foreground">Account code<input required className={field} value={accountDraft.code} onChange={e=>setAccountDraft(v=>({...v,code:e.target.value}))} placeholder="e.g. 5400"/></label><label className="block space-y-1 text-xs text-muted-foreground">Account name<input required className={field} value={accountDraft.name} onChange={e=>setAccountDraft(v=>({...v,name:e.target.value}))}/></label><label className="block space-y-1 text-xs text-muted-foreground">Account type<select className={field} value={accountDraft.accountType} onChange={e=>setAccountDraft(v=>({...v,accountType:e.target.value as AccountType,normalBalance:["asset","expense"].includes(e.target.value)?"debit":"credit"}))}>{accountTypes.map(t=><option key={t} value={t}>{t}</option>)}</select></label><label className="block space-y-1 text-xs text-muted-foreground">Normal balance<select className={field} value={accountDraft.normalBalance} onChange={e=>setAccountDraft(v=>({...v,normalBalance:e.target.value as "debit"|"credit"}))}><option value="debit">Debit</option><option value="credit">Credit</option></select></label><label className="block space-y-1 text-xs text-muted-foreground">Description<input className={field} value={accountDraft.description} onChange={e=>setAccountDraft(v=>({...v,description:e.target.value}))}/></label><button className={button} disabled={saving}><Plus className="size-4"/>Create account</button></form></section>
       </div>}
       {pageSlug==="vouchers"&&<>
-        <section className="rounded-lg border bg-card p-4"><h2 className="font-semibold">Create journal voucher</h2><p className="mt-1 text-sm text-muted-foreground">A voucher must have equal debit and credit totals. Posting locks the journal lines.</p><form onSubmit={submitVoucher} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="space-y-1 text-xs text-muted-foreground">Voucher date<input required type="date" className={field} value={voucher.date} onChange={e=>setVoucher(v=>({...v,date:e.target.value}))}/></label>
-          <label className="space-y-1 text-xs text-muted-foreground">Voucher type<select className={field} value={voucher.type} onChange={e=>setVoucher(v=>({...v,type:e.target.value as JournalEntry["voucher_type"]}))}>{["journal","receipt","payment","contra"].map(x=><option key={x} value={x}>{x}</option>)}</select></label>
-          <label className="space-y-1 text-xs text-muted-foreground">Reference<input className={field} value={voucher.reference} onChange={e=>setVoucher(v=>({...v,reference:e.target.value}))}/></label>
-          <label className="space-y-1 text-xs text-muted-foreground">Amount (BDT)<input required min="0.01" step="0.01" type="number" className={field} value={voucher.amount} onChange={e=>setVoucher(v=>({...v,amount:e.target.value}))}/></label>
-          <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Description<input required className={field} value={voucher.description} onChange={e=>setVoucher(v=>({...v,description:e.target.value}))}/></label>
-          <label className="space-y-1 text-xs text-muted-foreground">Debit account<select required className={field} value={voucher.debitAccountId} onChange={e=>setVoucher(v=>({...v,debitAccountId:e.target.value}))}><option value="">Select account</option>{accounts.filter(a=>a.is_active).map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select></label>
-          <label className="space-y-1 text-xs text-muted-foreground">Credit account<select required className={field} value={voucher.creditAccountId} onChange={e=>setVoucher(v=>({...v,creditAccountId:e.target.value}))}><option value="">Select account</option>{accounts.filter(a=>a.is_active).map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select></label>
-          <div className="flex items-end"><button className={button} disabled={saving}><Plus className="size-4"/>Save draft voucher</button></div>
-        </form></section>
+        <section className="rounded-lg border bg-card p-4">
+          <h2 className="font-semibold">Create journal voucher</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Add two or more debit/credit lines. The voucher can only be posted when total debit equals total credit.</p>
+          <form onSubmit={submitVoucher} className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <label className="space-y-1 text-xs text-muted-foreground">Voucher date<input required type="date" className={field} value={voucher.date} onChange={e=>setVoucher(v=>({...v,date:e.target.value}))}/></label>
+              <label className="space-y-1 text-xs text-muted-foreground">Voucher type<select className={field} value={voucher.type} onChange={e=>setVoucher(v=>({...v,type:e.target.value as JournalEntry["voucher_type"]}))}>{["journal","receipt","payment","contra"].map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+              <label className="space-y-1 text-xs text-muted-foreground">Reference<input className={field} value={voucher.reference} onChange={e=>setVoucher(v=>({...v,reference:e.target.value}))}/></label>
+              <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2 xl:col-span-4">Description<input required className={field} value={voucher.description} onChange={e=>setVoucher(v=>({...v,description:e.target.value}))}/></label>
+            </div>
+            <div className="overflow-x-auto rounded-md border">
+              <table className="w-full min-w-[850px] text-sm">
+                <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="p-2.5">Account</th><th className="p-2.5">Line description</th><th className="p-2.5 text-right">Debit (BDT)</th><th className="p-2.5 text-right">Credit (BDT)</th><th className="p-2.5"/></tr></thead>
+                <tbody className="divide-y">{voucher.lines.map((line,index)=><tr key={index}>
+                  <td className="p-2"><select required className={field+" min-w-52"} value={line.accountId} onChange={e=>updateVoucherLine(index,{accountId:e.target.value})}><option value="">Select account</option>{accounts.filter(a=>a.is_active).map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select></td>
+                  <td className="p-2"><input className={field+" min-w-44"} value={line.description} onChange={e=>updateVoucherLine(index,{description:e.target.value})} placeholder="Optional line note"/></td>
+                  <td className="p-2"><input aria-label={"Debit line "+(index+1)} type="number" min="0" step="0.01" className={field+" min-w-32 text-right"} value={line.debit} onChange={e=>updateVoucherLine(index,{debit:e.target.value,credit:e.target.value?"0":line.credit})}/></td>
+                  <td className="p-2"><input aria-label={"Credit line "+(index+1)} type="number" min="0" step="0.01" className={field+" min-w-32 text-right"} value={line.credit} onChange={e=>updateVoucherLine(index,{credit:e.target.value,debit:e.target.value?"0":line.debit})}/></td>
+                  <td className="p-2"><button type="button" className={secondary} disabled={voucher.lines.length<=2} onClick={()=>removeVoucherLine(index)}>Remove</button></td>
+                </tr>)}</tbody>
+                <tfoot className="bg-muted/40 font-semibold"><tr><td colSpan={2} className="p-3 text-right">Totals</td><td className="p-3 text-right tabular-nums">{money(voucherDebitTotal)}</td><td className="p-3 text-right tabular-nums">{money(voucherCreditTotal)}</td><td/></tr></tfoot>
+              </table>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" className={secondary} onClick={addVoucherLine}><Plus className="size-4"/>Add journal line</button>
+              <div className="flex items-center gap-3"><span className={"text-xs font-medium "+(voucherBalanced?"text-emerald-700":"text-muted-foreground")}>{voucherBalanced?"Balanced":"Difference: "+money(voucherDebitTotal-voucherCreditTotal)}</span><button className={button} disabled={saving||!voucherBalanced}><Plus className="size-4"/>Save draft voucher</button></div>
+            </div>
+          </form>
+        </section>
         <section className="overflow-hidden rounded-lg border bg-card"><div className="border-b p-4"><h2 className="font-semibold">Voucher register</h2></div><div className="divide-y">{entries.map(e=><article key={e.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium">{e.entry_number} · {e.description}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{e.entry_date} · {e.voucher_type} · {e.reference||"No reference"} · {e.status}</p></div><div className="flex items-center gap-3"><p className="font-semibold tabular-nums">{money(Number(e.total_debit))}</p>{e.status==="draft"&&<button className={button} disabled={saving} onClick={()=>void run(()=>postVoucher(schoolId,e.id),"Voucher posted and locked.")}>Post voucher</button>}</div></article>)}{entries.length===0&&<p className="p-8 text-center text-sm text-muted-foreground">No vouchers have been created yet.</p>}</div></section>
       </>}
       {pageSlug==="bank-cash"&&<>
