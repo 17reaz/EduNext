@@ -93,7 +93,9 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
   const submit=async(event:FormEvent<HTMLFormElement>,table:string,defaults:Row={})=>{
     event.preventDefault();setSaving(true);setError("");setNotice("");
     try{
-      const payload={...defaults,...draft,school_id:schoolId};\n      for(const key of ["id","created_at","updated_at","created_by","average_cost","accumulated_depreciation"])delete payload[key];\n      if("is_active" in payload)payload.is_active=payload.is_active===false||payload.is_active==="false"?false:true;
+      const payload={...defaults,...draft,school_id:schoolId};
+      for(const key of ["id","created_at","updated_at","created_by","average_cost","accumulated_depreciation"])delete payload[key];
+      if("is_active" in payload)payload.is_active=payload.is_active===false||payload.is_active==="false"?false:true;
       const result=editingId
         ? await db().from(table).update(payload).eq("school_id",schoolId).eq("id",editingId)
         : await db().from(table).insert(payload);
