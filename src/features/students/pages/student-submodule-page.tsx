@@ -33,7 +33,8 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
   const permissions = useSchoolPermissions(schoolId);
-  const canView = permissions.can(SCHOOL_PERMISSIONS.studentsView);
+  const canView = permissions.can(SCHOOL_PERMISSIONS.studentsView)
+    || (pageSlug === "diary" && permissions.can("students.diary.view"));
   const canCreate = permissions.can(SCHOOL_PERMISSIONS.studentsCreate) || permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const canUpdate = permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -73,7 +74,8 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     if (!schoolId || !canView) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
-      if (["prefects","diary","applications","sibling-verification","profile-update-requests","enrollment","reports","data-checks"].includes(pageSlug)) {
+      if (permissions.can(SCHOOL_PERMISSIONS.studentsView)
+        && ["prefects","diary","applications","sibling-verification","profile-update-requests","enrollment","reports","data-checks"].includes(pageSlug)) {
         const studentRows = await listSchoolStudents(schoolId);
         setStudents(studentRows);
       }
