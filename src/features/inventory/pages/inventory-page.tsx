@@ -93,7 +93,7 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
   const submit=async(event:FormEvent<HTMLFormElement>,table:string,defaults:Row={})=>{
     event.preventDefault();setSaving(true);setError("");setNotice("");
     try{
-      const payload={...defaults,...draft,school_id:schoolId};
+      const payload:Row={...defaults,...draft,school_id:schoolId};
       for(const key of ["id","created_at","updated_at","created_by","average_cost","accumulated_depreciation"])delete payload[key];
       if("is_active" in payload)payload.is_active=payload.is_active===false||payload.is_active==="false"?false:true;
       const result=editingId
@@ -125,7 +125,7 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
       const valid=lines.filter(l=>l.item_id&&Number(l.quantity)>0&&Number(l.unit_cost)>=0);
       if(valid.length===0)throw new Error("Add at least one valid purchase line.");
       if(new Set(valid.map(l=>l.item_id)).size!==valid.length)throw new Error("An item can appear only once in a purchase.");
-      const {data,error:e}=await db().rpc("create_purchase",{p_school_id:schoolId,p_purchase_no:draft.purchase_no,p_supplier_id:draft.supplier_id,p_purchase_date:draft.purchase_date||today(),p_expected_date:draft.expected_date||null,p_notes:draft.notes||null,p_lines:valid.map(l=>({item_id:l.item_id,quantity:Number(l.quantity),unit_cost:Number(l.unit_cost)}))});
+      const {error:e}=await db().rpc("create_purchase",{p_school_id:schoolId,p_purchase_no:draft.purchase_no,p_supplier_id:draft.supplier_id,p_purchase_date:draft.purchase_date||today(),p_expected_date:draft.expected_date||null,p_notes:draft.notes||null,p_lines:valid.map(l=>({item_id:l.item_id,quantity:Number(l.quantity),unit_cost:Number(l.unit_cost)}))});
       if(e)throw e;
       setDraft({});setLines([{item_id:"",quantity:"1",unit_cost:"0"}]);setNotice("Purchase created as draft.");await load();
     }catch(e){setError(e instanceof Error?e.message:"Unable to create purchase.");}
