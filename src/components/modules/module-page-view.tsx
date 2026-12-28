@@ -87,7 +87,7 @@ function getDisplayEntries(row: RowData) {
 }
 
 function formatFieldLabel(key: string) {
-  return key.replaceAll("_", " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+  return key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function getRecordHeading(entries: ReturnType<typeof getDisplayEntries>, fallback: string) {
