@@ -23,17 +23,29 @@ const moduleProgress: Record<string, {
     delivered: ["Applicant field validation and school/session integrity enforced in the database", "Default academic session applied to new applications; server-side admission-open check", "Assessment scheduling and score validation, including completed-score requirements", "Private PDF upload with school/paper object identity and publish-time verification", "Accepted applicant conversion creates the student, guardian link and academic enrollment in one transaction", "Server-allocated payment receipts plus permission-checked refund/void reason and reviewer audit"],
     next: "Complete admission reporting and exports, large-list pagination, applicant communications, and end-to-end school acceptance testing.",
   },
+  applications: {
+    progress: 90, status: "In progress", batch: 1,
+    summary: "The public application portal supports student, teacher, staff and alumni submissions, configurable forms, document uploads, applicant tracking and an admin review workflow. Approved alumni applications can create alumni records.",
+    delivered: ["Public school-slug application portal with per-application-type publish controls", "Configurable visual drag-and-drop form builder with server-side field validation", "Private document uploads with token validation, file-signature checks, size/type limits and signed admin downloads", "Application number plus email/phone tracking flow", "Admin submission review, status transitions, notes and applicant document access", "Notification queue with idempotency, dispatched through existing school email/SMS permissions and billing controls", "Approved alumni application integration with the alumni records register"],
+    next: "Complete real-provider delivery acceptance for each school, improve application reporting/exports and run end-to-end tests for all applicant types and reviewer roles.",
+  },
   students: {
-    progress: 62, status: "In progress", batch: 1,
-    summary: "Student records, ID/access cards and the dedicated student-service workspace are present. Several service areas still need complete domain workflows and acceptance testing.",
-    delivered: ["Student records and profile foundation", "ID/access card templates, issue, status management and print layout", "Attendance entry connected to school operations", "Atomic attendance batch validation and persistence", "Dedicated student submodule workspace and school-scoped data foundations"],
-    next: "Complete prefects, diary, applications, enrollment, sibling verification, profile requests, reports and data checks.",
+    progress: 82, status: "In progress", batch: 1,
+    summary: "Student records, ID/access cards, attendance and dedicated school-scoped service workspaces are implemented. Prefects, diary, student applications, enrollment, sibling verification, profile requests, reports and data checks now have purpose-built screens.",
+    delivered: ["Student records and profile management foundation", "ID/access card templates, issue/status management and print layout", "Attendance entry with atomic batch validation and persistence", "Prefect assignments with active status tracking", "Student and school-wide diary entries with visibility controls and pagination", "Student service applications and status management", "Enrollment records linked to academic session, class and section", "Sibling links with verification workflow", "HR-reviewed student profile update requests", "Student reports, data checks and configurable module settings"],
+    next: "Complete guardian/contact lifecycle management, richer student-facing and parent-facing self-service, data import validation and end-to-end acceptance testing across student/guardian/staff permissions.",
   },
   discipline: {
     progress: 65, status: "In progress", batch: 1,
     summary: "Core discipline workflows exist and are connected to school-scoped records.",
     delivered: ["Incident reports", "Weekly bag and uniform inspections", "Parent communication follow-up"],
     next: "Add student-profile integration, escalation rules, notifications, analytics and complete settings.",
+  },
+  "floor-operations": {
+    progress: 88, status: "In progress", batch: 4,
+    summary: "Floor Operations provides a school-scoped interactive building/floor map, room directory and maintenance controls, timetable-linked room allocation, live classroom status and utilization reports.",
+    delivered: ["Building and floor register with school-scoped relationships", "Interactive school map with selectable building, floor and room details", "Room directory with capacity and operational/maintenance/closed status", "Room allocation linked to real Academic class routines and teacher/subject data", "Database conflict prevention for overlapping room allocations", "Live operations view derived from the current Asia/Dhaka timetable slot", "Maintenance status controls and floor utilization reports", "Model High School demo infrastructure: 1 building, 3 floors and 18 rooms"],
+    next: "Complete end-to-end acceptance for timetable changes and room conflicts, add richer maintenance history and validate permissions with school operations staff.",
   },
   academic: {
     progress: 90, status: "In progress", batch: 2,
@@ -90,10 +102,10 @@ const moduleProgress: Record<string, {
     next: "Build item allocation, issue/return, recipient tracking, stock integration and distribution reports.",
   },
   alumni: {
-    progress: 15, status: "Foundation", batch: 5,
-    summary: "The module has a basic alumni records data connection, but alumni lifecycle workflows are not complete.",
-    delivered: ["Alumni records data foundation"],
-    next: "Build alumni applications, verification, searchable directory, engagement history and reports.",
+    progress: 85, status: "In progress", batch: 5,
+    summary: "Alumni now has a school-scoped searchable directory with opt-in public visibility, event management and public event registration. Approved public alumni applications can create alumni records.",
+    delivered: ["Alumni records linked to approved public alumni applications", "Admin directory with batch, graduation year, occupation, city and visibility controls", "Public directory exposes only profiles that opted in; private email/phone are not published", "Admin event creation, publishing and cancellation", "Public event pages with RSVP, capacity, deadline and duplicate-registration validation", "School-scoped RLS and dedicated alumni permissions"],
+    next: "Complete alumni data import/matching for historical graduates, richer reunion engagement and attendance tracking, and end-to-end privacy/RSVP acceptance testing.",
   },
   "admin-service": {
     progress: 95, status: "In progress", batch: 5,
@@ -128,10 +140,10 @@ const moduleProgress: Record<string, {
 };
 
 const batches = [
-  { id: 1, title: "Admission, Students & Discipline", note: "Admissions, student services and conduct workflows" },
+  { id: 1, title: "Admission, Applications, Students & Discipline", note: "Applicant intake, public applications, student services and conduct" },
   { id: 2, title: "Academic, Exam & Teaching", note: "Academic operations, assessment and teacher self-service" },
   { id: 3, title: "Accounts, HR & Inventory", note: "Finance, people operations and stock control" },
-  { id: 4, title: "Library, Transport & Distribution", note: "School facilities and physical resources" },
+  { id: 4, title: "Library, Transport, Distribution & Facilities", note: "School facilities and physical resources" },
   { id: 5, title: "Alumni, Admin, Resources & Communications", note: "Community, internal services and communication" },
   { id: 6, title: "ACL/System & Help/Support", note: "Platform administration and support operations" },
 ];
@@ -140,7 +152,7 @@ const pageAuditGroups = [
   {
     id: "table-crud",
     title: "Generic table CRUD — data connected, workflow UI incomplete",
-    count: 6,
+    count: 5,
     tone: "amber" as const,
     description: "These pages currently use the shared generic JSON record editor. They connect to a table, but do not yet provide purpose-built forms, business rules or complete end-to-end workflows.",
     recommendation: "Show a visible “Generic CRUD · Incomplete” label. Keep the data safe, then replace the JSON editor with domain-specific forms, validation, filters and workflow actions.",
@@ -148,13 +160,12 @@ const pageAuditGroups = [
       { name: "Library", pages: ["Catalogue", "Circulation"] },
       { name: "Transport", pages: ["Transport requests", "Passenger assignments"] },
       { name: "Material Distribution", pages: ["Distribution"] },
-      { name: "Alumni", pages: ["Records"] },
     ],
   },
   {
     id: "workspace-prototype",
     title: "Generic workspace / prototype — not a complete domain module",
-    count: 25,
+    count: 24,
     tone: "amber" as const,
     description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a record here does not mean its real domain workflow is complete.",
     recommendation: "Show a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they use their real domain tables, permissions, validation and workflow transitions.",
@@ -164,7 +175,6 @@ const pageAuditGroups = [
       { name: "Transport", pages: ["Fuel", "Maintenance", "Reports", "Settings"] },
       { name: "Communications", pages: ["Templates", "Newsletters", "Settings"] },
       { name: "Material Distribution", pages: ["Reports", "Settings"] },
-      { name: "Alumni", pages: ["Applications"] },
       { name: "Resources", pages: ["Documents", "Settings"] },
     ],
   },
@@ -172,11 +182,11 @@ const pageAuditGroups = [
 ];
 
 const recentDeliveries = [
-  { title: "Inventory module", detail: "Purpose-built catalogue, supplier, procurement, stock ledger, fixed-asset and depreciation workflows are in main; database controls and CI verified.", modules: "Inventory · 85%" },
-  { title: "Transactional and security hardening", detail: "Issues #19, #25–#29 and #31–#33 fixed and merged to main; CI passed (build, Vitest and ESLint).", modules: "Academic · Students · Exam · Accounts · Communications · ACL & System" },
-  { title: "Student service workspace", detail: "Student submodule workspaces and completion hardening are in main; remaining service workflows are still tracked separately.", modules: "Students" },
-  { title: "Admin Service", detail: "Core request, approval, collection, receipt, SLA and audit workflows are implemented; end-to-end school acceptance checks remain.", modules: "Admin Service · 95% estimated" },
-  { title: "Accounts accounting foundation", detail: "Double-entry ledger, fiscal-year controls, vouchers, bank reconciliation, automatic journal posting, approved fee concessions and atomic group invoices are implemented.", modules: "Accounts · 90% estimated" },
+  { title: "Public Applications & Alumni", detail: "Public applications, configurable forms, private document uploads, applicant tracking, review workflow, alumni directory/events and RSVP are merged. Notifications queue for authorized admin dispatch.", modules: "Applications · 90% | Alumni · 85%" },
+  { title: "Floor Operations", detail: "Interactive building/floor/room map, timetable-linked room allocation, live class view, maintenance and utilization reports. Model High School demo seed: 1 building, 3 floors, 18 rooms.", modules: "Floor Operations · 88%" },
+  { title: "Inventory module", detail: "Purpose-built catalogue, suppliers, purchasing/receiving, immutable stock ledger, fixed assets, depreciation and reports; tenant controls and CI verified.", modules: "Inventory · 85%" },
+  { title: "Student service workflows", detail: "Prefects, diary, student applications, enrollment, sibling verification, profile requests, reports and data checks now have dedicated school-scoped screens.", modules: "Students · 82%" },
+  { title: "HR & Admin Service", detail: "HR leave balances, approvals, payroll lifecycle and private documents; Admin Service approvals, staff assignment, collections, receipts, SLA alerts and audit history are implemented.", modules: "HR · 95% | Admin Service · 95%" },
 ];
 
 const modules = SCHOOL_MODULES.map((module) => ({
@@ -229,7 +239,7 @@ export default function DevelopmentPage() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">EduNex / Project tracking</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Development progress</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">A live project map of the 18 school modules, their current implementation depth and the next work to deliver.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">A live project map of the 20 school modules, their current implementation depth and the next work to deliver.</p>
         </div>
         <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
           <Activity className="size-4" /> Source audit · 28 Dec 2026
@@ -241,11 +251,11 @@ export default function DevelopmentPage() {
           <div className="flex items-center justify-between text-sm text-muted-foreground"><span>Overall progress</span><Target className="size-4" /></div>
           <p className="mt-3 text-3xl font-semibold tabular-nums">{overallProgress}%</p>
           <ProgressBar value={overallProgress} />
-          <p className="mt-2 text-xs text-muted-foreground">Estimated average across all 18 modules</p>
+          <p className="mt-2 text-xs text-muted-foreground">Estimated average across all 20 modules</p>
         </article>
         <article className="rounded-lg border bg-card p-4">
           <div className="flex items-center justify-between text-sm text-muted-foreground"><span>Active development</span><TrendingUp className="size-4" /></div>
-          <p className="mt-3 text-3xl font-semibold tabular-nums">{inProgressCount}<span className="ml-1 text-sm font-normal text-muted-foreground">/ 18</span></p>
+          <p className="mt-3 text-3xl font-semibold tabular-nums">{inProgressCount}<span className="ml-1 text-sm font-normal text-muted-foreground">/ 20</span></p>
           <p className="mt-2 text-xs text-muted-foreground">Modules with dedicated workflows in progress</p>
         </article>
         <article className="rounded-lg border bg-card p-4">
@@ -273,7 +283,7 @@ export default function DevelopmentPage() {
           </div>
         </article>
         <article className="rounded-lg border bg-card p-5">
-          <div className="flex items-center gap-2"><Target className="size-4 text-muted-foreground" /><div><h2 className="text-sm font-semibold">Status distribution</h2><p className="mt-1 text-xs text-muted-foreground">Where the 18 modules stand today.</p></div></div>
+          <div className="flex items-center gap-2"><Target className="size-4 text-muted-foreground" /><div><h2 className="text-sm font-semibold">Status distribution</h2><p className="mt-1 text-xs text-muted-foreground">Where all 20 modules stand today.</p></div></div>
           <div className="mt-5 space-y-5">
             {([
               { label: "In progress", count: inProgressCount, color: "bg-blue-500" },
@@ -282,7 +292,7 @@ export default function DevelopmentPage() {
             ]).map((item) => (
               <div key={item.label}>
                 <div className="mb-1.5 flex justify-between text-sm"><span>{item.label}</span><span className="font-medium tabular-nums">{item.count} / 18</span></div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className={item.color + " h-full rounded-full"} style={{ width: (item.count / 18 * 100) + "%" }} /></div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className={item.color + " h-full rounded-full"} style={{ width: (item.count / 20 * 100) + "%" }} /></div>
               </div>
             ))}
           </div>
@@ -294,7 +304,7 @@ export default function DevelopmentPage() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><h2 className="text-lg font-semibold">All 18 modules</h2><p className="mt-1 text-sm text-muted-foreground">Open a module to review delivered scope and remaining work.</p></div>
+          <div><h2 className="text-lg font-semibold">All 20 modules</h2><p className="mt-1 text-sm text-muted-foreground">Open a module to review delivered scope and remaining work.</p></div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <label className="relative min-w-0 flex-1 sm:w-64"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search modules..." className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></label>
             <select aria-label="Filter modules by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="All">All statuses</option><option value="In progress">In progress</option><option value="Foundation">Foundation</option><option value="Not started">Not started</option></select>
@@ -334,12 +344,12 @@ export default function DevelopmentPage() {
           <p className="mt-1 text-sm text-muted-foreground">The menu has pages that look complete but are still shared generic CRUD screens or prototype workspaces. These are separated here so progress is not overstated.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">6</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
-          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">25</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Generic table CRUD</p><p className="mt-2 text-2xl font-semibold tabular-nums">5</p><p className="mt-1 text-xs text-muted-foreground">Connected data, generic editor</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Prototype workspaces</p><p className="mt-2 text-2xl font-semibold tabular-nums">24</p><p className="mt-1 text-xs text-muted-foreground">Generic record/settings store</p></article>
           <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Dedicated Exam destinations</p><p className="mt-2 text-2xl font-semibold tabular-nums">9</p><p className="mt-1 text-xs text-muted-foreground">Core, reports, documents, checks and settings</p></article>
         </div>
         <div className="rounded-lg border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
-          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 31 pages still use generic CRUD/prototype implementations. They must not be counted as fully delivered domain workflows.
+          <strong className="text-foreground">Audit result:</strong> No configured page was found to hit the literal “Data connection pending” fallback in the current static route map. However, 29 pages still use generic CRUD/prototype implementations. They must not be counted as fully delivered domain workflows.
         </div>
         <div className="space-y-3">
           {pageAuditGroups.map((group) => (
@@ -367,7 +377,7 @@ export default function DevelopmentPage() {
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
-        <span>Progress values are manual estimates from the current main-branch source audit, not runtime telemetry. Generic CRUD and prototype pages are listed separately and are not counted as complete workflows.</span>
+        <span>Progress percentages are source-audit estimates based on implemented workflows, database enforcement, permissions and remaining acceptance work—not usage telemetry. Generic CRUD and prototype pages are listed separately and are not counted as complete domain workflows.</span>
         <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" />Last audited: 28 Dec 2026</span>
       </footer>
     </div>
