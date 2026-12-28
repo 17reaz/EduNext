@@ -1,9 +1,9 @@
 # Library Module Completion
 
-- **Status:** Awaiting approval
+- **Status:** Implemented and merged
 - **Owner:** EduNex maintainers
 - **Created:** 2026-12-28
-- **Related issue/PR:** TBD
+- **Related issue/PR:** [PR #324](https://github.com/17reaz/EduNext/pull/324)
 - **Target branch:** `main`
 - **Working branch:** `feat/complete-library-module`
 
@@ -111,9 +111,9 @@ Proposed forward-only migration (exact names/types verified during implementatio
 
 ## 10. Delivery record
 
-- **Implemented commit:** TBD
-- **PR:** TBD
+- **Implemented commit:** `fc9027b2f721d0ed9d1094643df766e74166dfbe`
+- **PR:** #324 — merged to `main` on 2026-12-28
 - **Migration:** TBD
-- **CI:** Not run
-- **Supabase deployment/application:** Not run
-- **Production deployment:** Not verified
+- **CI:** Pull-request CI passed — TypeScript production build, Vitest (7 tests), and ESLint
+- **Supabase deployment/application:** Not run; migrations are committed and require application to the target Supabase project
+- **Production deployment:** Vercel deployment blocked by provider build-rate limit (retry in 24 hours); production rollout not verified
