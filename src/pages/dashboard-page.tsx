@@ -120,7 +120,7 @@ export default function DashboardPage() {
   const operationsTab = modulePage?.module.slug === "students" && modulePage.page.slug === "take-attendance"
     ? "attendance"
     : modulePage?.module.slug === "accounts"
-      ? ({ overview: "accounts", "payment-collections": "payments", "expenses-disbursements": "expenses" } as const)[modulePage.page.slug as "overview" | "payment-collections" | "expenses-disbursements"]
+      ? ({ overview: "accounts", "fee-setup": "fees", invoices: "invoices", "payment-collections": "payments", "expenses-disbursements": "expenses" } as const)[modulePage.page.slug as "overview" | "fee-setup" | "invoices" | "payment-collections" | "expenses-disbursements"]
       : undefined;
   const [schools, setSchools] = useState<SchoolMembership[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
