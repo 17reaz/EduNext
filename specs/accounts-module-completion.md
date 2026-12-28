@@ -7,7 +7,7 @@ The Accounts module is built on the existing `finance` schema and remains school
 - Existing fee categories, class fee structures, student invoices, payments, payment allocations and expenses remain in place.
 - Double-entry accounting foundation: fiscal years, chart of accounts, journal headers/lines, bank accounts and statement lines.
 - Default 16-account school chart and current fiscal year; new schools receive defaults from a database trigger.
-- Draft voucher creation validates active same-school accounts, open fiscal period and equal debit/credit totals.
+- Multi-line draft voucher creation validates active same-school accounts, open fiscal period and equal debit/credit totals.
 - Voucher posting rechecks balance and period state. Posted headers/lines are immutable; corrections use a new voucher.
 - New invoices, completed payments and expenses create corresponding journal entries automatically.
 - Bank account setup masks account numbers and posts opening balances against Opening Balance Equity in the same transaction.
@@ -36,8 +36,8 @@ The Accounts module is built on the existing `finance` schema and remains school
 
 ## Remaining work
 
-- Multi-line voucher editor and voucher print layouts.
-- Bank statement CSV import and richer matching suggestions.
+- Voucher print layouts and bank statement CSV import.
+- Richer bank statement matching suggestions.
 - Supplier payable register and payment scheduling.
 - Journal integration for payroll and inventory depreciation.
 - Period-filtered statements, closing balances and retained-earnings roll-forward.
@@ -45,4 +45,4 @@ The Accounts module is built on the existing `finance` schema and remains school
 
 ## Verification
 
-Supabase migrations were applied to project `yabxfipentvmsrdjqbfg`. The database schema, RLS flags, default account provisioning and trigger/function presence were inspected. A successful latest TypeScript build, browser acceptance run and production deployment have not yet been verified.
+Supabase migrations were applied to project `yabxfipentvmsrdjqbfg`. The database schema, RLS flags, default account provisioning and trigger/function presence were inspected. The TypeScript build, Vitest and ESLint passed in GitHub Actions for the Accounts UI commit. Browser acceptance and production deployment have not yet been verified.
