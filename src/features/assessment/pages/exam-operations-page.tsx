@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase/client";
 type Remark = { id: string; exam_id: string; student_id: string; remark: string; is_published: boolean; created_at: string };
 type DocumentRecord = { id: string; exam_id: string | null; document_type: string; title: string; document_url: string; notes: string | null; created_at: string };
 type ResultRow = { student: ExamStudent; total: number; full: number; percent: number; grade: string; complete: boolean; passed: boolean; subjectMarks: Record<string, number | undefined> };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic assessment table helper.
 const db = (table: string) => (supabase as any).schema("assessment").from(table);
 const field = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const primary = "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50";
@@ -30,6 +31,7 @@ function useExamData(schoolId: string) {
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load examination data."); }
     finally { setLoading(false); }
   }, [schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- async data loader synchronizes school-scoped records.
   useEffect(() => { void load(); }, [load]);
   return { exams, classes, loading, error, load, setError };
 }
@@ -67,11 +69,11 @@ function RemarksPage({ schoolId }: { schoolId: string }) {
         db("exam_remarks").select("*").eq("school_id", schoolId).eq("exam_id", selectedExam.id).order("created_at"),
       ]);
       if (remarkRows.error) throw remarkRows.error;
-      if (subjectNameRows.error) throw subjectNameRows.error;
       setStudents(studentRows); setRemarks((remarkRows.data ?? []) as Remark[]);
       setDrafts(Object.fromEntries((remarkRows.data ?? []).map((x: Remark) => [x.student_id, x.remark])));
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load student remarks."); }
   }, [schoolId, selectedExam]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- async remarks loader synchronizes selected exam data.
   useEffect(() => { void loadRemarks(); }, [loadRemarks]);
   async function save(studentId: string) {
     const remark = (drafts[studentId] ?? "").trim();
@@ -102,6 +104,7 @@ function DocumentsPage({ schoolId }: { schoolId: string }) {
     if (queryError) throw queryError;
     setRows((data ?? []) as DocumentRecord[]);
   }, [schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- async document loader synchronizes persisted records.
   useEffect(() => { void loadRows().catch((e) => setError(e instanceof Error ? e.message : "Unable to load documents.")); }, [loadRows]);
   async function add(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -152,6 +155,7 @@ function ReportsPage({ schoolId }: { schoolId: string }) {
         listExamSubjects(schoolId, selected.id), listExamStudents(schoolId, selected),
         db("grade_scales").select("letter_grade,min_percentage,max_percentage,grade_point").eq("school_id", schoolId).order("sort_order"),
         db("exam_remarks").select("*").eq("school_id", schoolId).eq("exam_id", selected.id),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- cross-schema subject lookup.
         (supabase as any).schema("academics").from("subjects").select("id,name").eq("school_id", schoolId),
       ]);
       if (gradeRows.error) throw gradeRows.error;
@@ -170,9 +174,10 @@ function ReportsPage({ schoolId }: { schoolId: string }) {
         return { student, total, full, percent, grade, complete, passed, subjectMarks };
       }).sort((a, b) => Number(b.complete) - Number(a.complete) || b.percent - a.percent || String(a.student.roll_number ?? "").localeCompare(String(b.student.roll_number ?? ""), undefined, { numeric: true }));
       setSubjects(subjectRows); setSubjectNames(Object.fromEntries((subjectNameRows.data ?? []).map((x: { id: string; name: string }) => [x.id, x.name]))); setRemarks((remarkRows.data ?? []) as Remark[]); setResults(computed);
-    } catch (e) { throw e; }
+    }
     finally { setReportLoading(false); }
   }, [schoolId, selected]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- async report calculation updates loading/results state.
   useEffect(() => { void loadReport().catch(() => undefined); }, [loadReport]);
   const publishedRows = results.filter((x) => x.complete);
   const average = publishedRows.length ? publishedRows.reduce((sum, x) => sum + x.percent, 0) / publishedRows.length : 0;
@@ -207,9 +212,10 @@ function DataChecksPage({ schoolId }: { schoolId: string }) {
       }
       if (!exams.length) items.push({ title: "No examinations configured", detail: "Create an examination for an academic session and class.", severity: "warning" });
       setChecks(items);
-    } catch (e) { throw e; }
+    }
     finally { setBusy(false); }
   }, [schoolId, exams]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- async validation updates the check results.
   useEffect(() => { void runChecks().catch(() => undefined); }, [runChecks]);
   return <div className="space-y-5"><WorkspaceHeader title="Exam data checks" description="Detect missing exam subjects, enrollment gaps and incomplete marks before publication." onRefresh={() => { void load(); void runChecks(); }} busy={loading || busy} />{error && <Notice error={error} notice="" />}
     <section className="grid gap-3 sm:grid-cols-3"><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Checks run</p><p className="mt-2 text-2xl font-semibold">{checks.length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Warnings</p><p className="mt-2 text-2xl font-semibold">{checks.filter((x) => x.severity === "warning").length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Passed</p><p className="mt-2 text-2xl font-semibold">{checks.filter((x) => x.severity === "success").length}</p></article></section>
@@ -235,6 +241,7 @@ function SettingsWorkspace({ schoolId }: { schoolId: string }) {
     try { const rows = await listExams(schoolId); setExams(rows); const all = await Promise.all(rows.map((x) => listExamSubjects(schoolId, x.id))); setSubjects(all.flat()); }
     catch (e) { setError(e instanceof Error ? e.message : "Unable to load exam settings."); }
   }, [schoolId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- async settings loader synchronizes persisted configuration.
   useEffect(() => { void load(); }, [load]);
   return <div className="space-y-4"><WorkspaceHeader title="Exam settings" description="Configure school grading bands and exam timetable/invigilation." onRefresh={() => void load()} busy={false} />{error && <Notice error={error} notice="" />}<ExamConfigurationPanel schoolId={schoolId} exams={exams} examSubjects={subjects} /></div>;
 }
