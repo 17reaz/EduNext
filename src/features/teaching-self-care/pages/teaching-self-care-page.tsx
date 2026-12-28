@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import ModuleLoadingState from "@/components/modules/module-loading-state";
-import { CalendarDays, CheckCircle2, Clock3, Inbox, RefreshCw, Send, UserRound, Wallet, BookOpen, Pencil, Plus, Trash2, LogOut, Printer } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock3, Inbox, RefreshCw, Send, UserRound, Wallet, Pencil, Plus, Trash2, LogOut, Printer } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 
@@ -65,7 +65,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
       if (staffError) throw staffError;
       setStaff(ownStaff);
       if (!ownStaff) {
-        setProfile(null); setDirectory([]); setRoutines([]); setAssignments([]); setLessons([]);
+        setProfile(null); setDirectory([]); setRoutines([]); setAssignments([]); setLessons([]); setLeaveBalances([]);
         setAttendance([]); setLeaves([]); setPayroll([]); setInbox([]); setSent([]);
         return;
       }
