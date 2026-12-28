@@ -7,15 +7,16 @@
 - [ ] Feature
 - [ ] Bug fix
 - [ ] Hotfix
+- [ ] Release
 - [ ] Refactor
 - [ ] Documentation
 - [ ] Security
 
-## Branch target
+## Branch workflow
 
-- [ ] `develop` integration branch
-- [ ] `main` production branch
-- [ ] `release/*` or `hotfix/*` branch
+- Source branch: `feature/*`, `fix/*`, `hotfix/*`, or `release/*`
+- Target branch: `develop` (integration), `main` (production), or `release/*` / `hotfix/*`
+- [ ] Branch name follows `feature/*`, `fix/*`, `hotfix/*`, or `release/*`
 
 ## Checklist
 
