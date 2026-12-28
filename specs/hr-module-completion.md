@@ -1,13 +1,13 @@
 # HR Module Completion
 
-- **Status:** In progress (92% estimated)
+- **Status:** In progress (95% estimated)
 - **Target branch:** `main`
 - **Audit date:** 28 Dec 2026
 - **School scope:** Every operational record is scoped by `school_id`.
 
 ## Delivered
 
-- Employee profile workspace linked to `people.staff`.
+- Employee profile workspace linked to `people.staff`, including confirmation/contract dates, emergency contacts, address and bank details.
 - Employee attendance register with same-day employee/date upsert and check-in/check-out validation.
 - Leave applications and leave-type settings.
 - Annual leave balances initialized from the configured leave quota for active employees.
@@ -18,6 +18,7 @@
 - Payroll lifecycle: draft approval, salary-value guard after approval, period lock and payment posting through a permission-checked RPC.
 - Payslip print view with browser Print / Save as PDF.
 - Private employee document vault: PDF/JPG/PNG uploads up to 10 MB, metadata register and short-lived signed downloads.
+- Actionable HR data checks for missing profiles, expiring contracts/documents, missing attendance check-outs, draft payroll and pending leave.
 - Work schedules, employee schedule overrides, overview metrics, searchable lists and CSV exports.
 
 ## Database security and integrity
@@ -43,9 +44,9 @@
 ## Remaining before completion
 
 - Employee document delete/replace lifecycle and expiry reminders.
-- Onboarding checklist, contract/confirmation reminders, resignation and exit clearance.
+- Onboarding/exit checklist automation and automated reminders.
 - School-calendar-aware working-day leave calculations (current leave request duration is calendar-day based).
-- More detailed attendance rules and analytics: late thresholds, overtime, missing attendance and configurable holidays.
+- Configurable attendance thresholds, overtime and school-holiday-aware attendance/leave rules.
 - Expanded data checks, payroll reconciliation and end-to-end role-based browser acceptance tests.
 
 ## Verification
@@ -70,3 +71,6 @@
 - Private document vault migration: `2e4c34858b767d8771aa5d631b5e4cac3f891a2d`
 - Employee documents navigation and UI: `145fe869c7646190d77bb78d5c2e358c146fe0d4`
 - HR progress update: `878308056c744ff7eeb36a2a45b5efd11e1f8714`
+
+- HR actionable data checks and expanded employee profile fields: `3669708338f4cfa7d824326081242b461a0d6821` (latest page revision)
+- HR progress update: `c502961d951a9f8edbef39ff15697291171d2619`
