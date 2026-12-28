@@ -74,6 +74,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     } finally { setLoading(false); }
   }, [schoolId, pageSlug]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load starts asynchronous Supabase requests.
   useEffect(() => { void load(); }, [load]);
 
   const bookById = useMemo(() => new Map<string, Book>(books.map((book): [string, Book] => [book.id, book])), [books]);
