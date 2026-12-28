@@ -184,7 +184,7 @@ const pageAuditGroups = [
 const recentDeliveries = [
   { title: "Public Applications & Alumni", detail: "Public applications, configurable forms, private document uploads, applicant tracking, review workflow, alumni directory/events and RSVP are merged. Notifications queue for authorized admin dispatch.", modules: "Applications · 90% | Alumni · 85%" },
   { title: "Floor Operations", detail: "Interactive building/floor/room map, timetable-linked room allocation, live class view, maintenance and utilization reports. Model High School demo seed: 1 building, 3 floors, 18 rooms.", modules: "Floor Operations · 88%" },
-  { title: "Library module", detail: "Dedicated book catalogue and copy register, student-linked patrons, secure circulation RPCs, issue/return/renewal, overdue and reports/settings. NCTB remains independent. Forward-only migrations are committed but still require deployment and database acceptance tests.", modules: "Library · 82%" },
+  { title: "Library module", detail: "Dedicated book catalogue and copy register, student-linked patrons, secure circulation RPCs, issue/return/renewal, overdue and reports/settings. NCTB remains independent. Library migrations are applied to the connected Supabase project; school-role browser acceptance remains outstanding.", modules: "Library · 82%" },
   { title: "Inventory module", detail: "Purpose-built catalogue, suppliers, purchasing/receiving, immutable stock ledger, fixed assets, depreciation and reports; tenant controls and CI verified.", modules: "Inventory · 85%" },
   { title: "Student service workflows", detail: "Prefects, diary, student applications, enrollment, sibling verification, profile requests, reports and data checks now have dedicated school-scoped screens.", modules: "Students · 82%" },
   { title: "HR & Admin Service", detail: "HR leave balances, approvals, payroll lifecycle and private documents; Admin Service approvals, staff assignment, collections, receipts, SLA alerts and audit history are implemented.", modules: "HR · 95% | Admin Service · 95%" },
@@ -247,6 +247,33 @@ export default function DevelopmentPage() {
         </div>
       </header>
 
+      <section className="space-y-3" aria-labelledby="production-readiness-title">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="production-readiness-title" className="text-lg font-semibold">Production readiness gate</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Release status is based on verified CI, database controls and deployment evidence—not module progress percentages.</p>
+          </div>
+          <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">Release blocked · not production-ready</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">GitHub CI</p><p className="mt-2 text-lg font-semibold">Running</p><p className="mt-1 text-xs text-muted-foreground">Security hardening commit is undergoing build, Vitest and ESLint.</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Supabase migrations</p><p className="mt-2 text-lg font-semibold">Library + security applied</p><p className="mt-1 text-xs text-muted-foreground">RLS and direct loan-write restrictions verified in the connected project.</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Vercel production</p><p className="mt-2 text-lg font-semibold">Unverified</p><p className="mt-1 text-xs text-muted-foreground">GitHub deployment check is rate-limited; no linked Vercel project was returned by the connected account.</p></article>
+          <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Tenant/browser acceptance</p><p className="mt-2 text-lg font-semibold">Pending</p><p className="mt-1 text-xs text-muted-foreground">Separate school users and role-based end-to-end flows still require verification.</p></article>
+        </div>
+        <div className="rounded-lg border bg-muted/30 p-4">
+          <h3 className="text-sm font-semibold">Release blockers to close</h3>
+          <ul className="mt-2 space-y-1.5 pl-5 text-xs leading-5 text-muted-foreground">
+            <li className="list-disc">Replace the 19 prototype workspace pages with dedicated domain tables and lifecycle workflows; complete domain acceptance for the 3 generic table CRUD pages.</li>
+            <li className="list-disc">Run two-school tenant-isolation and role/permission browser tests, including direct RPC authorization checks.</li>
+            <li className="list-disc">Review remaining SECURITY DEFINER RPC grants and enable leaked-password protection in Supabase Auth.</li>
+            <li className="list-disc">Reconcile repository migration filenames with the connected database migration history before the next CLI migration push.</li>
+            <li className="list-disc">Restore Vercel deployment checks after the build-rate limit, verify the production domain and run post-deploy smoke tests.</li>
+            <li className="list-disc">Verify backup retention, off-site backup and a restore drill, plus production error monitoring and incident alerts.</li>
+          </ul>
+        </div>
+      </section>
+
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Project summary">
         <article className="rounded-lg border bg-card p-4">
           <div className="flex items-center justify-between text-sm text-muted-foreground"><span>Overall progress</span><Target className="size-4" /></div>
@@ -292,7 +319,7 @@ export default function DevelopmentPage() {
               { label: "Not started", count: notStartedCount, color: "bg-muted-foreground/50" },
             ]).map((item) => (
               <div key={item.label}>
-                <div className="mb-1.5 flex justify-between text-sm"><span>{item.label}</span><span className="font-medium tabular-nums">{item.count} / 18</span></div>
+                <div className="mb-1.5 flex justify-between text-sm"><span>{item.label}</span><span className="font-medium tabular-nums">{item.count} / 20</span></div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className={item.color + " h-full rounded-full"} style={{ width: (item.count / 20 * 100) + "%" }} /></div>
               </div>
             ))}
