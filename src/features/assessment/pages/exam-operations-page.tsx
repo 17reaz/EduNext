@@ -7,7 +7,6 @@ import { supabase } from "@/lib/supabase/client";
 
 type Remark = { id: string; exam_id: string; student_id: string; remark: string; is_published: boolean; created_at: string };
 type DocumentRecord = { id: string; exam_id: string | null; document_type: string; title: string; document_url: string; notes: string | null; created_at: string };
-type Grade = { letter_grade: string; min_percentage: number; max_percentage: number; grade_point: number };
 type ResultRow = { student: ExamStudent; total: number; full: number; percent: number; grade: string; complete: boolean; passed: boolean; subjectMarks: Record<string, number | undefined> };
 const db = (table: string) => (supabase as any).schema("assessment").from(table);
 const field = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
@@ -41,7 +40,7 @@ function WorkspaceHeader({ title, description, onRefresh, busy }: { title: strin
 
 function JuniorAssessmentsPage({ schoolId }: { schoolId: string }) {
   const { exams, classes, loading, error, load } = useExamData(schoolId);
-  const juniorClassIds = new Set(classes.filter((item) => Number(item.numeric_level) <= 5).map((item) => item.id));
+  const juniorClassIds = new Set(classes.filter((item) => item.numeric_level !== null && Number(item.numeric_level) > 0 && Number(item.numeric_level) <= 5).map((item) => item.id));
   const rows = exams.filter((exam) => exam.class_id && juniorClassIds.has(exam.class_id));
   return <div className="space-y-5"><WorkspaceHeader title="Junior assessments" description="Review examinations assigned to junior class levels (up to class 5)." onRefresh={() => void load()} busy={loading} />
     {error && <Notice error={error} notice="" />}
