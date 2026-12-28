@@ -102,8 +102,11 @@ export async function listBankAccounts(schoolId: string): Promise<BankAccount[]>
 }
 export async function createBankAccount(input: { schoolId: string; accountId: string; name: string; bankName: string; accountNumber: string; branchName: string; openingBalance: number }) {
   if (!input.accountId || !input.name.trim() || !Number.isFinite(input.openingBalance)) throw new Error("Choose a ledger account and enter valid bank account details.");
-  const masked = input.accountNumber.trim() ? "••••" + input.accountNumber.trim().slice(-4) : null;
-  const { error } = await db().from("bank_accounts").insert({ school_id: input.schoolId, account_id: input.accountId, name: input.name.trim(), bank_name: input.bankName.trim() || null, account_number_masked: masked, branch_name: input.branchName.trim() || null, opening_balance: input.openingBalance });
+  const { error } = await db().rpc("create_bank_account", {
+    p_school_id: input.schoolId, p_account_id: input.accountId, p_name: input.name.trim(),
+    p_bank_name: input.bankName.trim() || null, p_account_number: input.accountNumber.trim() || null,
+    p_branch_name: input.branchName.trim() || null, p_opening_balance: input.openingBalance,
+  });
   if (error) throw error;
 }
 export async function listBankStatementLines(schoolId: string): Promise<BankStatementLine[]> {
