@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CheckCircle2, GraduationCap, Search, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, GraduationCap, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 
 type AppType = "student" | "teacher" | "staff" | "alumni";
