@@ -17,11 +17,14 @@ The bucket accepts PDF, JPEG, PNG and WebP up to 10 MB per file. The bucket is p
 
 ## Email and SMS notifications
 
-The `application-notification-dispatch` Edge Function sends:
-- An application receipt to the applicant and the configured school notification contacts.
-- A review status update to the applicant when an authorized user changes the application status.
+Application submission and review changes create notification queue entries. Authorized school administrators send queued messages from the application review screen.
 
-Configure these Supabase Edge Function secrets:
+- Email delivery uses the existing `send-email` Edge Function, school email permission checks, Resend idempotency and the communications email log.
+- SMS delivery uses the existing `send-sms` Edge Function, Bangladesh phone validation, the school's SMS wallet reservation/ledger and reconciliation flow.
+- Delivery attempts are recorded in `public.application_notification_logs`. A `sent` status means the provider accepted the request, not that the recipient confirmed receipt.
+- Email and SMS permissions and available SMS credits are checked by the existing communication services. The application portal does not bypass school permissions, billing or SMS wallet balances.
+
+The existing communication services use these Supabase Edge Function secrets:
 
 | Secret | Used for |
 | --- | --- |
@@ -32,7 +35,7 @@ Configure these Supabase Edge Function secrets:
 
 The Supabase project URL, anon key and service-role key are supplied by the Edge Functions runtime. Never put provider secrets in Vite/browser environment variables.
 
-The school can set its notification email and phone in Applications → Portal settings. Delivery attempts are recorded in `public.application_notification_logs`. A `sent` status means the provider accepted the request, not that the recipient confirmed receipt. If a provider secret is missing, the attempt is recorded as `skipped`.
+The school can set its notification email and phone in Applications → Portal settings.
 
 ## Visual form builder
 
