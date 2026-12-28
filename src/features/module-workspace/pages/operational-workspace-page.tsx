@@ -24,7 +24,7 @@ const text = (key: string, label: string, required = false): Field => ({ key, la
 const date = (key: string, label: string, required = false): Field => ({ key, label, type: "date", required });
 const number = (key: string, label: string, required = false): Field => ({ key, label, type: "number", required });
 const email = (key: string, label: string, required = false): Field => ({ key, label, type: "email", required });
-const textarea = (key: string, label: string): Field => ({ key, label, type: "textarea" });
+const textarea = (key: string, label: string, required = false): Field => ({ key, label, type: "textarea", required });
 const select = (key: string, label: string, options: string[], required = false): Field => ({ key, label, type: "select", options, required });
 
 const definitions: Record<string, Record<string, PageDefinition>> = {
