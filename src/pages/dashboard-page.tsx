@@ -128,6 +128,7 @@ export default function DashboardPage() {
 
   const selectedSchool = schools.find((school) => school.school_id === selectedSchoolId);
   const access = useSchoolPermissions(selectedSchoolId);
+  const canUseSms = access.can("communications.sms.send" as never) || access.can("communications.delivery_logs.view" as never) || access.can("communications.manage.manage" as never);
   const visibleModules = getVisibleSchoolModules(SCHOOL_MODULES, access.permissions);
   const menuGroups: MenuGroup[] = [
     { items: [
@@ -141,7 +142,6 @@ export default function DashboardPage() {
     })) },
   ];
   const hasPageAccess = !modulePage || access.can(modulePage.page.permissionKey as never);
-  const canUseSms = access.can("communications.sms.send" as never) || access.can("communications.delivery_logs.view" as never) || access.can("communications.manage.manage" as never);
 
   useEffect(() => {
     let active = true;
