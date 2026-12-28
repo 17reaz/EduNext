@@ -158,8 +158,8 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
     } else {
       if (definition.audit) {
         const { data, error: queryError } = await supabase.schema("operations").from("module_workspace_events").select("*")
-          .eq("school_id", schoolId).eq("module_key", moduleKey).eq("page_key", pageKey)
-          .order("created_at", { ascending: false }).limit(200);
+          .eq("school_id", schoolId)
+          .order("created_at", { ascending: false }).limit(500);
         if (queryError) setError(queryError.message);
         else setRows((data ?? []) as unknown as WorkspaceRow[]);
       } else {
