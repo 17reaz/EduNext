@@ -151,14 +151,14 @@ const batches = [
 const pageAuditGroups = [
   {
     id: "table-crud",
-    title: "Generic table CRUD — data connected, workflow UI incomplete",
+    title: "Generic table CRUD — real tables and typed forms, business workflows incomplete",
     count: 3,
     tone: "amber" as const,
-    description: "These pages currently use the shared generic JSON record editor. They connect to a table, but do not yet provide purpose-built forms, business rules or complete end-to-end workflows.",
-    recommendation: "Show a visible “Generic CRUD · Incomplete” label. Keep the data safe, then replace the JSON editor with domain-specific forms, validation, filters and workflow actions.",
+    description: "These pages now use typed forms and school-scoped real tables. They still need complete domain lifecycle rules, relationship-aware reporting and end-to-end operational acceptance.",
+    recommendation: "Keep a visible “Generic CRUD · Incomplete” label. Complete domain-specific lifecycle actions, status transitions, relationship validation, audit evidence and operational reports before counting these as finished.",
     modules: [
       
-      { name: "Transport", pages: ["Transport requests", "Passenger assignments"] },
+      { name: "Transport", pages: ["Routes & Stops", "Fleet Vehicles"] },
       { name: "Material Distribution", pages: ["Distribution"] },
     ],
   },
@@ -167,8 +167,8 @@ const pageAuditGroups = [
     title: "Generic workspace / prototype — not a complete domain module",
     count: 19,
     tone: "amber" as const,
-    description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a record here does not mean its real domain workflow is complete.",
-    recommendation: "Show a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they use their real domain tables, permissions, validation and workflow transitions.",
+    description: "These pages use the shared module_workspace_records/settings store with generic fields. A page opening and saving a generic record here does not mean its real domain workflow is complete.",
+    recommendation: "Keep a “Prototype · Workflow pending” label in the page header and in this Development list. Do not count these as completed features until they have dedicated domain tables, permissions, validation and workflow transitions.",
     modules: [
       { name: "ACL & System", pages: ["Audit Trail", "Institutions", "Print template catalog", "Payment gateways", "Attendance connections", "Critical alerts", "Feature announcements", "Bank logs"] },
       
