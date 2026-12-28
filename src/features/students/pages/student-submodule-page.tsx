@@ -33,11 +33,18 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
   const permissions = useSchoolPermissions(schoolId);
-  const canView = permissions.can(SCHOOL_PERMISSIONS.studentsView);
+  const canViewStudents = permissions.can(SCHOOL_PERMISSIONS.studentsView);
+  const canViewDiary = permissions.permissions.some((permission) => [
+    "students.diary.view", "students.diary.student.view", "students.diary.parent.view",
+  ].includes(permission));
+  const canView = canViewStudents || (pageSlug === "diary" && canViewDiary);
   const canCreate = permissions.can(SCHOOL_PERMISSIONS.studentsCreate) || permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const canUpdate = permissions.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
+  const [diaryTotal, setDiaryTotal] = useState(0);
+  const [diaryHasMore, setDiaryHasMore] = useState(false);
+  const [loadingMoreDiary, setLoadingMoreDiary] = useState(false);
   const [sessions, setSessions] = useState<Choice[]>([]);
   const [classes, setClasses] = useState<Choice[]>([]);
   const [sections, setSections] = useState<(Choice & { class_id: string })[]>([]);
@@ -70,7 +77,8 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     if (!schoolId || !canView) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
-      if (["prefects","diary","applications","sibling-verification","profile-update-requests","enrollment","reports","data-checks"].includes(pageSlug)) {
+      if (canViewStudents
+        && ["prefects","diary","applications","sibling-verification","profile-update-requests","enrollment","reports","data-checks"].includes(pageSlug)) {
         const studentRows = await listSchoolStudents(schoolId);
         setStudents(studentRows);
       }
@@ -78,8 +86,14 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
         const { data, error } = await table("people","student_prefects").select("*").eq("school_id",schoolId).order("starts_on",{ascending:false});
         if (error) throw error; setRows((data ?? []) as Row[]);
       } else if (pageSlug === "diary") {
-        const { data, error } = await table("people","student_diary_entries").select("*").eq("school_id",schoolId).order("entry_date",{ascending:false}).limit(200);
-        if (error) throw error; setRows((data ?? []) as Row[]);
+        const { data, error, count } = await table("people","student_diary_entries")
+          .select("*", { count: "exact" }).eq("school_id",schoolId)
+          .order("entry_date",{ascending:false}).order("created_at",{ascending:false})
+          .range(0,49);
+        if (error) throw error;
+        const entries = (data ?? []) as Row[];
+        setRows(entries); setDiaryTotal(count ?? entries.length);
+        setDiaryHasMore((count ?? entries.length) > entries.length);
       } else if (pageSlug === "applications") {
         const { data, error } = await table("people","student_service_applications").select("*").eq("school_id",schoolId).order("submitted_at",{ascending:false});
         if (error) throw error; setRows((data ?? []) as Row[]);
@@ -123,9 +137,30 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load this student workspace.");
     } finally { setLoading(false); }
-  }, [schoolId, canView, pageSlug]);
+  }, [schoolId, canView, canViewStudents, pageSlug]);
 
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+
+  async function loadMoreDiary() {
+    if (pageSlug !== "diary" || !diaryHasMore || loadingMoreDiary) return;
+    setLoadingMoreDiary(true);
+    try {
+      const { data, error, count } = await table("people","student_diary_entries")
+        .select("*", { count: "exact" }).eq("school_id",schoolId)
+        .order("entry_date",{ascending:false}).order("created_at",{ascending:false})
+        .range(rows.length, rows.length + 49);
+      if (error) throw error;
+      const nextRows = (data ?? []) as Row[];
+      setRows((current) => [...current, ...nextRows]);
+      const loaded = rows.length + nextRows.length;
+      setDiaryTotal(count ?? loaded);
+      setDiaryHasMore((count ?? loaded) > loaded);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load older diary entries.");
+    } finally {
+      setLoadingMoreDiary(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>, success: string) {
     setSaving(true); setError(""); setNotice("");
@@ -145,8 +180,12 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
       }, "Prefect assignment saved.");
     } else if (pageSlug === "diary") {
       await run(async () => {
-        if (!draft.title?.trim() || !draft.content?.trim()) throw new Error("Diary title and entry are required.");
-        const { error } = await table("people","student_diary_entries").insert({ school_id:schoolId, student_id:draft.student_id || null, entry_date:draft.entry_date || today(), title:draft.title.trim(), content:draft.content.trim(), category:draft.category || "general", visibility:draft.visibility || "staff" });
+        const title = draft.title?.trim() ?? "";
+        const content = draft.content?.trim() ?? "";
+        if (!title || !content) throw new Error("Diary title and entry are required.");
+        if (title.length > 160) throw new Error("Diary title must be 160 characters or fewer.");
+        if (content.length > 10000) throw new Error("Diary entry must be 10,000 characters or fewer.");
+        const { error } = await table("people","student_diary_entries").insert({ school_id:schoolId, student_id:draft.student_id || null, entry_date:draft.entry_date || today(), title, content, category:draft.category || "general", visibility:draft.visibility || "staff" });
         if (error) throw error;
       }, "Diary entry published.");
     } else if (pageSlug === "applications") {
@@ -229,14 +268,15 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
       <RowsTable rows={filteredRows} columns={[["Student",r=>studentName(r.student_id)],["Role",r=>r.title],["Period",r=>r.starts_on+" → "+(r.ends_on || "Ongoing")],["Status",r=>r.status]]} onAction={r=>void changeStatus(r,"status","ended","Prefect appointment ended.")} actionLabel="End appointment" canUpdate={canUpdate} />
     </>}
     {pageSlug === "diary" && <>
-      <div className="grid gap-3 sm:grid-cols-3"><Stat title="Entries" value={rows.length} detail="Diary posts" /><Stat title="Student-specific" value={rows.filter(r=>r.student_id).length} detail="Linked to a student" /><Stat title="School-wide" value={rows.filter(r=>!r.student_id).length} detail="Visible to the school" /></div>
+      <div className="grid gap-3 sm:grid-cols-3"><Stat title="Entries" value={diaryTotal} detail="All diary posts in this school" /><Stat title="Student-specific" value={rows.filter(r=>r.student_id).length} detail="Linked to a student" /><Stat title="School-wide" value={rows.filter(r=>!r.student_id).length} detail="Visible to the school" /></div>
       {canCreate && <form onSubmit={e=>void submit(e)} className="space-y-3 rounded-lg border bg-card p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Field title="Student (optional)"><select className={field} value={draft.student_id ?? ""} onChange={e=>set("student_id",e.target.value)}><option value="">All students</option>{students.map(s=><option key={s.id} value={s.id}>{s.student_code} — {s.first_name}</option>)}</select></Field><Field title="Date"><input type="date" className={field} value={draft.entry_date ?? today()} onChange={e=>set("entry_date",e.target.value)} /></Field><Field title="Category"><select className={field} value={draft.category ?? "general"} onChange={e=>set("category",e.target.value)}><option value="general">General</option><option value="academic">Academic</option><option value="behaviour">Behaviour</option><option value="homework">Homework</option><option value="notice">Notice</option></select></Field><Field title="Visibility"><select className={field} value={draft.visibility ?? "staff"} onChange={e=>set("visibility",e.target.value)}><option value="staff">Staff only</option><option value="student">Student</option><option value="parent">Parent / Guardian</option></select></Field></div>
-        <Field title="Title"><input className={field} value={draft.title ?? ""} onChange={e=>set("title",e.target.value)} required placeholder="Diary title" /></Field>
-        <Field title="Entry"><textarea className="min-h-24 w-full rounded-md border bg-background p-3 text-sm" value={draft.content ?? ""} onChange={e=>set("content",e.target.value)} required placeholder="Write diary entry..." /></Field>
+        <Field title="Title"><input className={field} maxLength={160} value={draft.title ?? ""} onChange={e=>set("title",e.target.value)} required placeholder="Diary title (max 160 characters)" /></Field>
+        <Field title="Entry"><textarea className="min-h-24 w-full rounded-md border bg-background p-3 text-sm" maxLength={10000} value={draft.content ?? ""} onChange={e=>set("content",e.target.value)} required placeholder="Write diary entry (max 10,000 characters)..." /></Field>
         <button className={primary} disabled={saving}><Plus className="size-4" />Publish entry</button>
       </form>}
       <RowsTable rows={filteredRows} columns={[["Date",r=>r.entry_date],["Student",r=>r.student_id ? studentName(r.student_id) : "All students"],["Title",r=>r.title],["Category",r=>r.category],["Visibility",r=>r.visibility]]} onAction={r=>void deleteRow(r,"student_diary_entries")} actionLabel="Delete" canUpdate={canUpdate} />
+      {diaryHasMore && <div className="flex justify-center"><button type="button" className={secondary} onClick={() => void loadMoreDiary()} disabled={loadingMoreDiary}>{loadingMoreDiary ? "Loading older entries..." : "Load older entries"}</button></div>}
     </>}
     {pageSlug === "applications" && <>
       <div className="grid gap-3 sm:grid-cols-3"><Stat title="Applications" value={rows.length} detail="Student service requests" /><Stat title="Pending review" value={pending} detail="Awaiting decision" /><Stat title="Approved" value={rows.filter(r=>r.status==="approved").length} detail="Accepted requests" /></div>
@@ -292,14 +332,17 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     </>}
     {pageSlug === "settings" && <>
       <div className="rounded-lg border bg-card p-4"><div className="flex items-center gap-2"><Settings2 className="size-5" /><div><h3 className="font-semibold">Student module settings</h3><p className="text-xs text-muted-foreground">Configure school-level student workflow defaults.</p></div></div>
-        <form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();void run(async()=>{const {error}=await table("people","student_module_settings").upsert({school_id:schoolId,settings:{require_guardian: draft.require_guardian==="true",require_enrollment: draft.require_enrollment==="true",default_diary_visibility:draft.default_diary_visibility || "staff",student_code_prefix:draft.student_code_prefix || "STU",allow_sibling_self_link:draft.allow_sibling_self_link==="true"},updated_at:new Date().toISOString()},{onConflict:"school_id"});if(error)throw error;},"Student settings saved.");}}>
+        <form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();if(!canUpdate)return;void run(async()=>{const {error}=await table("people","student_module_settings").upsert({school_id:schoolId,settings:{require_guardian: draft.require_guardian==="true",require_enrollment: draft.require_enrollment==="true",default_diary_visibility:draft.default_diary_visibility || "staff",student_code_prefix:draft.student_code_prefix || "STU",allow_sibling_self_link:draft.allow_sibling_self_link==="true"},updated_at:new Date().toISOString()},{onConflict:"school_id"});if(error)throw error;},"Student settings saved.");}}>
+          {!canUpdate && <p className="text-xs text-muted-foreground">You have view-only access. Ask an administrator for student settings update permission.</p>}
+          <fieldset disabled={!canUpdate} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2"><Field title="Student ID prefix"><input className={field} value={draft.student_code_prefix ?? String(settings.student_code_prefix ?? "STU")} onChange={e=>set("student_code_prefix",e.target.value)} placeholder="STU" /></Field><Field title="Default diary visibility"><select className={field} value={draft.default_diary_visibility ?? String(settings.default_diary_visibility ?? "staff")} onChange={e=>set("default_diary_visibility",e.target.value)}><option value="staff">Staff only</option><option value="student">Student</option><option value="parent">Parent / Guardian</option></select></Field></div>
           {[
             ["require_guardian","Require guardian on student profile"],
             ["require_enrollment","Require active enrollment"],
             ["allow_sibling_self_link","Allow sibling links without staff review"],
           ].map(([key,text])=><label key={key} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={(draft[key] ?? String(settings[key] ?? false))==="true"} onChange={e=>set(key,String(e.target.checked))} />{text}</label>)}
-          <button className={primary} disabled={saving}><Check className="size-4" />Save settings</button>
+          <button className={primary} disabled={saving || !canUpdate}><Check className="size-4" />Save settings</button>
+          </fieldset>
         </form>
       </div>
     </>}

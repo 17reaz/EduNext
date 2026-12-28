@@ -6,6 +6,7 @@ type Service = {
   id: string; service_code: string; name: string; description: string | null;
   category: string; default_fee: number; requires_approval: boolean; estimated_days: number; is_active: boolean;
 };
+type CollectionRequestLabel = { id: string; request_no: string; title: string; requester_name: string | null; fee_amount: number };
 type ServiceRequest = {
   id: string; request_no: string; service_id: string | null; title: string; description: string | null;
   requester_name: string | null; requester_contact: string | null; requested_for: string;
@@ -46,6 +47,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   const access = useSchoolPermissions(schoolId);
   const [services, setServices] = useState<Service[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [collectionRequestLabels, setCollectionRequestLabels] = useState<CollectionRequestLabel[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [events, setEvents] = useState<RequestEvent[]>([]);
   const [staff, setStaff] = useState<StaffUser[]>([]);
@@ -77,6 +79,10 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     "admin-service.view", "admin-service.manage.manage",
     "admin-service.collections.view", "admin-service.settings.view",
   ].includes(key));
+  const canViewRequestDetails = permissionKeys.some((key) => [
+    "admin-service.service_requests.view", "admin-service.overview.view",
+    "admin-service.view", "admin-service.manage.manage",
+  ].includes(key));
   const canCreate = permissionKeys.some((key) => [
     "admin-service.create", "admin-service.create.create", "admin-service.manage.manage",
   ].includes(key));
@@ -89,20 +95,41 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     setError("");
     const { data: authData } = await supabase.auth.getUser();
     setCurrentUserId(authData.user?.id ?? null);
-    await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
-    const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult] = await Promise.all([
-      db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name"),
-      db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to,approver_id,approval_status,approved_by,approved_at,approval_note").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
+    if (canViewRequestDetails) await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
+    const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult, requestLabelResult] = await Promise.all([
+      (canViewRequestDetails || permissionKeys.includes("admin-service.settings.view"))
+        ? db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name")
+        : Promise.resolve({ data: [], error: null }),
+      canViewRequestDetails
+        ? db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to,approver_id,approval_status,approved_by,approved_at,approval_note").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500)
+        : Promise.resolve({ data: [], error: null }),
       db.from("collections").select("id,request_id,receipt_no,amount,payment_method,transaction_reference,status,collected_at,reversal_reason").eq("school_id", schoolId).order("collected_at", { ascending: false }).limit(500),
-      db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000),
-      db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle(),
-      supabase.rpc("get_admin_service_staff", { p_school_id: schoolId }),
-      db.from("sla_alerts").select("id,request_id,alert_type,due_date,acknowledged_at").eq("school_id", schoolId).is("acknowledged_at", null).order("due_date").limit(100),
+      canViewRequestDetails
+        ? db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000)
+        : Promise.resolve({ data: [], error: null }),
+      canViewRequestDetails || permissionKeys.includes("admin-service.settings.view")
+        ? db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      canViewRequestDetails
+        ? supabase.rpc("get_admin_service_staff", { p_school_id: schoolId })
+        : Promise.resolve({ data: [], error: null }),
+      canViewRequestDetails
+        ? db.from("sla_alerts").select("id,request_id,alert_type,due_date,acknowledged_at").eq("school_id", schoolId).is("acknowledged_at", null).order("due_date").limit(100)
+        : Promise.resolve({ data: [], error: null }),
+      !canViewRequestDetails && permissionKeys.includes("admin-service.collections.view") && pageSlug === "collections"
+        ? (supabase as unknown as {
+          rpc: (functionName: string, args: { p_school_id: string }) => Promise<{
+            data: CollectionRequestLabel[] | null;
+            error: { message: string } | null;
+          }>;
+        }).rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
+        : Promise.resolve({ data: [], error: null }),
     ]);
     const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult].find((result) => result.error);
     if (failed?.error) setError(failed.error.message);
     setServices((serviceResult.data ?? []) as Service[]);
     setRequests((requestResult.data ?? []) as ServiceRequest[]);
+    setCollectionRequestLabels((requestLabelResult.data ?? []) as CollectionRequestLabel[]);
     setCollections((collectionResult.data ?? []) as Collection[]);
     setEvents((eventResult.data ?? []) as RequestEvent[]);
     setStaff((staffResult.data ?? []) as StaffUser[]);
@@ -116,7 +143,9 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
 
   const serviceById = useMemo(() => new Map(services.map((service) => [service.id, service])), [services]);
-  const requestById = useMemo(() => new Map(requests.map((request) => [request.id, request])), [requests]);
+  const requestById = useMemo(() => new Map(
+    [...requests, ...collectionRequestLabels].map((request) => [request.id, request]),
+  ), [requests, collectionRequestLabels]);
   const filteredRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
     return requests.filter((request) => {
