@@ -210,7 +210,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     }
     setLookups(next);
     setLoading(false);
-  }, [resource, schoolId, access.loading, canView]);
+  }, [resource, schoolId, access.loading, canView, db]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs the asynchronous table request.
   useEffect(() => { void load(); }, [load]);
