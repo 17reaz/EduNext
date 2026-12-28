@@ -168,8 +168,8 @@ begin
     raise exception 'Guardians must be supplied as a list' using errcode = '22023';
   end if;
   select count(*) into v_primary_count
-  from jsonb_array_elements(p_guardians) g
-  where coalesce((g->>'is_primary')::boolean, false);
+  from jsonb_array_elements(p_guardians) as guardian_item(value)
+  where coalesce((value->>'is_primary')::boolean, false);
   if v_primary_count > 1 then
     raise exception 'Only one primary guardian is allowed per student' using errcode = '22023';
   end if;
@@ -300,8 +300,6 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_old_path text;
 begin
   if auth.uid() is null or not private.has_school_permission(p_school_id, 'students.update') then
     raise exception 'You do not have permission to update student photos' using errcode = '42501';
@@ -318,19 +316,13 @@ begin
     raise exception 'Uploaded student photo was not found or is not owned by the current user' using errcode = 'P0002';
   end if;
 
-  select photo_path into v_old_path
-  from people.students
+  perform 1 from people.students
   where school_id = p_school_id and id = p_student_id
   for update;
   if not found then raise exception 'Student not found' using errcode = 'P0002'; end if;
 
   update people.students set photo_path = p_photo_path
   where school_id = p_school_id and id = p_student_id;
-
-  if v_old_path is not null and v_old_path <> p_photo_path
-     and v_old_path like p_school_id::text || '/' || p_student_id::text || '/profile/%' then
--- The client removes the old object through the Storage API after this transaction.
-  end if;
 end;
 $$;
 revoke all on function public.set_school_student_photo(uuid,uuid,text) from public, anon;
