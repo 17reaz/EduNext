@@ -60,10 +60,10 @@ const moduleProgress: Record<string, {
     next: "Complete fee concessions, group invoices, vouchers, ledger/reconciliation, reports and accounting settings.",
   },
   hr: {
-    progress: 60, status: "In progress", batch: 3,
-    summary: "HR has a dedicated workspace and server-side review protection; deeper payroll and lifecycle coverage remains.",
-    delivered: ["Employee and HR workspace", "Attendance, leave/application and review flows", "Payroll, schedules and profile update foundations", "Server-side HR review RPC security"],
-    next: "Complete payroll calculations, payslips, leave balance rules, employee documents, reports and data checks.",
+    progress: 76, status: "In progress", batch: 3,
+    summary: "HR now has dedicated school-scoped screens for employee profiles, daily attendance, leave applications, payroll periods and salary entries, work schedules, schedule overrides, profile reviews, reports and settings. Payroll totals and request approvals are enforced server-side.",
+    delivered: ["Employee profile management linked to the school's staff directory", "Daily attendance capture with employee/date upsert and check-in/check-out validation", "Leave application submission with date-range and duration validation", "Leave type configuration with annual quota and paid/unpaid flags", "Audited approve/reject workflow for leave, profile-change and schedule-override requests", "Payroll period creation and employee salary entries with server-calculated net salary", "School work-schedule creation and employee schedule override requests", "HR overview metrics, searchable records and CSV exports", "Database constraints for payroll components, leave dates, schedule times and attendance checkout", "School-scoped RLS verified on all nine HR operational tables"],
+    next: "Complete leave-balance accrual and carry-forward rules, payroll period approval/locking and payment posting, payslip PDF generation, employee document storage, richer attendance analytics, actionable data checks and end-to-end role-based acceptance testing.",
   },
   inventory: {
     progress: 20, status: "Foundation", batch: 3,
