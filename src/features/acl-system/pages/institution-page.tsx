@@ -19,10 +19,12 @@ export default function InstitutionPage({ schoolId }: { schoolId: string }) {
   const load = useCallback(async () => {
     if (!schoolId || access.loading || !canView) { setLoading(false); return; }
     setLoading(true); setError("");
-    const { data, error: queryError } = await supabase.rpc("get_school_institution", { p_school_id: schoolId });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- institution RPC is introduced by the ACL migration.
+    const db = supabase as any;
+    const { data, error: queryError } = await db.rpc("get_school_institution", { p_school_id: schoolId });
     if (queryError) setError(queryError.message);
     else {
-      const row = ((data ?? []) as Institution[])[0] ?? null;
+      const row = ((data ?? []) as unknown as Institution[])[0] ?? null;
       setInstitution(row);
       if (row) setDraft({ name: row.name, email: row.email ?? "", phone: row.phone ?? "", address: row.address ?? "", logo_url: row.logo_url ?? "" });
     }
@@ -34,7 +36,9 @@ export default function InstitutionPage({ schoolId }: { schoolId: string }) {
 
   async function save(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
-    const { error: saveError } = await supabase.rpc("update_school_institution", {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- institution RPC is introduced by the ACL migration.
+    const db = supabase as any;
+    const { error: saveError } = await db.rpc("update_school_institution", {
       p_school_id: schoolId, p_name: draft.name.trim(), p_email: draft.email.trim() || null,
       p_phone: draft.phone.trim() || null, p_address: draft.address.trim() || null,
       p_logo_url: draft.logo_url.trim() || null,
