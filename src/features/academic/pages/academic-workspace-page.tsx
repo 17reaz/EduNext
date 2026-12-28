@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardList, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
@@ -80,6 +80,7 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
   const [staff,setStaff]=useState<Row[]>([]);
   const [frameworks,setFrameworks]=useState<Row[]>([]);
   const [values,setValues]=useState<Record<string,any>>({});
+  const [editingId,setEditingId]=useState<string|null>(null);
   const [fromSession,setFromSession]=useState("");
   const [toSession,setToSession]=useState("");
   const [loading,setLoading]=useState(true);
@@ -127,6 +128,12 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
     const options=field?.options?optionSets[field.options]:undefined;
     return options?.find(x=>x.value===String(value))?.label??(typeof value==="boolean"?(value?"Yes":"No"):value??"—");
   };
+  const beginEdit=(row:Row)=>{
+    const draft:Record<string,any>={};
+    for(const field of config?.fields??[])draft[field.key]=row[field.key]??(field.type==="checkbox"?false:"");
+    setValues(draft);setEditingId(row.id);setError("");setNotice("");
+  };
+  const resetEditor=()=>{setValues({});setEditingId(null);};
   const handleCreate=async(event:FormEvent)=>{
     event.preventDefault();if(!config?.table)return;
     setSaving(true);setError("");setNotice("");
@@ -139,9 +146,19 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
       }
       if(config.table==="class_routines"&&payload.ends_at<=payload.starts_at)throw new Error("End time must be after start time.");
       if(config.table==="substitutions"&&payload.absent_staff_id===payload.substitute_staff_id)throw new Error("Choose a different substitute teacher.");
-      const {error:insertError}=await table(config.table).insert(payload);
-      if(insertError)throw insertError;
-      setValues({});setNotice("Academic record created successfully.");await load();
+      if(payload.section_id&&!sections.some(section=>section.id===payload.section_id&&section.class_id===payload.class_id))throw new Error("The selected section does not belong to the selected class.");
+      if(payload.subject_id&&!subjects.some(subject=>subject.id===payload.subject_id))throw new Error("Choose a valid subject.");
+      if(payload.staff_id&&!staff.some(person=>person.id===payload.staff_id))throw new Error("Choose an active teacher.");
+      if(config.table==="teacher_assignments"&&rows.some(row=>row.id!==editingId&&row.session_id===payload.session_id&&row.staff_id===payload.staff_id&&row.class_id===payload.class_id&&row.section_id===payload.section_id&&row.subject_id===payload.subject_id))throw new Error("This teacher assignment already exists.");
+      if(config.table==="class_routines"){
+        const conflicts=rows.filter(row=>row.id!==editingId&&Number(row.weekday)===Number(payload.weekday)&&Number(row.period_no)===Number(payload.period_no));
+        if(conflicts.some(row=>row.class_id===payload.class_id&&(!row.section_id||!payload.section_id||row.section_id===payload.section_id)))throw new Error("This class or section already has a routine in the selected period.");
+        if(payload.staff_id&&conflicts.some(row=>row.staff_id===payload.staff_id))throw new Error("This teacher already has a routine in the selected period.");
+      }
+      const query=editingId?table(config.table).update(payload).eq("school_id",schoolId).eq("id",editingId):table(config.table).insert(payload);
+      const {error:saveError}=await query;
+      if(saveError)throw saveError;
+      resetEditor();setNotice(editingId?"Academic record updated successfully.":"Academic record created successfully.");await load();
     }catch(e){setError(e instanceof Error?e.message:"Unable to save this record.");}
     finally{setSaving(false);}
   };
@@ -184,9 +201,9 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
     :pageSlug==="settings"?<section className="max-w-3xl rounded-lg border bg-card p-5"><h3 className="font-semibold">Academic defaults</h3><dl className="mt-4 grid gap-4 sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Active session</dt><dd className="mt-1 text-sm font-medium">{sessions.find(x=>x.is_active)?.name??"Not configured"}</dd></div><div><dt className="text-xs text-muted-foreground">School timezone</dt><dd className="mt-1 text-sm font-medium">Asia/Dhaka</dd></div><div><dt className="text-xs text-muted-foreground">Academic records</dt><dd className="mt-1 text-sm font-medium">{summary}</dd></div><div><dt className="text-xs text-muted-foreground">Data isolation</dt><dd className="mt-1 text-sm font-medium">School-scoped RLS</dd></div></dl></section>
     :<div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <section className="overflow-hidden rounded-lg border bg-card"><div className="border-b p-4"><div className="flex items-center justify-between"><div><h3 className="font-semibold">{config?.title}</h3><p className="mt-1 text-xs text-muted-foreground">{summary} records</p></div><span className="rounded-md bg-muted px-2 py-1 text-xs">School data</span></div></div>
-        {loading?<p className="p-8 text-center text-sm text-muted-foreground">Loading records...</p>:rows.length===0?<div className="p-10 text-center"><ClipboardList className="mx-auto size-8 text-muted-foreground"/><p className="mt-3 text-sm font-medium">No records yet</p><p className="mt-1 text-xs text-muted-foreground">Add the first record using the form.</p></div>:<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{(config?.columns??[]).map(k=><th key={k} className="whitespace-nowrap px-3 py-3">{config?.fields?.find(f=>f.key===k)?.label??k.replaceAll("_"," ")}</th>)}<th className="px-3 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{rows.map(row=><tr key={row.id}>{(config?.columns??[]).map(k=><td key={k} className="max-w-48 truncate whitespace-nowrap px-3 py-3">{renderValue(k,row[k])}</td>)}<td className="px-3 py-2 text-right"><button type="button" onClick={()=>void handleDelete(row.id)} disabled={saving} aria-label="Delete record" className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4"/></button></td></tr>)}</tbody></table></div>}
+        {loading?<p className="p-8 text-center text-sm text-muted-foreground">Loading records...</p>:rows.length===0?<div className="p-10 text-center"><ClipboardList className="mx-auto size-8 text-muted-foreground"/><p className="mt-3 text-sm font-medium">No records yet</p><p className="mt-1 text-xs text-muted-foreground">Add the first record using the form.</p></div>:<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{(config?.columns??[]).map(k=><th key={k} className="whitespace-nowrap px-3 py-3">{config?.fields?.find(f=>f.key===k)?.label??k.replaceAll("_"," ")}</th>)}<th className="px-3 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{rows.map(row=><tr key={row.id}>{(config?.columns??[]).map(k=><td key={k} className="max-w-48 truncate whitespace-nowrap px-3 py-3">{renderValue(k,row[k])}</td>)}<td className="px-3 py-2 text-right"><div className="inline-flex gap-1"><button type="button" onClick={()=>beginEdit(row)} disabled={saving} aria-label="Edit record" className="rounded-md p-2 text-muted-foreground hover:bg-muted"><Pencil className="size-4"/></button><button type="button" onClick={()=>void handleDelete(row.id)} disabled={saving} aria-label="Delete record" className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4"/></button></div></td></tr>)}</tbody></table></div>}
       </section>
-      <section className="rounded-lg border bg-card p-4"><div className="flex items-center gap-2"><Plus className="size-4"/><h3 className="font-semibold">Add {config?.title.toLowerCase()}</h3></div><form onSubmit={handleCreate} className="mt-4 space-y-3">{(config?.fields??[]).map(field=><label key={field.key} className="block text-xs font-medium text-muted-foreground">{field.label}{field.type==="checkbox"?<input type="checkbox" checked={Boolean(values[field.key])} onChange={e=>setValues(v=>({...v,[field.key]:e.target.checked}))} className="ml-2 align-middle"/>:field.type==="textarea"?<textarea required={field.required} value={values[field.key]??""} onChange={e=>setValues(v=>({...v,[field.key]:e.target.value}))} rows={3} className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground"/>:field.type==="select"?<select required={field.required} value={values[field.key]??""} onChange={e=>setValues(v=>({...v,[field.key]:e.target.value}))} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"><option value="">Select {field.label.toLowerCase()}</option>{(optionSets[field.options??""]??[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>:<input required={field.required} type={field.type??"text"} value={values[field.key]??""} onChange={e=>setValues(v=>({...v,[field.key]:e.target.value}))} placeholder={field.placeholder} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"/>}</label>)}<button type="submit" disabled={saving||loading} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving?"Saving...": "Save record"}</button></form></section>
+      <section className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2">{editingId?<Pencil className="size-4"/>:<Plus className="size-4"/>}<h3 className="font-semibold">{editingId?"Edit":"Add"} {config?.title.toLowerCase()}</h3></div>{editingId&&<button type="button" onClick={resetEditor} aria-label="Cancel edit" className="rounded-md border p-2 hover:bg-muted"><X className="size-4"/></button>}</div><form onSubmit={handleCreate} className="mt-4 space-y-3">{(config?.fields??[]).map(field=><label key={field.key} className="block text-xs font-medium text-muted-foreground">{field.label}{field.type==="checkbox"?<input type="checkbox" checked={Boolean(values[field.key])} onChange={e=>setValues(v=>({...v,[field.key]:e.target.checked}))} className="ml-2 align-middle"/>:field.type==="textarea"?<textarea required={field.required} value={values[field.key]??""} onChange={e=>setValues(v=>({...v,[field.key]:e.target.value}))} rows={3} className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground"/>:field.type==="select"?<select required={field.required} value={values[field.key]??""} onChange={e=>setValues(v=>({...v,[field.key]:e.target.value}))} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"><option value="">Select {field.label.toLowerCase()}</option>{(field.options==="sections"?(optionSets.sections??[]).filter(option=>sections.some(section=>section.id===option.value&&section.class_id===values.class_id)):(optionSets[field.options??""]??[])).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>:<input required={field.required} type={field.type??"text"} value={values[field.key]??""} onChange={e=>setValues(v=>({...v,[field.key]:e.target.value}))} placeholder={field.placeholder} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"/>}</label>)}<button type="submit" disabled={saving||loading} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving?"Saving...": editingId?"Save changes":"Save record"}</button></form></section>
     </div>}
   </div>;
 }
