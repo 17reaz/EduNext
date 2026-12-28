@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { BookOpen, CalendarDays, Layers3, Plus, RefreshCw, Trash2, Users } from "lucide-react";
+import { BookOpen, CalendarDays, Layers3, Pencil, Plus, RefreshCw, Trash2, Users, X } from "lucide-react";
 import {
   assignSubjectToClass, createAcademicClass, createAcademicSection, createAcademicSession, createAcademicSubject,
   createStudentEnrollment, deleteAcademicRecord, listAcademicClasses, listAcademicSections, listAcademicSessions,
   listAcademicSubjects, listClassSubjects, listStudentEnrollments, listStudentOptions, removeSubjectFromClass,
-  setActiveAcademicSession, type AcademicClass, type AcademicSection, type AcademicSession, type AcademicSubject,
+  setActiveAcademicSession, updateAcademicRecord, type AcademicClass, type AcademicSection, type AcademicSession, type AcademicSubject,
   type ClassSubject, type StudentEnrollment, type StudentOption,
 } from "@/features/academic/api/academic-api";
 
@@ -26,6 +26,7 @@ export default function AcademicCorePage({ schoolId }: { schoolId: string }) {
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
   const [name, setName] = useState(""); const [code, setCode] = useState(""); const [level, setLevel] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [startDate, setStartDate] = useState(""); const [endDate, setEndDate] = useState("");
   const [classId, setClassId] = useState(""); const [subjectId, setSubjectId] = useState("");
   const [studentId, setStudentId] = useState(""); const [sessionId, setSessionId] = useState(""); const [sectionId, setSectionId] = useState(""); const [rollNumber, setRollNumber] = useState("");
@@ -64,7 +65,15 @@ export default function AcademicCorePage({ schoolId }: { schoolId: string }) {
   const studentNames = useMemo(() => new Map(students.map((row) => [row.id, [row.first_name, row.last_name].filter(Boolean).join(" ")])), [students]);
   const count = { sessions: sessions.length, classes: classes.length, sections: sections.length, subjects: subjects.length, "class-subjects": classSubjects.length, enrollments: enrollments.length }[activeTab];
 
-  function resetForm() { setName(""); setCode(""); setLevel(""); setStartDate(""); setEndDate(""); setRollNumber(""); }
+  function resetForm() { setName(""); setCode(""); setLevel(""); setStartDate(""); setEndDate(""); setRollNumber(""); setEditingId(null); }
+  function beginEdit(tab: "sessions" | "classes" | "sections" | "subjects", row: AcademicSession | AcademicClass | AcademicSection | AcademicSubject) {
+    setEditingId(row.id); setError(""); setNotice("");
+    setName(row.name);
+    if (tab === "sessions") { const item = row as AcademicSession; setStartDate(item.start_date); setEndDate(item.end_date); }
+    if (tab === "classes") setLevel(String((row as AcademicClass).numeric_level ?? ""));
+    if (tab === "sections") { setClassId((row as AcademicSection).class_id); }
+    if (tab === "subjects") setCode((row as AcademicSubject).code ?? "");
+  }
   async function runAction(action: () => Promise<void>, successMessage: string) {
     setSaving(true); setError(""); setNotice("");
     try { await action(); setNotice(successMessage); await load(); }
@@ -86,13 +95,24 @@ export default function AcademicCorePage({ schoolId }: { schoolId: string }) {
     await runAction(async () => {
       if (activeTab === "sessions") {
         if (!startDate || !endDate || endDate < startDate) throw new Error("Choose a valid session date range.");
-        await createAcademicSession(schoolId, { name: name.trim(), start_date: startDate, end_date: endDate });
-      } else if (activeTab === "classes") await createAcademicClass(schoolId, { name: name.trim(), numeric_level: level ? Number(level) : null });
-      else if (activeTab === "sections") {
+        const values = { name: name.trim(), start_date: startDate, end_date: endDate };
+        if (editingId) await updateAcademicRecord("academic_sessions", schoolId, editingId, values);
+        else await createAcademicSession(schoolId, values);
+      } else if (activeTab === "classes") {
+        const values = { name: name.trim(), numeric_level: level ? Number(level) : null };
+        if (editingId) await updateAcademicRecord("classes", schoolId, editingId, values);
+        else await createAcademicClass(schoolId, values);
+      } else if (activeTab === "sections") {
         if (!classId) throw new Error("Create a class before adding a section.");
-        await createAcademicSection(schoolId, { class_id: classId, name: name.trim() });
-      } else await createAcademicSubject(schoolId, { name: name.trim(), code: code.trim() || null });
-    }, "Academic record created successfully.");
+        const values = { class_id: classId, name: name.trim() };
+        if (editingId) await updateAcademicRecord("sections", schoolId, editingId, values);
+        else await createAcademicSection(schoolId, values);
+      } else {
+        const values = { name: name.trim(), code: code.trim() || null };
+        if (editingId) await updateAcademicRecord("subjects", schoolId, editingId, values);
+        else await createAcademicSubject(schoolId, values);
+      }
+    }, editingId ? "Academic record updated successfully." : "Academic record created successfully.");
     resetForm();
   }
   async function handleDelete(tab: "sessions" | "classes" | "sections" | "subjects", id: string) {
@@ -114,10 +134,10 @@ export default function AcademicCorePage({ schoolId }: { schoolId: string }) {
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
       <section className="overflow-hidden rounded-lg border bg-card"><div className="border-b p-4"><h3 className="font-semibold">{tabs.find((tab) => tab.id === activeTab)?.label}</h3><p className="mt-1 text-xs text-muted-foreground">{count} records</p></div>
         {loading ? <p className="p-8 text-center text-sm text-muted-foreground">Loading academic records...</p> : <div className="overflow-x-auto">
-          {activeTab === "sessions" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Session</th><th className="px-4 py-3">Date range</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y">{sessions.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{row.start_date} – {row.end_date}</td><td className="px-4 py-3">{row.is_active ? "Active" : "Inactive"}</td><td className="px-4 py-3 text-right"><button type="button" disabled={saving || !!row.is_active} onClick={() => void handleActivate(row)} className="mr-2 rounded-md border px-2 py-1 text-xs disabled:opacity-50">{row.is_active ? "Current" : "Set active"}</button><button type="button" aria-label={`Delete ${row.name}`} onClick={() => void handleDelete("sessions",row.id)} className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
-          {activeTab === "classes" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Class</th><th className="px-4 py-3">Level</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{classes.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{row.numeric_level ?? "—"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => void handleDelete("classes",row.id)} aria-label={`Delete ${row.name}`} className="rounded-md p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
-          {activeTab === "sections" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Section</th><th className="px-4 py-3">Class</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{sections.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{classes.find((item) => item.id === row.class_id)?.name ?? "Unknown"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => void handleDelete("sections",row.id)} aria-label={`Delete ${row.name}`} className="rounded-md p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
-          {activeTab === "subjects" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Subject</th><th className="px-4 py-3">Code</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{subjects.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{row.code || "—"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => void handleDelete("subjects",row.id)} aria-label={`Delete ${row.name}`} className="rounded-md p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
+          {activeTab === "sessions" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Session</th><th className="px-4 py-3">Date range</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y">{sessions.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{row.start_date} – {row.end_date}</td><td className="px-4 py-3">{row.is_active ? "Active" : "Inactive"}</td><td className="px-4 py-3 text-right"><button type="button" disabled={saving || !!row.is_active} onClick={() => void handleActivate(row)} className="mr-2 rounded-md border px-2 py-1 text-xs disabled:opacity-50">{row.is_active ? "Current" : "Set active"}</button><button type="button" aria-label={`Edit ${row.name}`} onClick={() => beginEdit("sessions",row)} className="mr-1 rounded-md p-2 text-muted-foreground hover:bg-muted"><Pencil className="size-4" /></button><button type="button" aria-label={`Delete ${row.name}`} onClick={() => void handleDelete("sessions",row.id)} className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
+          {activeTab === "classes" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Class</th><th className="px-4 py-3">Level</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{classes.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{row.numeric_level ?? "—"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => beginEdit("classes",row)} aria-label={`Edit ${row.name}`} className="mr-1 rounded-md p-2 text-muted-foreground hover:bg-muted"><Pencil className="size-4" /></button><button type="button" onClick={() => void handleDelete("classes",row.id)} aria-label={`Delete ${row.name}`} className="rounded-md p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
+          {activeTab === "sections" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Section</th><th className="px-4 py-3">Class</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{sections.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{classes.find((item) => item.id === row.class_id)?.name ?? "Unknown"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => beginEdit("sections",row)} aria-label={`Edit ${row.name}`} className="mr-1 rounded-md p-2 text-muted-foreground hover:bg-muted"><Pencil className="size-4" /></button><button type="button" onClick={() => void handleDelete("sections",row.id)} aria-label={`Delete ${row.name}`} className="rounded-md p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
+          {activeTab === "subjects" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Subject</th><th className="px-4 py-3">Code</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{subjects.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3">{row.code || "—"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => beginEdit("subjects",row)} aria-label={`Edit ${row.name}`} className="mr-1 rounded-md p-2 text-muted-foreground hover:bg-muted"><Pencil className="size-4" /></button><button type="button" onClick={() => void handleDelete("subjects",row.id)} aria-label={`Delete ${row.name}`} className="rounded-md p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
           {activeTab === "class-subjects" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Class</th><th className="px-4 py-3">Subject</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y">{classSubjects.map((row) => <tr key={row.class_id + row.subject_id}><td className="px-4 py-3">{classes.find((item) => item.id === row.class_id)?.name ?? "Unknown"}</td><td className="px-4 py-3">{subjects.find((item) => item.id === row.subject_id)?.name ?? "Unknown"}</td><td className="px-4 py-3 text-right"><button type="button" aria-label="Remove subject from class" onClick={() => { if (window.confirm("Remove this subject from the class?")) void runAction(() => removeSubjectFromClass(schoolId,row.class_id,row.subject_id), "Class subject removed."); }} className="rounded-md p-2 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button></td></tr>)}</tbody></table>}
           {activeTab === "enrollments" && <table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Session</th><th className="px-4 py-3">Class / Section</th><th className="px-4 py-3">Roll</th><th className="px-4 py-3">Status</th></tr></thead><tbody className="divide-y">{enrollments.map((row) => <tr key={row.id}><td className="px-4 py-3 font-medium">{studentNames.get(row.student_id) ?? "Unknown student"}</td><td className="px-4 py-3">{sessions.find((item) => item.id === row.session_id)?.name ?? "Unknown"}</td><td className="px-4 py-3">{classes.find((item) => item.id === row.class_id)?.name ?? "Unknown"} / {sections.find((item) => item.id === row.section_id)?.name ?? "Unknown"}</td><td className="px-4 py-3">{row.roll_number || "—"}</td><td className="px-4 py-3">{row.enrollment_status || "—"}</td></tr>)}</tbody></table>}
           {count === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No records yet. Add the first {singularLabels[activeTab]}.</p>}
