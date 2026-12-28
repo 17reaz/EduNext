@@ -4,7 +4,7 @@ import ExamConfigurationPanel from "@/features/assessment/pages/exam-configurati
 import { supabase } from "@/lib/supabase/client";
 import { AlertCircle, CheckCircle2, ClipboardCheck, Plus, RefreshCw, Save, Trophy } from "lucide-react";
 import { listAcademicClasses, listAcademicSections, listAcademicSessions, listAcademicSubjects, type AcademicClass, type AcademicSection, type AcademicSession, type AcademicSubject } from "@/features/academic/api/academic-api";
-import { addExamSubject, createExam, listExamMarks, listExamStudents, listExamSubjects, listExams, publishExamResult, saveExamMark, type Exam, type ExamMark, type ExamStudent, type ExamSubject } from "@/features/assessment/api/assessment-api";
+import { addExamSubject, createExam, listExamMarks, listExamStudents, listExamSubjects, listExams, publishExamResult, saveExamMarksBatch, type Exam, type ExamMark, type ExamStudent, type ExamSubject } from "@/features/assessment/api/assessment-api";
 
 const fieldClass = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const buttonClass = "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50";
@@ -111,14 +111,18 @@ export default function AssessmentPage({ schoolId }: { schoolId: string }) {
   async function handleSaveMarks() {
     if (!selectedExam || selectedExam.status === "published" || !activeSubject) return;
     await runAction(async () => {
+      const records: { student_id: string; obtained_marks: number }[] = [];
       for (const student of students) {
         const key = activeSubject.id + ":" + student.id;
         const raw = markDrafts[key];
         if (raw === undefined || raw.trim() === "") continue;
         const value = Number(raw);
-        if (!Number.isFinite(value) || value < 0 || value > Number(activeSubject.total_marks)) throw new Error("Marks must be between 0 and " + activeSubject.total_marks + ".");
-        await saveExamMark({ school_id: schoolId, exam_subject_id: activeSubject.id, student_id: student.id, obtained_marks: value });
+        if (!Number.isFinite(value) || value < 0 || value > Number(activeSubject.total_marks)) {
+          throw new Error("Marks must be between 0 and " + activeSubject.total_marks + ".");
+        }
+        records.push({ student_id: student.id, obtained_marks: value });
       }
+      await saveExamMarksBatch({ school_id: schoolId, exam_subject_id: activeSubject.id, records });
       const rows = await listExamMarks(schoolId, examSubjects.map((item) => item.id));
       setMarks(rows);
     }, "Marks saved successfully.");
