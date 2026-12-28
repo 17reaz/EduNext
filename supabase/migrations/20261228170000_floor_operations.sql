@@ -1,9 +1,6 @@
 -- Floor Operations: school buildings, floors, room maps and timetable allocations.
 begin;
 
-alter table academics.class_routines
-  add constraint class_routines_school_id_id_key unique (school_id, id);
-
 create table if not exists operations.buildings (
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references core.schools(id) on delete cascade,
