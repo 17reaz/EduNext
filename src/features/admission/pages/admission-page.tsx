@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import ModuleLoadingState from "@/components/modules/module-loading-state";
 import { FormSurface } from "@/components/ui/form-surface";
 import { CalendarDays, CircleDollarSign, ClipboardList, FileText, Plus, RefreshCw, Search, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
@@ -221,7 +222,7 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
     <nav className="flex gap-1 overflow-x-auto border-b pb-px">{tabs.map(([key,title,Icon])=><button key={key} onClick={()=>setTab(key)} className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm ${tab===key?"border-primary font-medium text-foreground":"border-transparent text-muted-foreground hover:text-foreground"}`}><Icon className="size-4"/>{title}</button>)}</nav>
     {error&&<p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice&&<p className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
-    {loading?<div className="rounded-lg border p-12 text-center text-sm text-muted-foreground">Loading admission workspace…</div>:null}
+    {loading?<ModuleLoadingState label="admission" />:null}
 
     {!loading&&tab==="overview"&&<div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

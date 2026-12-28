@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import ModuleLoadingState from "@/components/modules/module-loading-state";
 import { CalendarDays, CheckCircle2, Clock3, Inbox, RefreshCw, Send, UserRound, Wallet } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
@@ -187,7 +188,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
   const periodName = (id: string) => periods.find((period) => period.id === id)?.period_name ?? "Payroll period";
   const formatDate = (value?: string | null) => value ? new Date(value + (value.length === 10 ? "T00:00:00" : "")).toLocaleDateString() : "—";
 
-  if (loading) return <div className="rounded-lg border bg-card p-8 text-sm text-muted-foreground">Loading your workspace…</div>;
+  if (loading) return <ModuleLoadingState label="employee workspace" />;
   if (!staff) return <section className="rounded-lg border bg-card p-6"><h2 className="text-lg font-semibold">Employee account not linked</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">This signed-in account is not linked to an active staff record in the selected school. Ask a school administrator to link your employee profile before using Teaching & Self-Care.</p>{error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}</section>;
 
   return <div className="space-y-5">

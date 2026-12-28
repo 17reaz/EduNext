@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import ModuleLoadingState from "@/components/modules/module-loading-state";
 import { Check, Plus, RefreshCw, Search, Settings2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { listSchoolStudents, type StudentRecord } from "@/features/students/student-api";
@@ -245,7 +246,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
   const studentsWithoutGuardian = students.filter((s) => !((settings.guardians as Row[] | undefined) ?? []).some((g) => g.student_id === s.id));
   const unEnrolled = students.filter((s) => !rows.some((r) => r.student_id === s.id && (r.enrollment_status ?? "active") === "active"));
 
-  if (permissions.loading || loading) return <div className="rounded-lg border bg-card p-8 text-sm text-muted-foreground">Loading {pageTitle.toLowerCase()} workspace...</div>;
+  if (permissions.loading || loading) return <ModuleLoadingState label={pageTitle} />;
   if (!canView) return <div className="rounded-lg border bg-card p-8 text-sm text-muted-foreground">You do not have permission to view student workspaces.</div>;
 
   return <section className="space-y-5">
