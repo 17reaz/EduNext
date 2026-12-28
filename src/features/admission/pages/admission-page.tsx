@@ -14,7 +14,10 @@ type Choice = { id: string; name: string };
 type Assessment = { id: string; applicant_id: string; title: string; assessment_date: string | null; total_marks: number; obtained_marks: number | null; status: string; notes: string | null };
 type Paper = { id: string; title: string; applied_class_id: string | null; subject_id: string | null; academic_session_id: string | null; exam_date: string | null; duration_minutes: number; total_marks: number; instructions: string | null; storage_path: string | null; status: string };
 type Collection = { id: string; applicant_id: string; receipt_no: string; amount: number; payment_method: string; transaction_reference: string | null; payment_status: string; paid_at: string; reversal_reason?: string | null };
-type Tab = "overview" | "applicants" | "assessments" | "question-papers" | "collections" | "settings";
+type ApprovalStep = { id: string; step_order: number; step_name: string; permission_key: string; is_required: boolean };
+type ApprovalRequest = { id: string; applicant_id: string; status: string; current_step: number; submitted_at: string };
+type ApprovalAction = { id: string; request_id: string; step_order: number; step_name: string; action: string; comment: string | null; acted_at: string };
+type Tab = "overview" | "applicants" | "approvals" | "assessments" | "question-papers" | "collections" | "settings";
 const statuses = ["submitted","under_review","assessment_scheduled","waitlisted","accepted","rejected","enrolled","withdrawn"];
 const statusLabel = (value: string) => value.replaceAll("_"," ").replace(/\b\w/g,(c)=>c.toUpperCase());
 const money = (value: number) => new Intl.NumberFormat("en-BD",{style:"currency",currency:"BDT",maximumFractionDigits:0}).format(Number(value)||0);
@@ -33,6 +36,12 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
   const [assessments,setAssessments]=useState<Assessment[]>([]);
   const [papers,setPapers]=useState<Paper[]>([]);
   const [collections,setCollections]=useState<Collection[]>([]);
+  const [approvalSteps,setApprovalSteps]=useState<ApprovalStep[]>([]);
+  const [approvalRequests,setApprovalRequests]=useState<ApprovalRequest[]>([]);
+  const [approvalActions,setApprovalActions]=useState<ApprovalAction[]>([]);
+  const [approvalComment,setApprovalComment]=useState<Record<string,string>>({});
+  const [newStep,setNewStep]=useState({step_name:"",permission_key:"admission.approvals.first_review"});
+
   const [classes,setClasses]=useState<Choice[]>([]);
   const [sections,setSections]=useState<(Choice & {class_id:string})[]>([]);
   const [sessions,setSessions]=useState<Choice[]>([]);
@@ -67,7 +76,7 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
   const load=useCallback(async()=>{
     if(!schoolId)return;
     setLoading(true);setError("");
-    const [a,as,p,c,cl,se,su,sc,st]=await Promise.all([
+    const [a,as,p,c,cl,se,su,sc,st,apSteps,apRequests,apActions]=await Promise.all([
       admission.from("applicants").select("*").eq("school_id",schoolId).order("applied_at",{ascending:false}).limit(500),
       admission.from("assessments").select("*").eq("school_id",schoolId).order("assessment_date",{ascending:true}).limit(500),
       admission.from("question_papers").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(300),
@@ -77,11 +86,15 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
       academics.from("subjects").select("id,name").eq("school_id",schoolId).order("name"),
       academics.from("sections").select("id,name,class_id").eq("school_id",schoolId).order("name"),
       admission.from("school_settings").select("*").eq("school_id",schoolId).maybeSingle(),
+      admission.from("approval_steps").select("*").eq("school_id",schoolId).order("step_order"),
+      admission.from("approval_requests").select("*").eq("school_id",schoolId).order("submitted_at",{ascending:false}).limit(300),
+      admission.from("approval_actions").select("*").eq("school_id",schoolId).order("acted_at",{ascending:false}).limit(1000),
     ]);
-    const failure=[a,as,p,c,cl,se,su,sc,st].find(x=>x.error);
+    const failure=[a,as,p,c,cl,se,su,sc,st,apSteps,apRequests,apActions].find(x=>x.error);
     if(failure?.error)setError(failure.error.message);
     setApplicants(a.data??[]);setAssessments(as.data??[]);setPapers(p.data??[]);setCollections(c.data??[]);
     setClasses(cl.data??[]);setSessions(se.data??[]);setSubjects(su.data??[]);setSections(sc.data??[]);
+    setApprovalSteps(apSteps.data??[]);setApprovalRequests(apRequests.data??[]);setApprovalActions(apActions.data??[]);
     if(st.data)setSettings({admission_open:st.data.admission_open,application_fee:String(st.data.application_fee??0),academic_session_id:st.data.academic_session_id??"",instructions:st.data.instructions??""});
     setLoading(false);
   },[schoolId,admission,academics]);
@@ -116,6 +129,28 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
     }
     setNotice(editingApplicant?"Applicant updated.":"Application received and applicant number generated.");
     setShowApplicantForm(false);setEditingApplicant(null);setApplicantForm(emptyApplicant);await load();
+  }
+  async function submitForApproval(id:string){
+    setSaving(true);setError("");
+    const {error:e}=await admission.rpc("start_applicant_approval",{p_school_id:schoolId,p_applicant_id:id});
+    setSaving(false);if(e){setError(e.message);return;}setNotice("Application submitted to the approval workflow.");await load();
+  }
+  async function decideApproval(requestId:string,decision:"approved"|"rejected"){
+    setSaving(true);setError("");
+    const {data,error:e}=await admission.rpc("decide_applicant_approval",{p_school_id:schoolId,p_request_id:requestId,p_decision:decision,p_comment:approvalComment[requestId]||null});
+    setSaving(false);if(e){setError(e.message);return;}
+    setNotice(decision==="rejected"?"Application rejected with an audit record.":data==="approved"?"All approval stages completed. Applicant accepted.":"Approval recorded; forwarded to the next stage.");
+    setApprovalComment(v=>({...v,[requestId]:""}));await load();
+  }
+  async function addApprovalStep(e:FormEvent){
+    e.preventDefault();setSaving(true);setError("");
+    const {error:e2}=await admission.from("approval_steps").insert({school_id:schoolId,step_order:(approvalSteps.at(-1)?.step_order??0)+1,step_name:newStep.step_name.trim(),permission_key:newStep.permission_key,is_required:true});
+    setSaving(false);if(e2){setError(e2.message);return;}setNewStep({step_name:"",permission_key:"admission.approvals.first_review"});setNotice("Approval stage added.");await load();
+  }
+  async function removeApprovalStep(step:ApprovalStep){
+    if(!window.confirm("Remove this approval stage? Existing approval history will remain."))return;
+    setSaving(true);setError("");const {error:e}=await admission.from("approval_steps").delete().eq("id",step.id).eq("school_id",schoolId);
+    setSaving(false);if(e){setError(e.message);return;}setNotice("Approval stage removed.");await load();
   }
   async function changeStatus(id:string,status:string){
     setSaving(true);setError("");
@@ -173,7 +208,7 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
     setSaving(false);if(e2){setError(e2.message);return;}setNotice("Admission settings saved.");await load();
   }
 
-  const tabs:[Tab,string,typeof Users][]=[["overview","Overview",Users],["applicants","Applicants",Users],["assessments","Assessments",ClipboardList],["question-papers","Question papers",FileText],["collections","Collections",CircleDollarSign],["settings","Settings",CalendarDays]];
+  const tabs:[Tab,string,typeof Users][]=[["overview","Overview",Users],["applicants","Applicants",Users],["approvals","Approvals",ClipboardList],["assessments","Assessments",ClipboardList],["question-papers","Question papers",FileText],["collections","Collections",CircleDollarSign],["settings","Settings",CalendarDays]];
   const field="h-9 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
   const label="mb-1.5 block text-xs font-medium text-muted-foreground";
   const input=(name:keyof typeof applicantForm,caption:string,type="text")=><label className={label}>{caption}<input type={type} className={field} value={applicantForm[name]} onChange={e=>setApplicantForm(v=>({...v,[name]:e.target.value}))}/></label>;
@@ -200,8 +235,35 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
 
     {!loading&&tab==="applicants"&&<section className="overflow-hidden rounded-lg border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h2 className="text-sm font-semibold">Applicants</h2><p className="mt-1 text-xs text-muted-foreground">{filtered.length} applications</p></div><div className="flex flex-wrap gap-2"><div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, ID or phone" className={field+" w-56 pl-9"}/></div><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} className={field+" w-44"}><option value="all">All statuses</option>{statuses.map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></div></div>
-      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/40 text-xs text-muted-foreground"><tr>{["Applicant","Applicant ID","Class","Guardian contact","Applied","Status","Actions"].map(x=><th key={x} className="whitespace-nowrap px-4 py-3 font-medium">{x}</th>)}</tr></thead><tbody className="divide-y">{filtered.map(a=><tr key={a.id} className="hover:bg-muted/30"><td className="px-4 py-3"><p className="font-medium">{a.full_name}</p><p className="text-xs text-muted-foreground">{a.applicant_email||a.applicant_phone||"—"}</p></td><td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{a.applicant_no}</td><td className="px-4 py-3">{className(a.applied_class_id)}</td><td className="whitespace-nowrap px-4 py-3">{a.guardian_phone||"—"}</td><td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{new Date(a.applied_at).toLocaleDateString()}</td><td className="px-4 py-3"><select value={a.status} disabled={saving||a.status==="enrolled"} onChange={e=>void changeStatus(a.id,e.target.value)} className="h-8 max-w-40 rounded-md border bg-background px-2 text-xs">{statuses.filter(s=>s!=="enrolled").map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>{(a.status==="accepted"||a.status==="waitlisted")&&!a.converted_student_id&&<button onClick={()=>{setConversionApplicant(a);setConversionForm({student_code:"",section_id:"",roll_number:""});}} className="ml-2 rounded-md border px-2 py-1.5 text-xs">Enroll</button>}</td><td className="px-4 py-3"><button onClick={()=>editApplicant(a)} className="rounded-md border px-2.5 py-1.5 text-xs hover:bg-muted">Edit</button></td></tr>)}{!filtered.length&&<tr><td colSpan={7} className="p-10 text-center text-sm text-muted-foreground">No matching applicants.</td></tr>}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/40 text-xs text-muted-foreground"><tr>{["Applicant","Applicant ID","Class","Guardian contact","Applied","Status","Actions"].map(x=><th key={x} className="whitespace-nowrap px-4 py-3 font-medium">{x}</th>)}</tr></thead><tbody className="divide-y">{filtered.map(a=><tr key={a.id} className="hover:bg-muted/30"><td className="px-4 py-3"><p className="font-medium">{a.full_name}</p><p className="text-xs text-muted-foreground">{a.applicant_email||a.applicant_phone||"—"}</p></td><td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{a.applicant_no}</td><td className="px-4 py-3">{className(a.applied_class_id)}</td><td className="whitespace-nowrap px-4 py-3">{a.guardian_phone||"—"}</td><td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{new Date(a.applied_at).toLocaleDateString()}</td><td className="px-4 py-3"><select value={a.status} disabled={saving||a.status==="enrolled"} onChange={e=>void changeStatus(a.id,e.target.value)} className="h-8 max-w-40 rounded-md border bg-background px-2 text-xs">{statuses.filter(s=>s!=="enrolled").map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>{(a.status==="accepted"||a.status==="waitlisted")&&!a.converted_student_id&&<button onClick={()=>{setConversionApplicant(a);setConversionForm({student_code:"",section_id:"",roll_number:""});}} className="ml-2 rounded-md border px-2 py-1.5 text-xs">Enroll</button>}</td><td className="px-4 py-3"><div className="flex gap-1"><button disabled={saving||["pending_approval","accepted","rejected","enrolled","withdrawn"].includes(a.status)} onClick={()=>void submitForApproval(a.id)} className="rounded-md border px-2.5 py-1.5 text-xs hover:bg-muted">Submit for approval</button><button onClick={()=>editApplicant(a)} className="rounded-md border px-2.5 py-1.5 text-xs hover:bg-muted">Edit</button></div></td></tr>)}{!filtered.length&&<tr><td colSpan={7} className="p-10 text-center text-sm text-muted-foreground">No matching applicants.</td></tr>}</tbody></table></div>
     </section>}
+
+    {!loading&&tab==="approvals"&&<div className="space-y-4">
+      <section className="rounded-lg border bg-card">
+        <div className="border-b p-4"><h2 className="text-sm font-semibold">Approval queue</h2><p className="mt-1 text-xs text-muted-foreground">Applications move through each configured stage. Each decision is recorded with reviewer and timestamp.</p></div>
+        <div className="divide-y">{approvalRequests.filter(r=>r.status==="pending").map(r=>{
+          const step=approvalSteps.find(s=>s.step_order===r.current_step);
+          const applicant=applicants.find(a=>a.id===r.applicant_id);
+          const history=approvalActions.filter(a=>a.request_id===r.id);
+          return <article key={r.id} className="space-y-3 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold">{applicant?.full_name??"Applicant"}</p><p className="text-xs text-muted-foreground">{applicant?.applicant_no??r.applicant_id} · Submitted {new Date(r.submitted_at).toLocaleString()}</p></div><span className="rounded-md border px-2 py-1 text-xs">{step?.step_name??"Stage "+r.current_step}</span></div>
+            <textarea rows={2} maxLength={500} placeholder="Decision note (required for rejection)" value={approvalComment[r.id]??""} onChange={e=>setApprovalComment(v=>({...v,[r.id]:e.target.value}))} className="w-full rounded-md border bg-background p-2 text-sm"/>
+            <div className="flex flex-wrap gap-2"><button disabled={saving} onClick={()=>void decideApproval(r.id,"approved")} className="h-8 rounded-md bg-primary px-3 text-xs text-primary-foreground">Approve stage</button><button disabled={saving||(approvalComment[r.id]??"").trim().length<5} onClick={()=>void decideApproval(r.id,"rejected")} className="h-8 rounded-md border px-3 text-xs">Reject application</button></div>
+            {history.length>0&&<div className="border-t pt-2"><p className="mb-2 text-xs font-medium text-muted-foreground">Approval history</p>{history.map(h=><p key={h.id} className="text-xs text-muted-foreground">{h.step_name}: {statusLabel(h.action)} · {new Date(h.acted_at).toLocaleString()} {h.comment? "· "+h.comment:""}</p>)}</div>}
+          </article>;
+        })}{!approvalRequests.some(r=>r.status==="pending")&&<p className="p-8 text-center text-sm text-muted-foreground">No applications waiting for approval.</p>}</div>
+      </section>
+      <section className="rounded-lg border bg-card">
+        <div className="border-b p-4"><h2 className="text-sm font-semibold">Approval stages</h2><p className="mt-1 text-xs text-muted-foreground">Configure the sequence and the permission required at each stage. Assign these permissions to your school's dynamic roles in Role & Permissions.</p></div>
+        <div className="divide-y">{approvalSteps.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-3"><div><p className="text-sm font-medium">{s.step_order}. {s.step_name}</p><p className="text-xs text-muted-foreground">{s.permission_key}</p></div><button disabled={saving} onClick={()=>void removeApprovalStep(s)} className="rounded-md border px-2.5 py-1.5 text-xs">Remove</button></div>)}</div>
+        <form onSubmit={addApprovalStep} className="grid gap-2 border-t p-4 sm:grid-cols-[1fr_1fr_auto]">
+          <input required minLength={2} maxLength={80} value={newStep.step_name} onChange={e=>setNewStep(v=>({...v,step_name:e.target.value}))} placeholder="Stage name" className={field}/>
+          <select value={newStep.permission_key} onChange={e=>setNewStep(v=>({...v,permission_key:e.target.value}))} className={field}><option value="admission.approvals.first_review">First-stage reviewer permission</option><option value="admission.approvals.final_approval">Final approval permission</option><option value="admission.approvals.configure">Approval manager permission</option></select>
+          <button disabled={saving||!newStep.step_name.trim()} className="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground">Add stage</button>
+        </form>
+      </section>
+      <section className="rounded-lg border bg-card"><div className="border-b p-4"><h2 className="text-sm font-semibold">Completed approvals</h2></div><div className="divide-y">{approvalRequests.filter(r=>r.status!=="pending").slice(0,30).map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><span>{applicantName(r.applicant_id)}</span><span className="text-xs text-muted-foreground">{statusLabel(r.status)} · {new Date(r.submitted_at).toLocaleDateString()}</span></div>)}</div></section>
+    </div>}
 
     {!loading&&tab==="assessments"&&<section className="overflow-hidden rounded-lg border bg-card"><div className="flex items-center justify-between border-b p-4"><div><h2 className="text-sm font-semibold">Admission assessments</h2><p className="mt-1 text-xs text-muted-foreground">Schedule tests and record applicant results.</p></div><button onClick={()=>{setAssessmentForm(v=>({...v,applicant_id:applicants[0]?.id??""}));setShowAssessmentForm(true);}} className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm text-primary-foreground"><Plus className="size-4"/>Schedule assessment</button></div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/40 text-xs text-muted-foreground"><tr>{["Applicant","Assessment","Date","Marks","Status"].map(x=><th key={x} className="px-4 py-3 font-medium">{x}</th>)}</tr></thead><tbody className="divide-y">{assessments.map(a=><tr key={a.id}><td className="px-4 py-3 font-medium">{applicantName(a.applicant_id)}</td><td className="px-4 py-3">{a.title}</td><td className="px-4 py-3">{a.assessment_date||"—"}</td><td className="px-4 py-3">{a.obtained_marks??"—"} / {a.total_marks}</td><td className="px-4 py-3">{statusLabel(a.status)}</td></tr>)}{!assessments.length&&<tr><td colSpan={5} className="p-10 text-center text-sm text-muted-foreground">No assessments scheduled.</td></tr>}</tbody></table></div></section>}
 
