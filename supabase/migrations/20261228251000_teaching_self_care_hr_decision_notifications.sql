@@ -35,8 +35,8 @@ begin
         new.school_id,
         v_subject,
         v_request_label || ' for your employee account was ' || new.status ||
-          case when nullif(pg_catalog.btrim(coalesce(new.review_note, '')), '') is not null
-            then '. HR note: ' || pg_catalog.btrim(new.review_note)
+          case when nullif(pg_catalog.btrim(coalesce(pg_catalog.to_jsonb(new)->>'review_note', '')), '') is not null
+            then '. HR note: ' || pg_catalog.btrim(pg_catalog.to_jsonb(new)->>'review_note')
             else '.' end,
         'internal',
         'sent',
