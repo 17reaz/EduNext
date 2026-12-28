@@ -85,6 +85,21 @@ function asText(value: unknown) {
   return value == null ? "" : String(value);
 }
 
+const UUID_TEXT_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
+
+function safeWorkspaceSummary(row: WorkspaceRow, audit: boolean) {
+  if (audit) return row.actor_id ? "Actor: Authenticated user · Activity recorded" : "System activity recorded";
+  if (row.summary) {
+    const safeSummary = row.summary.replace(new RegExp(UUID_TEXT_PATTERN.source, "gi"), "").trim();
+    if (safeSummary) return safeSummary;
+  }
+  return Object.entries((row.record_data ?? {}) as Record<string, unknown>)
+    .filter(([key, value]) => !/(^id$|_id$)/i.test(key) && !new RegExp("^" + UUID_TEXT_PATTERN.source + "$", "i").test(asText(value)))
+    .map(([key, value]) => key.replaceAll("_", " ") + ": " + asText(value).replace(new RegExp(UUID_TEXT_PATTERN.source, "gi"), "").trim())
+    .filter((entry) => !entry.endsWith(": "))
+    .join(" · ");
+}
+
 export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle, schoolId }: {
   moduleKey: string; pageKey: string; pageTitle: string; schoolId: string;
 }) {
@@ -229,7 +244,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
         {loading ? <p className="p-10 text-center text-sm text-muted-foreground">Loading {definition.label.toLowerCase()}...</p> : visibleRows.length === 0 ? <div className="p-10 text-center"><p className="text-sm font-medium">No records yet</p><p className="mt-1 text-xs text-muted-foreground">Records created here will be saved to this school's workspace.</p></div> :
           <div className="divide-y">{visibleRows.map((row) => <article key={row.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-medium">{definition.audit ? row.operation + " · " + row.module_key + "/" + row.page_key : row.title}</h3><span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">{row.status ?? row.operation}</span></div>
-              <p className="mt-1 text-sm text-muted-foreground">{definition.audit ? "Actor: " + asText((row as unknown as Record<string, unknown>).actor_id) + " · Record: " + asText((row as unknown as Record<string, unknown>).record_id) : row.summary || Object.entries(row.record_data ?? {}).map(([key, value]) => key.replaceAll("_", " ") + ": " + asText(value)).join(" · ")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{safeWorkspaceSummary(row, Boolean(definition.audit))}</p>
               <p className="mt-2 text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</p>
             </div>
             {!definition.audit && !definition.report && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => edit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-4" /></button><button type="button" onClick={() => void remove(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-4" /></button></div>}
