@@ -24,6 +24,9 @@ Deno.serve(async (request: Request) => {
     if (!(file instanceof File) || file.size < 1 || file.size > 10 * 1024 * 1024) return json({ error: "Choose a file up to 10 MB." }, 400);
     const allowed = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
     if (!allowed.has(file.type)) return json({ error: "Only PDF, JPG, PNG and WebP files are accepted." }, 415);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const validSignature = file.type === "application/pdf" ? new TextDecoder().decode(bytes.slice(0,5)) === "%PDF-" : file.type === "image/jpeg" ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff : file.type === "image/png" ? bytes.slice(0,8).join(",") === "137,80,78,71,13,10,26,10" : new TextDecoder().decode(bytes.slice(0,4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8,12)) === "WEBP";
+    if (!validSignature) return json({ error: "The file content does not match its declared type." }, 415);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: context, error: validationError } = await admin.rpc("validate_public_application_upload", { p_submission_id: submissionId, p_upload_token: token });
     if (validationError || !context) return json({ error: "Upload link is invalid, expired, or the document limit has been reached." }, 403);
