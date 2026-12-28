@@ -51,9 +51,11 @@ export const createAcademicClass = (schoolId: string, values: Pick<AcademicClass
 export const createAcademicSection = (schoolId: string, values: Pick<AcademicSection, "class_id" | "name">) => createRow("sections", schoolId, values);
 export const createAcademicSubject = (schoolId: string, values: Pick<AcademicSubject, "name" | "code">) => createRow("subjects", schoolId, values);
 export async function setActiveAcademicSession(schoolId: string, sessionId: string) {
-  const { error: clearError } = await table("academic_sessions").update({ is_active: false }).eq("school_id", schoolId);
-  if (clearError) throw clearError;
-  const { error } = await table("academic_sessions").update({ is_active: true }).eq("school_id", schoolId).eq("id", sessionId);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).schema("academics").rpc("activate_academic_session", {
+    p_school_id: schoolId,
+    p_session_id: sessionId,
+  });
   if (error) throw error;
 }
 export async function assignSubjectToClass(schoolId: string, classId: string, subjectId: string) {
