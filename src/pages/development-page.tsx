@@ -96,10 +96,10 @@ const moduleProgress: Record<string, {
     next: "Build alumni applications, verification, searchable directory, engagement history and reports.",
   },
   "admin-service": {
-    progress: 10, status: "Foundation", batch: 5,
-    summary: "Service-request data foundation exists; request handling and internal service operations remain pending.",
-    delivered: ["Service request data connection"],
-    next: "Build request categories, assignment, approvals, service status tracking, collections and reports.",
+    progress: 72, status: "In progress", batch: 5,
+    summary: "Admin Service now has working school-scoped service requests, configurable service catalogue, request assignment and status handling, payment collections with receipts and reversals, operational settings and request activity history.",
+    delivered: ["Service catalogue with school-specific service codes, categories, fees, approval requirement and turnaround days", "Service request creation with requester details, priority, due date and automatic request numbers", "Request status workflow, self-assignment and searchable/filterable request list", "Collection workspace with partial payments, generated receipts and payment references", "Void/refund handling with mandatory reason and immutable receipt details", "School-level settings for external requesters, default priority and collection-before-completion", "Request and collection activity history with database-enforced collection limits and completion rules", "Tenant-scoped RLS and module permission enforcement for requests, catalogue, collections, settings and activity"],
+    next: "Add explicit approver identity and approval routing, assignment to other staff, printable/downloadable receipts, service reports and exports, SLA reminders/notifications, and full end-to-end school acceptance testing.",
   },
   resources: {
     progress: 10, status: "Foundation", batch: 5,
@@ -189,7 +189,7 @@ export default function DevelopmentPage() {
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">A live project map of the 18 school modules, their current implementation depth and the next work to deliver.</p>
         </div>
         <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
-          <Activity className="size-4" /> Source audit · 27 Dec 2026
+          <Activity className="size-4" /> Source audit · 28 Dec 2026
         </div>
       </header>
 
@@ -287,7 +287,7 @@ export default function DevelopmentPage() {
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
         <span>Progress values are manual estimates from the current main-branch source audit, not runtime telemetry.</span>
-        <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" />Last audited: 27 Dec 2026</span>
+        <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" />Last audited: 28 Dec 2026</span>
       </footer>
     </div>
   );

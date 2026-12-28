@@ -68,6 +68,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   const canView = permissionKeys.some((key) => [
     "admin-service.service_requests.view", "admin-service.overview.view",
     "admin-service.view", "admin-service.manage.manage",
+    "admin-service.collections.view", "admin-service.settings.view",
   ].includes(key));
   const canCreate = permissionKeys.some((key) => [
     "admin-service.create", "admin-service.create.create", "admin-service.manage.manage",
