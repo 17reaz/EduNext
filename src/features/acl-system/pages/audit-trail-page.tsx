@@ -54,8 +54,8 @@ export default function AuditTrailPage({ schoolId }: { schoolId: string }) {
 
   function exportCsv() {
     const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
-    const csv = ["Timestamp,Source,Action,Entity,Actor,Summary", ...filtered.map((row) => [row.created_at, row.source, row.action, row.entity, row.actor, row.summary].map(quote).join(","))].join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const csv = ["Timestamp,Source,Action,Entity,Actor,Summary", ...filtered.map((row) => [row.created_at, row.source, row.action, row.entity, row.actor, row.summary].map(quote).join(","))].join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "edunex-audit-trail.csv"; anchor.click(); URL.revokeObjectURL(url);
   }
 
