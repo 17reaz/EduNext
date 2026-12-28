@@ -78,7 +78,7 @@ and (r.name in ('Owner','Admin','Principal','Admission Officer','HR Manager'))
 on conflict do nothing;
 
 create or replace function public.get_public_application_portal(p_school_slug text)
-returns jsonb language plpgsql stable security definer set search_path='' as $$
+returns jsonb language plpgsql stable security definer set search_path='' as $function$
 declare v_school core.schools%rowtype; v_settings public.application_portal_settings%rowtype;
 begin
   select * into v_school from core.schools where slug=lower(btrim(p_school_slug)) and status <> 'suspended';
@@ -97,13 +97,13 @@ begin
     'classes',(select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name) order by c.numeric_level),'[]'::jsonb)
       from academics.classes c where c.school_id=v_school.id)
   );
-end; $$;
+end; $function$;
 revoke all on function public.get_public_application_portal(text) from public;
 grant execute on function public.get_public_application_portal(text) to anon,authenticated;
 
 create or replace function public.submit_public_application(
   p_school_slug text,p_application_type text,p_payload jsonb,p_honeypot text default ''
-) returns jsonb language plpgsql security definer set search_path='' as $$
+) returns jsonb language plpgsql security definer set search_path='' as $function$
 declare
   v_school core.schools%rowtype; v_settings public.application_portal_settings%rowtype;
   v_name text; v_email text; v_phone text; v_no text; v_id uuid;
@@ -163,12 +163,12 @@ begin
   values(v_school.id,p_application_type,v_no,v_name,v_email,v_phone,p_payload,v_student_id)
   returning id into v_id;
   return jsonb_build_object('id',v_id,'application_no',v_no);
-end; $$;
+end; $function$;
 revoke all on function public.submit_public_application(text,text,jsonb,text) from public;
 grant execute on function public.submit_public_application(text,text,jsonb,text) to anon,authenticated;
 
 create or replace function public.track_public_application(p_school_slug text,p_application_no text,p_contact text)
-returns jsonb language plpgsql stable security definer set search_path='' as $$
+returns jsonb language plpgsql stable security definer set search_path='' as $function$
 declare v_result jsonb;
 begin
   select jsonb_build_object('application_no',s.application_no,'application_type',s.application_type,
@@ -180,13 +180,13 @@ begin
   where c.slug=lower(btrim(p_school_slug)) and s.application_no=upper(btrim(p_application_no))
     and (lower(coalesce(s.email,''))=lower(btrim(p_contact)) or s.phone=regexp_replace(btrim(p_contact),'[[:space:]-]','','g'));
   return v_result;
-end; $$;
+end; $function$;
 revoke all on function public.track_public_application(text,text,text) from public;
 grant execute on function public.track_public_application(text,text,text) to anon,authenticated;
 
 create or replace function public.review_public_application(
   p_school_id uuid,p_submission_id uuid,p_status text,p_review_note text default null
-) returns void language plpgsql security definer set search_path='' as $$
+) returns void language plpgsql security definer set search_path='' as $function$
 declare v_submission public.application_submissions%rowtype;
 begin
   if auth.uid() is null or not private.has_school_permission(p_school_id,'applications.manage.manage') then
@@ -209,6 +209,6 @@ begin
       remarks=coalesce(nullif(btrim(p_review_note),''),remarks),reviewed_by=auth.uid(),reviewed_at=now()
     where id=v_submission.admission_applicant_id and school_id=p_school_id;
   end if;
-end; $$;
+end; $function$;
 revoke all on function public.review_public_application(uuid,uuid,text,text) from public,anon;
 grant execute on function public.review_public_application(uuid,uuid,text,text) to authenticated;
