@@ -5,7 +5,9 @@ import {
   initializeAccounting, listAccounts, listBankAccounts, listBankStatementLines, listFiscalYears,
   listJournalEntries, listJournalLines, postVoucher, reconcileBankLine, saveAccount, setAccountActive,
   type AccountType, type BankAccount, type BankStatementLine, type FiscalYear, type JournalEntry,
-  type JournalLine, type LedgerAccount,
+  type JournalLine, type LedgerAccount, listAccountStudents, listAccountInvoices, listFeeConcessions,
+  requestFeeConcession, reviewFeeConcession, createGroupInvoices,
+  type AccountStudent, type AccountInvoice, type FeeConcession,
 } from "@/features/accounts/api/accounts-api";
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -22,6 +24,14 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const [lines,setLines]=useState<JournalLine[]>([]);
   const [bankAccounts,setBankAccounts]=useState<BankAccount[]>([]);
   const [statementLines,setStatementLines]=useState<BankStatementLine[]>([]);
+  const [students,setStudents]=useState<AccountStudent[]>([]);
+  const [invoices,setInvoices]=useState<AccountInvoice[]>([]);
+  const [concessions,setConcessions]=useState<FeeConcession[]>([]);
+  const [selectedStudentIds,setSelectedStudentIds]=useState<string[]>([]);
+  const [groupDraft,setGroupDraft]=useState({description:"",amount:"",discount:"0",dueDate:today()});
+  const [concessionDraft,setConcessionDraft]=useState({invoiceId:"",amount:"",reason:""});
+  const [approvedAmounts,setApprovedAmounts]=useState<Record<string,string>>({});
+  const [reviewNotes,setReviewNotes]=useState<Record<string,string>>({});
   const [loading,setLoading]=useState(true); const [saving,setSaving]=useState(false);
   const [error,setError]=useState(""); const [notice,setNotice]=useState(""); const [search,setSearch]=useState("");
   const [accountDraft,setAccountDraft]=useState({code:"",name:"",accountType:"expense" as AccountType,normalBalance:"debit" as "debit"|"credit",description:""});
@@ -36,8 +46,8 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
     try{
       let a=await listAccounts(schoolId);
       if(a.length===0){await initializeAccounting(schoolId);a=await listAccounts(schoolId);}
-      const [y,e,l,b,s]=await Promise.all([listFiscalYears(schoolId),listJournalEntries(schoolId),listJournalLines(schoolId),listBankAccounts(schoolId),listBankStatementLines(schoolId)]);
-      setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);
+      const [y,e,l,b,s,studentRows,invoiceRows,concessionRows]=await Promise.all([listFiscalYears(schoolId),listJournalEntries(schoolId),listJournalLines(schoolId),listBankAccounts(schoolId),listBankStatementLines(schoolId),listAccountStudents(schoolId),listAccountInvoices(schoolId),listFeeConcessions(schoolId)]);
+      setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);setStudents(studentRows);setInvoices(invoiceRows);setConcessions(concessionRows);
       setVoucher(v=>({...v,debitAccountId:v.debitAccountId||a.find(x=>x.code==="1000")?.id||"",creditAccountId:v.creditAccountId||a.find(x=>x.code==="4000")?.id||""}));
       setBankDraft(v=>({...v,accountId:v.accountId||a.find(x=>x.code==="1010")?.id||""}));
       setStatementDraft(v=>({...v,bankAccountId:v.bankAccountId||b[0]?.id||""}));
@@ -134,7 +144,33 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
         <section className="rounded-lg border bg-card p-4"><h2 className="font-semibold">Fiscal years</h2><div className="mt-3 divide-y">{years.map(y=><div key={y.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{y.name}</p><p className="text-xs text-muted-foreground">{y.starts_on} – {y.ends_on} · {y.status}</p></div>{y.status==="open"&&<button className={secondary} onClick={()=>void run(()=>closeFiscalYear(schoolId,y.id),"Fiscal year closed.")}>Close year</button>}</div>)}</div></section>
         <section className="rounded-lg border bg-card p-4 xl:col-span-2"><h2 className="font-semibold">Accounting foundation</h2><p className="mt-1 text-sm text-muted-foreground">A standard 16-account school chart is provisioned automatically. Posted journal entries and lines are immutable; create a correcting voucher instead of editing posted records.</p></section>
       </div>}
-      {(pageSlug==="fee-concessions"||pageSlug==="group-invoices")&&<section className="rounded-lg border bg-card p-6"><h2 className="font-semibold">{heading}</h2><p className="mt-2 text-sm text-muted-foreground">This workflow is connected to Fee Setup and Invoices. Dedicated concession approval and bulk invoice issuance remain in the next Accounts implementation pass.</p></section>}
+      {pageSlug==="group-invoices"&&<>
+        <section className="rounded-lg border bg-card p-4">
+          <div><h2 className="font-semibold">Issue invoices to a group</h2><p className="mt-1 text-sm text-muted-foreground">Create one invoice per selected student. The whole batch is committed together and each invoice is journal-posted automatically.</p></div>
+          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={async e=>{e.preventDefault();await run(()=>createGroupInvoices({schoolId,studentIds:selectedStudentIds,...groupDraft,amount:Number(groupDraft.amount),discount:Number(groupDraft.discount)}),"Group invoices created and posted to the ledger.");setSelectedStudentIds([]);}}>
+            <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Invoice description<input required className={field} value={groupDraft.description} onChange={e=>setGroupDraft(v=>({...v,description:e.target.value}))} placeholder="Monthly tuition fee"/></label>
+            <label className="space-y-1 text-xs text-muted-foreground">Amount per student<input required type="number" min="0.01" step="0.01" className={field} value={groupDraft.amount} onChange={e=>setGroupDraft(v=>({...v,amount:e.target.value}))}/></label>
+            <label className="space-y-1 text-xs text-muted-foreground">Discount per student<input type="number" min="0" step="0.01" className={field} value={groupDraft.discount} onChange={e=>setGroupDraft(v=>({...v,discount:e.target.value}))}/></label>
+            <label className="space-y-1 text-xs text-muted-foreground">Due date<input type="date" className={field} value={groupDraft.dueDate} onChange={e=>setGroupDraft(v=>({...v,dueDate:e.target.value}))}/></label>
+            <div className="flex items-end"><button className={button} disabled={saving||selectedStudentIds.length===0}><Plus className="size-4"/>Create {selectedStudentIds.length} invoice(s)</button></div>
+          </form>
+        </section>
+        <section className="overflow-hidden rounded-lg border bg-card">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h2 className="font-semibold">Select students</h2><p className="text-xs text-muted-foreground">{selectedStudentIds.length} selected · maximum 500 per batch</p></div><div className="flex gap-2"><button type="button" className={secondary} onClick={()=>setSelectedStudentIds(students.map(s=>s.id).slice(0,500))}>Select first 500</button><button type="button" className={secondary} onClick={()=>setSelectedStudentIds([])}>Clear</button></div></div>
+          <div className="max-h-[520px] overflow-auto divide-y">{students.map(s=><label key={s.id} className="flex cursor-pointer items-center gap-3 px-4 py-3 text-sm hover:bg-muted/40"><input type="checkbox" checked={selectedStudentIds.includes(s.id)} onChange={e=>setSelectedStudentIds(current=>e.target.checked?(current.length<500?[...current,s.id]:current):current.filter(id=>id!==s.id))}/><span className="min-w-0 flex-1"><span className="block font-medium">{[s.first_name,s.last_name].filter(Boolean).join(" ")}</span><span className="text-xs text-muted-foreground">{s.student_code} · {s.status}</span></span></label>)}{students.length===0&&<p className="p-8 text-center text-sm text-muted-foreground">No student records are available.</p>}</div>
+        </section>
+      </>}
+      {pageSlug==="fee-concessions"&&<>
+        <section className="rounded-lg border bg-card p-4"><div><h2 className="font-semibold">Request a fee concession</h2><p className="mt-1 text-sm text-muted-foreground">Concessions require approval. Approval reduces the invoice balance and posts an adjusting journal voucher.</p></div>
+          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={async e=>{e.preventDefault();const inv=invoices.find(x=>x.id===concessionDraft.invoiceId);if(!inv)return;await run(()=>requestFeeConcession({schoolId,invoiceId:inv.id,studentId:inv.student_id,amount:Number(concessionDraft.amount),reason:concessionDraft.reason}),"Fee concession submitted for review.");setConcessionDraft({invoiceId:"",amount:"",reason:""});}}>
+            <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Invoice<select required className={field} value={concessionDraft.invoiceId} onChange={e=>{const inv=invoices.find(x=>x.id===e.target.value);setConcessionDraft(v=>({...v,invoiceId:e.target.value,amount:inv?String(Math.max(0,Number(inv.total_amount))):v.amount}));}}><option value="">Select unpaid invoice</option>{invoices.filter(i=>i.status!=="paid").map(i=><option key={i.id} value={i.id}>{i.invoice_number} · {students.find(s=>s.id===i.student_id)?.first_name||"Student"} · Due {money(Number(i.total_amount))}</option>)}</select></label>
+            <label className="space-y-1 text-xs text-muted-foreground">Requested amount<input required type="number" min="0.01" step="0.01" className={field} value={concessionDraft.amount} onChange={e=>setConcessionDraft(v=>({...v,amount:e.target.value}))}/></label>
+            <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2 xl:col-span-4">Reason<textarea required minLength={5} className={field+" min-h-20 py-2"} value={concessionDraft.reason} onChange={e=>setConcessionDraft(v=>({...v,reason:e.target.value}))} placeholder="Explain the reason for this concession."/></label>
+            <div><button className={button} disabled={saving}><Plus className="size-4"/>Submit request</button></div>
+          </form>
+        </section>
+        <section className="overflow-hidden rounded-lg border bg-card"><div className="border-b p-4"><h2 className="font-semibold">Concession approval register</h2></div><div className="divide-y">{concessions.map(r=><article key={r.id} className="space-y-3 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{invoices.find(i=>i.id===r.invoice_id)?.invoice_number||"Invoice"} · {students.find(s=>s.id===r.student_id)?.first_name||"Student"}</p><p className="mt-1 text-xs text-muted-foreground">{r.reason}</p><p className="mt-1 text-xs text-muted-foreground">Requested {money(Number(r.requested_amount))}{r.approved_amount!==null?" · Approved "+money(Number(r.approved_amount)):""}</p></div><span className="rounded-full border px-2.5 py-1 text-xs capitalize">{r.status}</span></div>{r.status==="pending"&&<div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]"><input aria-label="Approved concession amount" type="number" min="0.01" max={r.requested_amount} step="0.01" className={field} value={approvedAmounts[r.id]??String(r.requested_amount)} onChange={e=>setApprovedAmounts(v=>({...v,[r.id]:e.target.value}))}/><input aria-label="Review note" className={field} placeholder="Review note" value={reviewNotes[r.id]||""} onChange={e=>setReviewNotes(v=>({...v,[r.id]:e.target.value}))}/><button className={button} disabled={saving} onClick={()=>void run(()=>reviewFeeConcession({schoolId,concessionId:r.id,decision:"approved",approvedAmount:Number(approvedAmounts[r.id]??r.requested_amount),note:reviewNotes[r.id]||""}),"Concession approved and invoice ledger adjusted.")}>Approve</button><button className={secondary} disabled={saving} onClick={()=>void run(()=>reviewFeeConcession({schoolId,concessionId:r.id,decision:"rejected",approvedAmount:0,note:reviewNotes[r.id]||""}),"Concession rejected.")}>Reject</button></div>}{r.review_note&&<p className="text-xs text-muted-foreground">Review note: {r.review_note}</p>}</article>)}{concessions.length===0&&<p className="p-8 text-center text-sm text-muted-foreground">No concession requests yet.</p>}</div></section>
+      </>}
     </>}
   </div>;
 }
