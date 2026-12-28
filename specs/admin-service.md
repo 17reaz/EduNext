@@ -1,0 +1,45 @@
+# Admin Service Module
+
+- Status: In progress
+- Created: 2026-12-28
+- Target branch: main
+- Related repository: 17reaz/EduNext
+
+## Outcome
+Turn the existing Admin Service navigation entries into operational school-scoped workflows for service requests, fee collections and service configuration.
+
+## Scope
+- Service requests: create, search, filter, track status, due dates, priority and request activity.
+- Collections: record partial/full payments, generate receipts, record payment method/reference, void/refund with reason.
+- Settings: manage the service catalogue, fees, turnaround time, approval requirement, availability and school-level request/collection rules.
+- Preserve existing dashboard shell and existing admin_service.requests data.
+- Keep all records scoped by school_id and enforce authorization through existing RLS permission helper.
+- Do not enable or redesign dynamic RBAC.
+
+## Acceptance criteria
+- [ ] Service requests create with generated school-specific request number.
+- [ ] Request status and assignment changes are recorded in an immutable activity log.
+- [ ] Collection receipts are generated and collections cannot exceed outstanding service fees.
+- [ ] Void/refund actions require a reason and are recorded in request activity.
+- [ ] Service catalogue and module settings persist per school.
+- [ ] RLS policies use the existing admin-service permission checks and tenant boundaries.
+- [ ] All three navigation pages render the dedicated Admin Service workspace.
+- [ ] Typecheck, lint, build and CI are verified.
+- [ ] Production database migration is applied only after explicit production-migration approval.
+
+## Database impact
+- Extend admin_service.requests additively; retain all existing rows and columns.
+- Add service_catalogue, collections, request_events and school_settings.
+- Add indexes, constraints, generated request/receipt numbers, audit triggers and RLS.
+- Migration: 20261228140000_admin_service_workflows.sql.
+- Existing request table permissions remain the authorization source; related tables reuse private.has_school_table_permission.
+
+## API and UI impact
+- Add AdminServicePage and route existing module registry entries through ModulePageView.
+- Use the existing Supabase client and school permission hook.
+- No new provider, Edge Function or environment variable.
+
+## Verification and delivery
+- Source changes are delivered via PR to main.
+- CI checks are required before merge.
+- Migration application and Vercel deployment are reported separately.
