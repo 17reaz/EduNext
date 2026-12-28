@@ -30,8 +30,8 @@ const select = (key: string, label: string, options: string[]): Field => ({ key,
 const definitions: Record<string, Record<string, PageDefinition>> = {
   "acl-system": {
     "audit-trail": { label: "Audit Trail", audit: true, fields: [] },
-    institutions: { label: "Institutions", fields: [text("institution_code", "Institution code"), text("contact_person", "Contact person"), email("email", "Email"), text("phone", "Phone"), text("address", "Address"), select("status", "Status", ["active", "trial", "suspended", "inactive"])] },
-    "print-template-catalog": { label: "Print template catalog", fields: [select("template_type", "Template type", ["receipt", "invoice", "admit-card", "certificate", "id-card", "letter"]), text("template_code", "Template code"), textarea("template_content", "Template content"), select("status", "Status", ["draft", "published", "archived"])] },
+    institutions: { label: "Institutions", fields: [text("institution_code", "Institution code", true), text("contact_person", "Contact person"), email("email", "Email"), text("phone", "Phone"), text("address", "Address"), select("status", "Status", ["active", "trial", "suspended", "inactive"])] },
+    "print-template-catalog": { label: "Print template catalog", fields: [select("template_type", "Template type", ["receipt", "invoice", "admit-card", "certificate", "id-card", "letter"]), text("template_code", "Template code", true), textarea("template_content", "Template content"), select("status", "Status", ["draft", "published", "archived"])] },
     "payment-gateways": { label: "Payment gateways", fields: [select("provider", "Provider", ["manual", "sslcommerz", "bkash", "nagad", "stripe", "other"]), text("merchant_reference", "Merchant reference (non-secret)"), select("mode", "Mode", ["sandbox", "live"]), select("status", "Status", ["disabled", "configured", "testing"])] },
     "attendance-connections": { label: "Attendance connections", fields: [select("device_type", "Device type", ["biometric", "rfid", "mobile", "api", "other"]), text("device_name", "Device name"), text("location", "Location"), text("integration_reference", "Integration reference"), select("status", "Status", ["active", "inactive", "error"])] },
     "critical-alerts": { label: "Critical alerts", fields: [select("severity", "Severity", ["low", "medium", "high", "critical"]), text("source", "Source"), textarea("details", "Alert details"), select("status", "Status", ["open", "acknowledged", "resolved"])] },
@@ -40,7 +40,7 @@ const definitions: Record<string, Record<string, PageDefinition>> = {
   },
   inventory: {
     purchases: { label: "Purchases", fields: [text("purchase_no", "Purchase number", true), text("supplier", "Supplier", true), date("purchase_date", "Purchase date"), number("amount", "Amount"), select("status", "Status", ["draft", "ordered", "received", "cancelled"]), textarea("notes", "Notes")] },
-    "fixed-assets": { label: "Fixed assets", fields: [text("asset_code", "Asset code", true), text("category", "Category"), date("purchase_date", "Purchase date"), number("purchase_cost", "Purchase cost"), number("useful_life_years", "Useful life (years)"), number("salvage_value", "Salvage value"), select("status", "Status", ["active", "disposed", "written-off"])] },
+    "fixed-assets": { label: "Fixed assets", fields: [text("asset_code", "Asset code", true), text("category", "Category"), date("purchase_date", "Purchase date"), number("purchase_cost", "Purchase cost", true), number("useful_life_years", "Useful life (years)", true), number("salvage_value", "Salvage value"), select("status", "Status", ["active", "disposed", "written-off"])] },
     depreciation: { label: "Depreciation", fields: [text("asset_code", "Asset code", true), date("period_start", "Period start"), date("period_end", "Period end"), number("opening_value", "Opening book value"), number("depreciation_amount", "Depreciation amount"), number("closing_value", "Closing book value"), select("method", "Method", ["straight-line", "reducing-balance"]), select("status", "Status", ["calculated", "posted", "reversed"])] },
     reports: { label: "Inventory reports", report: true, fields: [] },
     settings: { label: "Inventory settings", settings: true, fields: [text("default_store", "Default store"), text("default_unit", "Default unit"), number("low_stock_threshold", "Default low-stock threshold"), select("valuation_method", "Stock valuation", ["FIFO", "weighted-average"]), select("allow_negative_stock", "Allow negative stock", ["no", "yes"])] }
@@ -83,6 +83,38 @@ const definitions: Record<string, Record<string, PageDefinition>> = {
 
 function asText(value: unknown) {
   return value == null ? "" : String(value);
+}
+
+function validateWorkspaceDraft(moduleKey: string, pageKey: string, draft: Record<string, unknown>, fields: Field[]) {
+  for (const field of fields) {
+    const value = asText(draft[field.key]).trim();
+    if (field.required && !value) return field.label + " is required.";
+    if (field.type === "email" && value && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) return "Enter a valid " + field.label.toLowerCase() + ".";
+    if (field.type === "number" && value && (!Number.isFinite(Number(value)) || Number(value) < 0)) return field.label + " must be a non-negative number.";
+    if (field.type === "date" && value && Number.isNaN(Date.parse(value))) return "Enter a valid " + field.label.toLowerCase() + ".";
+  }
+  const n = (key: string) => Number(draft[key] ?? 0);
+  if (moduleKey === "inventory" && pageKey === "fixed-assets") {
+    if (n("useful_life_years") <= 0) return "Useful life must be greater than zero.";
+    if (n("salvage_value") > n("purchase_cost")) return "Salvage value cannot exceed purchase cost.";
+  }
+  if (moduleKey === "inventory" && pageKey === "depreciation") {
+    if (draft.period_start && draft.period_end && String(draft.period_end) < String(draft.period_start)) return "Period end cannot be before period start.";
+    if (n("depreciation_amount") > n("opening_value")) return "Depreciation cannot exceed opening book value.";
+    if (draft.opening_value != null && draft.depreciation_amount != null && draft.closing_value != null &&
+      Math.abs(n("closing_value") - (n("opening_value") - n("depreciation_amount"))) > 0.01) return "Closing value must equal opening value minus depreciation.";
+  }
+  if (moduleKey === "accounts" && pageKey === "vouchers") {
+    const debit = n("debit"), credit = n("credit");
+    if ((debit > 0) === (credit > 0)) return "Enter either a debit or a credit amount, not both.";
+  }
+  if (moduleKey === "acl-system" && pageKey === "bank-logs") {
+    if (n("debit") > 0 && n("credit") > 0) return "A bank transaction cannot be both debit and credit.";
+    if (n("debit") === 0 && n("credit") === 0) return "Enter a debit or credit amount.";
+  }
+  if ((moduleKey === "communications" && pageKey === "newsletters" || moduleKey === "acl-system" && pageKey === "feature-announcements") &&
+    draft.publish_date && draft.expiry_date && String(draft.expiry_date) < String(draft.publish_date)) return "Expiry date cannot be before publish date.";
+  return null;
 }
 
 const UUID_TEXT_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
@@ -172,6 +204,8 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!definition || !schoolId) return;
+    const validationError = validateWorkspaceDraft(moduleKey, pageKey, draft, definition.fields);
+    if (validationError) { setError(validationError); return; }
     setSaving(true);
     setError("");
     setNotice("");
