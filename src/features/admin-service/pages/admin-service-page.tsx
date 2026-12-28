@@ -202,7 +202,10 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   async function decideApproval(request: ServiceRequest, decision: "approved" | "rejected") {
     const currentUser = (await supabase.auth.getUser()).data.user?.id;
     if (!canUpdate && request.approver_id !== currentUser) return;
-    await run(async () => { const { error } = await db.rpc("decide_request_approval", { p_school_id: schoolId, p_request_id: request.id, p_decision: decision, p_note: null }); return { error }; }, decision === "approved" ? "Request approved." : "Request rejected.");
+    const note = window.prompt(decision === "rejected" ? "Enter a reason for rejecting this request:" : "Approval note (optional):");
+    if (note === null) return;
+    if (decision === "rejected" && !note.trim()) { setError("A rejection reason is required."); return; }
+    await run(async () => { const { error } = await db.rpc("decide_request_approval", { p_school_id: schoolId, p_request_id: request.id, p_decision: decision, p_note: note.trim() || null }); return { error }; }, decision === "approved" ? "Request approved." : "Request rejected.");
   }
 
   async function acknowledgeAlert(alert: SlaAlert) {
@@ -213,7 +216,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     const rows = kind === "requests" ? filteredRequests.map((request) => ({ request_no: request.request_no, title: request.title, requester: request.requester_name ?? "", status: request.status, priority: request.priority, due_date: request.due_date ?? "", fee_bdt: request.fee_amount, paid_bdt: collectedFor(request.id), assigned_to: staff.find((member) => member.user_id === request.assigned_to)?.full_name ?? "", approval_status: request.approval_status ?? "" })) : collections.map((item) => ({ receipt_no: item.receipt_no, request_no: requestById.get(item.request_id)?.request_no ?? "", amount_bdt: item.amount, payment_method: item.payment_method, status: item.status, transaction_reference: item.transaction_reference ?? "", collected_at: item.collected_at, reversal_reason: item.reversal_reason ?? "" }));
     if (!rows.length) { setNotice("There are no rows to export."); return; }
     const columns = Object.keys(rows[0]);
-    const cell = (value: unknown) => `"${String(value ?? "").replaceAll('"','""')}"`;
+    const cell = (value: unknown) => { const raw = String(value ?? ""); const safe = /^[=+\\-@]/.test(raw) ? "'" + raw : raw; return `"${safe.replaceAll('"','""')}"`; };
     const csv = [columns.join(","), ...rows.map((row) => columns.map((key) => cell(row[key as keyof typeof row])).join(","))].join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = `admin-service-${kind}-${new Date().toISOString().slice(0,10)}.csv`; link.click(); URL.revokeObjectURL(url);
