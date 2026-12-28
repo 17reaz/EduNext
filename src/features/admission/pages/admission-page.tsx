@@ -27,7 +27,7 @@ const emptyApplicant = { full_name:"", date_of_birth:"", gender:"", father_name:
 export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { schoolId: string; pageSlug?: string }) {
   const [tab,setTab]=useState<Tab>(pageSlug as Tab);
   useEffect(() => {
-    const nextTab = (["overview", "applicants", "assessments", "question-papers", "collections", "settings"] as const).includes(pageSlug as Tab)
+    const nextTab = (["overview", "applicants", "approvals", "assessments", "question-papers", "collections", "settings"] as const).includes(pageSlug as Tab)
       ? pageSlug as Tab
       : "overview";
     setTab(nextTab);
