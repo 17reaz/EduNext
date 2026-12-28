@@ -1,6 +1,6 @@
 # HR Module Completion
 
-- **Status:** In progress (88% estimated)
+- **Status:** In progress (92% estimated)
 - **Target branch:** `main`
 - **Audit date:** 28 Dec 2026
 - **School scope:** Every operational record is scoped by `school_id`.
@@ -17,11 +17,12 @@
 - Payroll periods and employee salary entries; net salary is calculated by a database trigger.
 - Payroll lifecycle: draft approval, salary-value guard after approval, period lock and payment posting through a permission-checked RPC.
 - Payslip print view with browser Print / Save as PDF.
+- Private employee document vault: PDF/JPG/PNG uploads up to 10 MB, metadata register and short-lived signed downloads.
 - Work schedules, employee schedule overrides, overview metrics, searchable lists and CSV exports.
 
 ## Database security and integrity
 
-- RLS enabled and verified on eleven HR tables:
+- RLS enabled and verified on twelve HR tables:
   - `hr_employee_profiles`
   - `hr_employee_attendance`
   - `hr_leave_applications`
@@ -33,6 +34,7 @@
   - `hr_work_schedules`
   - `hr_leave_balances`
   - `hr_leave_transactions`
+  - `hr_employee_documents`
 - Permission-checked RPCs: `review_hr_request`, `initialize_hr_leave_balances`, `rollover_hr_leave_balances`, `hr_payroll_action`.
 - Payroll trigger calculates net salary and prevents salary edits after approval; payment updates are allowed only through the payroll RPC.
 - Database constraints cover leave date ranges, payroll period dates, attendance checkout and schedule times.
@@ -40,7 +42,7 @@
 
 ## Remaining before completion
 
-- Secure employee document storage with private object access and document metadata.
+- Employee document delete/replace lifecycle and expiry reminders.
 - Onboarding checklist, contract/confirmation reminders, resignation and exit clearance.
 - School-calendar-aware working-day leave calculations (current leave request duration is calendar-day based).
 - More detailed attendance rules and analytics: late thresholds, overtime, missing attendance and configurable holidays.
@@ -50,7 +52,8 @@
 
 - [x] Supabase migrations applied.
 - [x] New RPC signatures and payroll triggers verified.
-- [x] RLS enabled on all eleven HR tables.
+- [x] RLS enabled on all twelve HR tables.
+- [x] Private `hr-employee-documents` bucket and three storage-object policies verified.
 - [ ] GitHub CI TypeScript, unit tests and lint confirmation for latest UI changes.
 - [ ] Browser acceptance and production deployment verification.
 
@@ -63,3 +66,7 @@
 - Payroll workflow guard fix: `d555f3421af46268f42b98c7074d1596871a8b5f`
 - Leave carry-forward: `7a95ec9039a2d88f170fee3856061a95ae435f15`
 - Development progress: `a1ae196e89e2c32670f6e5d726c072d8e88ac30f`
+
+- Private document vault migration: `2e4c34858b767d8771aa5d631b5e4cac3f891a2d`
+- Employee documents navigation and UI: `145fe869c7646190d77bb78d5c2e358c146fe0d4`
+- HR progress update: `878308056c744ff7eeb36a2a45b5efd11e1f8714`
