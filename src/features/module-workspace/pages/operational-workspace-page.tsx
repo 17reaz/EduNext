@@ -128,6 +128,7 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
     setLoading(false);
   }, [definition, schoolId, moduleKey, pageKey]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes this page with its Supabase workspace asynchronously.
   useEffect(() => { void load(); }, [load]);
 
   const visibleRows = useMemo(() => {
