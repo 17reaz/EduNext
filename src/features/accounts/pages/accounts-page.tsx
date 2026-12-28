@@ -46,14 +46,30 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
     try{
       let a=await listAccounts(schoolId);
       if(a.length===0){await initializeAccounting(schoolId);a=await listAccounts(schoolId);}
-      const [y,e,l,b,s,studentRows,invoiceRows,concessionRows]=await Promise.all([listFiscalYears(schoolId),listJournalEntries(schoolId),listJournalLines(schoolId),listBankAccounts(schoolId),listBankStatementLines(schoolId),listAccountStudents(schoolId),listAccountInvoices(schoolId),listFeeConcessions(schoolId)]);
+      const wantsEntries=["overview","vouchers","reports","reconciliation"].includes(pageSlug);
+      const wantsLines=["overview","reports","reconciliation"].includes(pageSlug);
+      const wantsBanks=["overview","bank-cash","reconciliation"].includes(pageSlug);
+      const wantsStatements=["bank-cash","reconciliation"].includes(pageSlug);
+      const wantsStudents=["group-invoices","fee-concessions"].includes(pageSlug);
+      const wantsConcessions=pageSlug==="fee-concessions";
+      const wantsYears=["overview","settings"].includes(pageSlug);
+      const [y,e,l,b,s,studentRows,invoiceRows,concessionRows]=await Promise.all([
+        wantsYears?listFiscalYears(schoolId):Promise.resolve([] as FiscalYear[]),
+        wantsEntries?listJournalEntries(schoolId):Promise.resolve([] as JournalEntry[]),
+        wantsLines?listJournalLines(schoolId):Promise.resolve([] as JournalLine[]),
+        wantsBanks?listBankAccounts(schoolId):Promise.resolve([] as BankAccount[]),
+        wantsStatements?listBankStatementLines(schoolId):Promise.resolve([] as BankStatementLine[]),
+        wantsStudents?listAccountStudents(schoolId):Promise.resolve([] as AccountStudent[]),
+        wantsConcessions?listAccountInvoices(schoolId):Promise.resolve([] as AccountInvoice[]),
+        wantsConcessions?listFeeConcessions(schoolId):Promise.resolve([] as FeeConcession[]),
+      ]);
       setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);setStudents(studentRows);setInvoices(invoiceRows);setConcessions(concessionRows);
       setVoucher(v=>({...v,debitAccountId:v.debitAccountId||a.find(x=>x.code==="1000")?.id||"",creditAccountId:v.creditAccountId||a.find(x=>x.code==="4000")?.id||""}));
       setBankDraft(v=>({...v,accountId:v.accountId||a.find(x=>x.code==="1010")?.id||""}));
       setStatementDraft(v=>({...v,bankAccountId:v.bankAccountId||b[0]?.id||""}));
     }catch(e){setError(e instanceof Error?e.message:"Unable to load accounting workspace.");}
     finally{setLoading(false);}
-  },[schoolId]);
+  },[schoolId,pageSlug]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes this workspace with Supabase.
   useEffect(()=>{void load();},[load]);
 
