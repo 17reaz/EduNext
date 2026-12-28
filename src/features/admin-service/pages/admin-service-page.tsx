@@ -75,10 +75,6 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   const canUpdate = permissionKeys.some((key) => [
     "admin-service.update", "admin-service.update.update", "admin-service.manage.manage",
   ].includes(key));
-  const canDelete = permissionKeys.some((key) => [
-    "admin-service.delete", "admin-service.delete.delete", "admin-service.manage.manage",
-  ].includes(key));
-
   const load = useCallback(async () => {
     if (!schoolId || !canView) { setLoading(false); return; }
     setLoading(true);
