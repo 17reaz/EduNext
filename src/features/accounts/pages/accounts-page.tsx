@@ -34,8 +34,9 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const load=useCallback(async()=>{
     if(!schoolId)return; setLoading(true);setError("");
     try{
-      await initializeAccounting(schoolId);
-      const [a,y,e,l,b,s]=await Promise.all([listAccounts(schoolId),listFiscalYears(schoolId),listJournalEntries(schoolId),listJournalLines(schoolId),listBankAccounts(schoolId),listBankStatementLines(schoolId)]);
+      let a=await listAccounts(schoolId);
+      if(a.length===0){await initializeAccounting(schoolId);a=await listAccounts(schoolId);}
+      const [y,e,l,b,s]=await Promise.all([listFiscalYears(schoolId),listJournalEntries(schoolId),listJournalLines(schoolId),listBankAccounts(schoolId),listBankStatementLines(schoolId)]);
       setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);
       setVoucher(v=>({...v,debitAccountId:v.debitAccountId||a.find(x=>x.code==="1000")?.id||"",creditAccountId:v.creditAccountId||a.find(x=>x.code==="4000")?.id||""}));
       setBankDraft(v=>({...v,accountId:v.accountId||a.find(x=>x.code==="1010")?.id||""}));
@@ -84,9 +85,12 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
     {notice&&<div role="status" className="flex gap-2 rounded-md border bg-muted p-3 text-sm"><CheckCircle2 className="size-4"/>{notice}</div>}
     {loading?<div className="rounded-lg border bg-card p-12 text-center text-sm text-muted-foreground">Loading accounting records…</div>:<>
       {pageSlug==="overview"&&<>
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
-          ["Ledger accounts",accounts.length,BookOpen],["Posted vouchers",posted.length,ShieldCheck],["Income",money(income),Wallet],["Expenses",money(expense),Landmark]
-        ].map(([label,value,Icon])=><article key={String(label)} className="rounded-lg border bg-card p-4"><div className="flex justify-between text-sm text-muted-foreground"><span>{label}</span><Icon className="size-4"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{value}</p></article>)}</section>
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-lg border bg-card p-4"><div className="flex justify-between text-sm text-muted-foreground"><span>Ledger accounts</span><BookOpen className="size-4"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{accounts.length}</p></article>
+          <article className="rounded-lg border bg-card p-4"><div className="flex justify-between text-sm text-muted-foreground"><span>Posted vouchers</span><ShieldCheck className="size-4"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{posted.length}</p></article>
+          <article className="rounded-lg border bg-card p-4"><div className="flex justify-between text-sm text-muted-foreground"><span>Income</span><Wallet className="size-4"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{money(income)}</p></article>
+          <article className="rounded-lg border bg-card p-4"><div className="flex justify-between text-sm text-muted-foreground"><span>Expenses</span><Landmark className="size-4"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{money(expense)}</p></article>
+        </section>
         <section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]"><div className="rounded-lg border bg-card p-4"><h2 className="font-semibold">Recent vouchers</h2><div className="mt-3 divide-y">{entries.slice(0,6).map(e=><div key={e.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><div><p className="font-medium">{e.entry_number} · {e.description}</p><p className="text-xs text-muted-foreground">{e.entry_date} · {e.voucher_type}</p></div><div className="text-right"><p className="font-semibold tabular-nums">{money(Number(e.total_debit))}</p><p className="text-xs capitalize text-muted-foreground">{e.status}</p></div></div>)}{entries.length===0&&<p className="py-6 text-sm text-muted-foreground">No vouchers yet. Start by creating a journal voucher.</p>}</div></div>
         <div className="rounded-lg border bg-card p-4"><h2 className="font-semibold">Accounting controls</h2><dl className="mt-3 space-y-3 text-sm"><div className="flex justify-between gap-2"><dt className="text-muted-foreground">Active fiscal year</dt><dd className="font-medium">{activeYear?.name??"Not configured"}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">Trial balance</dt><dd className="font-medium">{money(trialDebit)} / {money(trialCredit)}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">Unposted vouchers</dt><dd className="font-medium">{entries.filter(e=>e.status==="draft").length}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">Bank accounts</dt><dd className="font-medium">{bankAccounts.length}</dd></div></dl><p className="mt-4 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">New student invoices, completed fee payments and expenses are mirrored to the accounting journal automatically.</p></div></section>
       </>}
