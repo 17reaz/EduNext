@@ -1,3 +1,9 @@
+# Supabase Auth password policy for local development.
+# Mirror these values in the hosted project's Authentication > Sign In / Providers settings.
+[auth]
+password_min_length = 12
+password_requirements = "lower_upper_letters_digits_symbols"
+
 # Public endpoints validate a one-time application upload token or an authenticated
 # school permission inside the function. Do not enable gateway JWT verification.
 [functions.upload-public-application-document]
