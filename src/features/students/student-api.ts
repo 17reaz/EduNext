@@ -49,11 +49,11 @@ export type StudentDraft = {
 const rpcUntyped = supabase.rpc as unknown as (\n  functionName: string,\n  args: Record<string, unknown>,\n) => Promise<{ data: unknown; error: { message: string } | null }>;\n\nexport async function listSchoolStudents(
   schoolId: string, search = "", limit = 50, offset = 0,
 ): Promise<StudentRecord[]> {
-  const { data, error } = await rpcUntyped("search_school_students", {
+  const { data, error } = await supabase.rpc("search_school_students", {
     p_school_id: schoolId, p_search: search.trim(), p_limit: limit, p_offset: offset,
   });
   if (error) throw error;
-  return Array.isArray(data) ? (data as unknown as StudentRecord[]) : [];
+  return data as StudentRecord[];
 }
 export async function getSchoolStudentProfile(schoolId: string, studentId: string): Promise<StudentProfile> {
   const { data, error } = await supabase.rpc("get_school_student_profile", {
