@@ -117,8 +117,7 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
 
   async function submitAudience(event: FormEvent) {
     event.preventDefault();
-    const recipients: Contact[] = audienceDraft.recipientsText.split(/\r?
-/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const recipients: Contact[] = audienceDraft.recipientsText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
       const [name, contact] = line.includes(",") ? line.split(",", 2).map((part) => part.trim()) : ["", line];
       return contact.includes("@") ? { name, email: contact.toLowerCase() } : { name, phone: contact.replace(/[\s-]/g, "") };
     });
@@ -234,8 +233,7 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
   function exportDeliveries() {
     const rows = filtered(deliveries);
     const headers = ["created_at","channel","recipient","recipient_name","subject","status","error_message","provider_message_id"];
-    const csv = [headers.join(","), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(","))].join("\r
-");
+    const csv = [headers.join(","), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(","))].join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "communications-delivery-logs.csv"; anchor.click(); URL.revokeObjectURL(url);
   }
