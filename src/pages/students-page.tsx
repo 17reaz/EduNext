@@ -181,6 +181,11 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         delete payload.emergency_contact_phone;
         delete payload.notes;
       }
+      const saveGuardians = guardians.filter((guardian) => guardian.full_name.trim()).map((guardian) => {
+        const safeGuardian = { ...guardian };
+        if (!canViewSensitiveProfile) delete safeGuardian.occupation;
+        return safeGuardian;
+      });
       let newPhotoPath: string | null = null;
       if (photo) {
         if (!id) id = crypto.randomUUID();
@@ -188,7 +193,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         payload.photo_path = newPhotoPath;
       }
       try {
-        id = await saveSchoolStudent(schoolId, id, payload, guardians.filter((g) => g.full_name.trim()));
+        id = await saveSchoolStudent(schoolId, id, payload, saveGuardians);
       } catch (saveError) {
         if (newPhotoPath) {
           const { error: cleanupError } = await supabase.storage.from("student-files").remove([newPhotoPath]);
@@ -299,7 +304,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
               <label><span className={labelClass}>Relationship</span><select value={guardian.relationship ?? ""} onChange={(e) => updateGuardian(index,"relationship",e.target.value)} className={fieldClass}><option>Father</option><option>Mother</option><option>Guardian</option><option>Other</option></select></label>
               <label><span className={labelClass}>Phone</span><input value={guardian.phone ?? ""} onChange={(e) => updateGuardian(index,"phone",e.target.value)} className={fieldClass} /></label>
               <label><span className={labelClass}>Email</span><input type="email" value={guardian.email ?? ""} onChange={(e) => updateGuardian(index,"email",e.target.value)} className={fieldClass} /></label>
-              <label><span className={labelClass}>Occupation</span><input value={guardian.occupation ?? ""} onChange={(e) => updateGuardian(index,"occupation",e.target.value)} className={fieldClass} /></label>
+              {canViewSensitiveProfile && <label><span className={labelClass}>Occupation</span><input value={guardian.occupation ?? ""} onChange={(e) => updateGuardian(index,"occupation",e.target.value)} className={fieldClass} /></label>}
               <div className="flex items-end justify-between"><label className="flex items-center gap-2 pb-2 text-xs"><input type="checkbox" checked={!!guardian.is_primary} onChange={(e) => updateGuardian(index,"is_primary",e.target.checked)} />Primary guardian</label>{guardians.length > 1 && <button type="button" onClick={() => setGuardians((items) => items.filter((_,i) => i !== index))} className="pb-2 text-xs text-destructive">Remove</button>}</div>
             </div>)}
           </div></div>
