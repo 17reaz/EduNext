@@ -11,6 +11,7 @@ type Overview = { employees:number; active_employees:number; present_today:numbe
 type HRCheck = { id:string; title:string; count:number; detail:string; tone:"warning"|"info" };
 const client = supabase as any;
 const today = () => new Date().toISOString().slice(0,10);
+const HR_PAGE_SIZE = 50;
 const money = (n:number) => new Intl.NumberFormat("en-BD",{style:"currency",currency:"BDT",maximumFractionDigits:0}).format(n||0);
 const titles:Record<string,string> = {employees:"Employees",attendance:"Attendance",applications:"Leave applications","employee-documents":"Employee documents",payroll:"Payroll", "schedule-override":"Schedule overrides","profile-update-requests":"Profile update requests","data-checks":"Data checks",reports:"HR reports","work-schedules":"Work schedules",settings:"HR settings"};
 const statusTone = (s:string) => s==="approved"||s==="paid"||s==="active"||s==="present" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : s==="rejected"||s==="absent"||s==="terminated" ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300";
@@ -31,6 +32,8 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [search,setSearch]=useState("");
+ const [pageIndex,setPageIndex]=useState(0);
+ const [totalRows,setTotalRows]=useState(0);
  const [form,setForm]=useState<Record<string,string>>({});
  const title=titles[pageSlug]??"HR workspace";
 
@@ -41,16 +44,16 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
    const [people,summary,leave,attendance,profiles,documents,requests,payroll,schedules,workSchedules,types,periodData]=await Promise.all([
     listSchoolStaff(schoolId),
     client.rpc("get_hr_overview",{p_school_id:schoolId}),
-    client.from("hr_leave_applications").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
-    client.from("hr_employee_attendance").select("*").eq("school_id",schoolId).order("attendance_date",{ascending:false}).limit(100),
-    client.from("hr_employee_profiles").select("*").eq("school_id",schoolId).limit(100),
-    client.from("hr_employee_documents").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
-    client.from("hr_profile_update_requests").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
-    client.from("hr_payroll_entries").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(100),
-    client.from("hr_schedule_overrides").select("*").eq("school_id",schoolId).order("override_date",{ascending:false}).limit(100),
-    client.from("hr_work_schedules").select("*").eq("school_id",schoolId).order("name"),
+    client.from("hr_leave_applications").select("*",{count:"exact"}).eq("school_id",schoolId).order("created_at",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
+    client.from("hr_employee_attendance").select("*",{count:"exact"}).eq("school_id",schoolId).order("attendance_date",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
+    client.from("hr_employee_profiles").select("*",{count:"exact"}).eq("school_id",schoolId).order("created_at",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
+    client.from("hr_employee_documents").select("*",{count:"exact"}).eq("school_id",schoolId).order("created_at",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
+    client.from("hr_profile_update_requests").select("*",{count:"exact"}).eq("school_id",schoolId).order("created_at",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
+    client.from("hr_payroll_entries").select("*",{count:"exact"}).eq("school_id",schoolId).order("created_at",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
+    client.from("hr_schedule_overrides").select("*",{count:"exact"}).eq("school_id",schoolId).order("override_date",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
+    client.from("hr_work_schedules").select("*",{count:"exact"}).eq("school_id",schoolId).order("name").range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1),
     client.from("hr_leave_types").select("*").eq("school_id",schoolId).eq("is_active",true).order("name"),
-    client.from("hr_payroll_periods").select("*").eq("school_id",schoolId).order("period_start",{ascending:false}).limit(50)
+    client.from("hr_payroll_periods").select("*",{count:"exact"}).eq("school_id",schoolId).order("period_start",{ascending:false}).range(pageIndex*HR_PAGE_SIZE,pageIndex*HR_PAGE_SIZE+HR_PAGE_SIZE-1)
    ]);
    if(people) setStaff(people);
    if(summary.error) throw summary.error;
@@ -59,6 +62,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
    const selected=pageSlug==="schedule-override"?schedules:pageSlug==="work-schedules"?workSchedules:pageSlug==="employees"?{data:people,error:null}:pageSlug==="settings"?{data:types.data??[],error:types.error}:pick[pageSlug];
    if(selected?.error)throw selected.error;
    setRows((selected?.data??[]) as Row[]);
+   setTotalRows(selected?.count ?? selected?.data?.length ?? 0);
    if(types.error)throw types.error;if(periodData.error)throw periodData.error;
    setLeaveTypes(types.data??[]);setPeriods(periodData.data??[]);
    const todayDate=today();const within30=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
@@ -85,7 +89,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
 
   }catch(e){setError(e instanceof Error?e.message:"Unable to load HR data.");}
   finally{setLoading(false);}
- },[schoolId,pageSlug]);
+ },[schoolId,pageSlug,pageIndex]);
 
  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the view with Supabase records.
  useEffect(()=>{void load();},[load]);
@@ -214,8 +218,9 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
    {pageSlug==="schedule-override"&&<><Field label="Override date" type="date" value={form.override_date??today()} change={v=>set("override_date",v)}/><Field label="Starts at" type="time" value={form.starts_at??"09:00"} change={v=>set("starts_at",v)}/><Field label="Ends at" type="time" value={form.ends_at??"17:00"} change={v=>set("ends_at",v)}/><Field label="Reason" value={form.reason??""} change={v=>set("reason",v)}/></>}
    {pageSlug==="settings"&&<><Field label="Leave type name" value={form.name??""} change={v=>set("name",v)}/><Field label="Annual quota (days)" type="number" value={form.annual_quota??"0"} change={v=>set("annual_quota",v)}/><SelectField label="Paid leave" value={form.is_paid??"true"} change={v=>set("is_paid",v)} options={["true","false"]} labels={["Paid","Unpaid"]}/></>}
   </div><button disabled={saving} className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving?"Saving...":"Save record"}</button></form></HRFormSurface>}
-  <section className="overflow-hidden rounded-lg border bg-card"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">{title} records</h3><p className="mt-1 text-xs text-muted-foreground">{rows.length} records · Current school</p></div><div className="flex gap-2"><div className="relative"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-9 w-48 rounded-md border bg-background pl-8 pr-3 text-sm"/></div><button onClick={downloadCsv} className="rounded-md border px-3 text-sm" title="Export CSV"><Download className="size-4"/></button></div></div>
+  <section className="overflow-hidden rounded-lg border bg-card"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">{title} records</h3><p className="mt-1 text-xs text-muted-foreground">{totalRows.toLocaleString()} records · Showing page {pageIndex+1} · {HR_PAGE_SIZE} per page</p></div><div className="flex gap-2"><div className="relative"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-9 w-48 rounded-md border bg-background pl-8 pr-3 text-sm"/></div><button onClick={downloadCsv} className="rounded-md border px-3 text-sm" title="Export CSV"><Download className="size-4"/></button></div></div>
    {loading?<p className="p-10 text-center text-sm text-muted-foreground">Loading HR records...</p>:visible.length===0?<p className="p-10 text-center text-sm text-muted-foreground">No records found.</p>:<div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Employee / Record</th><th className="px-4 py-3">Date / Period</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Details</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y">{visible.map(r=><tr key={r.id}><td className="px-4 py-3 font-medium">{r.staff_id?staffName(r.staff_id):r.full_name??r.employee_code??r.period_name??r.name??r.title??"Record"}<p className="text-xs text-muted-foreground">{r.employee_code??r.department??r.reason??r.period_name??r.name??""}</p></td><td className="px-4 py-3 text-muted-foreground">{r.attendance_date??r.start_date??r.period_start??r.override_date??r.created_at?.slice(0,10)??"—"}</td><td className="px-4 py-3"><span className={"rounded-full px-2 py-1 text-xs "+statusTone(r.status??r.employment_status??r.payment_status??"pending")}>{r.status??r.employment_status??r.payment_status??"active"}</span></td><td className="px-4 py-3 text-xs text-muted-foreground">{r.title??r.reason??r.remarks??(r.net_salary!=null?money(Number(r.net_salary)):r.file_name??r.email??r.employment_type??"—")}</td><td className="px-4 py-3">{pageSlug==="employee-documents"?<button onClick={()=>void downloadDocument(r)} className="rounded border px-2 py-1 text-xs">Download</button>:pageSlug==="payroll"?<button onClick={()=>printPayslip(r)} className="rounded border px-2 py-1 text-xs">Print payslip</button>:r.status==="pending"&&["applications","profile-update-requests","schedule-override"].includes(pageSlug)?<div className="flex gap-1"><button onClick={()=>void review(pageSlug==="applications"?"hr_leave_applications":pageSlug==="profile-update-requests"?"hr_profile_update_requests":"hr_schedule_overrides",r.id,"approved")} className="rounded border px-2 py-1 text-xs text-emerald-700">Approve</button><button onClick={()=>void review(pageSlug==="applications"?"hr_leave_applications":pageSlug==="profile-update-requests"?"hr_profile_update_requests":"hr_schedule_overrides",r.id,"rejected")} className="rounded border px-2 py-1 text-xs text-red-700">Reject</button></div>:<span className="text-xs text-muted-foreground">—</span>}</td></tr>)}</tbody></table></div>}
+   <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3"><p className="text-xs text-muted-foreground">Search and CSV export apply to the current page.</p><div className="flex items-center gap-2"><button type="button" disabled={pageIndex===0||loading} onClick={()=>setPageIndex(value=>Math.max(0,value-1))} className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-40">Previous</button><span className="text-xs tabular-nums text-muted-foreground">Page {pageIndex+1} of {Math.max(1,Math.ceil(totalRows/HR_PAGE_SIZE))}</span><button type="button" disabled={loading||(pageIndex+1)*HR_PAGE_SIZE>=totalRows} onClick={()=>setPageIndex(value=>value+1)} className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-40">Next</button></div></div>
   </section>
  </div>;
 }
