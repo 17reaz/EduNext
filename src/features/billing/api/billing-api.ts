@@ -116,18 +116,22 @@ export async function listBillingSchools(page = 0, pageSize = 25): Promise<{ row
   const rows = (data ?? []) as BillingSchool[];
   return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize, totalCount: count ?? 0 };
 }
-export async function listPlatformSubscriptions() {
-  const { data, error } = await platform().from("subscriptions")
-    .select("id,school_id,plan_id,status,started_at,expires_at,grace_period_ends_at")
-    .order("started_at", { ascending: false });
-  if (error) throw error;
-  return data ?? [];
-}
-export async function listPlatformTransactions(page = 0, pageSize = 25): Promise<{ rows: BillingTransaction[]; hasMore: boolean; totalCount: number }> {
+export async function listPlatformSubscriptions(page = 0, pageSize = 25): Promise<{ rows: Record<string, unknown>[]; hasMore: boolean; totalCount: number }> {
   const from = Math.max(0, page) * pageSize;
-  const { data, error, count } = await platform().from("billing_transactions")
-    .select("id,school_id,subscription_id,plan_id,billing_months,amount,status,payment_method,payment_reference,payment_note,created_at,paid_at", { count: "exact" })
-    .eq("status", "pending")
+  const { data, error, count } = await platform().from("subscriptions")
+    .select("id,school_id,plan_id,status,started_at,expires_at,grace_period_ends_at", { count: "exact" })
+    .order("started_at", { ascending: false }).order("id", { ascending: false })
+    .range(from, from + pageSize);
+  if (error) throw error;
+  const rows = (data ?? []) as Record<string, unknown>[];
+  return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize, totalCount: count ?? 0 };
+}
+export async function listPlatformTransactions(page = 0, pageSize = 25, status?: string): Promise<{ rows: BillingTransaction[]; hasMore: boolean; totalCount: number }> {
+  const from = Math.max(0, page) * pageSize;
+  let query = platform().from("billing_transactions")
+    .select("id,school_id,subscription_id,plan_id,billing_months,amount,status,payment_method,payment_reference,payment_note,created_at,paid_at", { count: "exact" });
+  if (status) query = query.eq("status", status);
+  const { data, error, count } = await query
     .order("created_at", { ascending: false }).order("id", { ascending: false })
     .range(from, from + pageSize);
   if (error) throw error;
