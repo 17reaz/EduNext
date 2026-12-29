@@ -37,6 +37,7 @@ insert into identity.role_permissions(role_id, permission_id)
 select r.id, p.id
 from identity.roles r
 join identity.permissions p on p.permission_key in (
+  'transport.passenger_assignments.view',
   'transport.passenger_assignments.create',
   'transport.passenger_assignments.update',
   'transport.passenger_assignments.delete'
@@ -74,6 +75,11 @@ declare
   v_capacity integer;
   v_active_count integer;
 begin
+  if tg_op = 'INSERT' and new.status <> 'active' then
+    raise exception 'New passenger assignments must start as active' using errcode = '22023';
+  end if;
+  if new.status <> 'active' then return new; end if;
+
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtext(new.school_id::text),
     pg_catalog.hashtext(new.vehicle_id::text)
@@ -120,3 +126,12 @@ on transport.passenger_assignments
 for each row execute function private.validate_transport_passenger_assignment();
 
 revoke all on function private.validate_transport_passenger_assignment() from public, anon, authenticated;
+
+
+create policy transport_vehicles_passenger_assignment_lookup on transport.vehicles
+for select to authenticated
+using (private.is_school_member(school_id) and private.has_school_permission(school_id, 'transport.passenger_assignments.view'));
+
+create policy transport_routes_passenger_assignment_lookup on transport.routes
+for select to authenticated
+using (private.is_school_member(school_id) and private.has_school_permission(school_id, 'transport.passenger_assignments.view'));
