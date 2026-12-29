@@ -12,13 +12,19 @@ declare
   v_item_id uuid;
   v_balance numeric(14,2);
   v_delta numeric(14,2);
+  v_exclude_id uuid;
 begin
   if tg_op = 'DELETE' then
+    v_exclude_id := old.id;
     v_school_id := old.school_id;
     v_item_id := old.item_id;
   else
     v_school_id := new.school_id;
     v_item_id := new.item_id;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    v_exclude_id := old.id;
   end if;
 
   if tg_op = 'UPDATE' and (
@@ -44,7 +50,7 @@ begin
   into v_balance
   from inventory.stock_movements m
   where m.school_id = v_school_id and m.item_id = v_item_id
-    and (tg_op = 'INSERT' or m.id is distinct from old.id);
+    and (v_exclude_id is null or m.id is distinct from v_exclude_id);
 
   if tg_op = 'DELETE' then
     if v_balance < 0 then
