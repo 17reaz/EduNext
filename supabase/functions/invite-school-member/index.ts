@@ -28,17 +28,30 @@ Deno.serve(async(req:Request)=>{
   if(pe||allowed!==true)return reply({error:"You cannot manage school invitations"},403);
   const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
   if(action==="resend"){
-   const {data:rows,error}=await caller.rpc("get_school_invitations",{p_school_id:school});
-   if(error)return reply({error:"Unable to verify invitation"},400);
-   const row=(rows??[]).find((x:{id:string;status:string})=>x.id===String(b.invitation_id)&&x.status==="pending");
-   if(!row)return reply({error:"Pending invitation not found or expired"},404);
-   const {data:link,error:le}=await admin.auth.admin.generateLink({type:"invite",email:row.email,options:{data:{full_name:row.full_name},...(redirectTo?{redirectTo}:{})}});
-   if(le||!link.properties?.action_link)return reply({error:le?.message??"Could not generate invitation link"},400);
-   const key=Deno.env.get("RESEND_API_KEY");
-   if(!key)return reply({error:"Resend is not configured for invitation delivery"},500);
-   const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({from:Deno.env.get("EMAIL_FROM")??"EduNex <no-reply@no-reply.reaz.shop>",to:[row.email],subject:"Your EduNex school invitation",html:`<p>Hello ${String(row.full_name).replace(/[&<>"]/g,"")},</p><p>You have been invited to join a school on EduNex.</p><p><a href="${link.properties.action_link}">Accept invitation and set up your account</a></p>`}),signal:AbortSignal.timeout(20000)});
-   if(!mail.ok)return reply({error:"Email provider could not send the invitation"},502);
-   return reply({resent:true,email:row.email});
+   const {data:claimed,error:claimError}=await caller.rpc("claim_school_invitation_resend",{p_school_id:school,p_invitation_id:String(b.invitation_id??"")});
+   if(claimError)return reply({error:claimError.message.includes("cooldown")?"Please wait before resending this invitation.":"Pending invitation not found or resend is not permitted."},claimError.message.includes("cooldown")?429:404);
+   const row=Array.isArray(claimed)?claimed[0]:claimed;
+   if(!row?.email||!row?.full_name)return reply({error:"Pending invitation not found or expired"},404);
+   const recordResult=async(success:boolean,errorMessage:string|null=null)=>{
+    const {error}=await admin.rpc("complete_school_invitation_resend",{p_school_id:school,p_invitation_id:String(b.invitation_id),p_success:success,p_error:errorMessage});
+    if(error)console.error("Invitation resend audit update failed:",error.message);
+   };
+   try{
+    const {data:link,error:le}=await admin.auth.admin.generateLink({type:"invite",email:row.email,options:{data:{full_name:row.full_name},redirectTo}});
+    if(le||!link.properties?.action_link){
+     await recordResult(false,le?.message??"Could not generate invitation link");
+     return reply({error:"Could not generate invitation link"},502);
+    }
+    const key=Deno.env.get("RESEND_API_KEY");
+    if(!key){await recordResult(false,"Resend is not configured");return reply({error:"Resend is not configured for invitation delivery"},500);}
+    const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({from:Deno.env.get("EMAIL_FROM")??"EduNex <no-reply@no-reply.reaz.shop>",to:[row.email],subject:"Your EduNex school invitation",html:`<p>Hello ${String(row.full_name).replace(/[&<>"]/g,"")},</p><p>You have been invited to join a school on EduNex.</p><p><a href="${link.properties.action_link}">Accept invitation and set up your account</a></p>`}),signal:AbortSignal.timeout(20000)});
+    if(!mail.ok){await recordResult(false,"Email provider could not send the invitation");return reply({error:"Email provider could not send the invitation"},502);}
+    await recordResult(true);
+    return reply({resent:true,email:row.email});
+   }catch(sendError){
+    await recordResult(false,sendError instanceof Error?sendError.message.slice(0,500):"Unexpected invitation delivery failure");
+    throw sendError;
+   }
   }
   if(action!=="invite")return reply({error:"Unsupported action"},400);
   const email=String(b.email??"").trim().toLowerCase(),name=String(b.full_name??"").trim(),code=String(b.employee_code??"").trim();
