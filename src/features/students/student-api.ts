@@ -96,11 +96,9 @@ export async function setSchoolStudentPhoto(schoolId: string, studentId: string,
   if (error) throw error;
 }
 
-export async function deleteSchoolStudentDocument(schoolId: string, studentId: string, documentId: string, storagePath: string) {
-  const { error: storageError } = await supabase.storage.from("student-files").remove([storagePath]);
-  if (storageError) throw storageError;
-  const { error } = await supabase.rpc("delete_student_document", {
-    p_school_id: schoolId, p_student_id: studentId, p_document_id: documentId,
+export async function deleteSchoolStudentDocument(schoolId: string, studentId: string, documentId: string) {
+  const { error } = await supabase.functions.invoke("delete-student-document", {
+    body: { school_id: schoolId, student_id: studentId, document_id: documentId },
   });
   if (error) throw error;
 }
