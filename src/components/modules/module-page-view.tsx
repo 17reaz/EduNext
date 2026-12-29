@@ -187,7 +187,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const [studentsResult, itemsResult, distributionsResult] = await Promise.all([
           studentIds.length ? supabase.schema("people").from("students").select("id,student_code,first_name,last_name").eq("school_id", schoolId).in("id", studentIds) : Promise.resolve({ data: [], error: null }),
           itemIds.length ? supabase.schema("inventory").from("items").select("id,name,sku").eq("school_id", schoolId).in("id", itemIds) : Promise.resolve({ data: [], error: null }),
-          distributionIds.length ? supabase.schema("inventory").from("material_distributions").select("id,distribution_no").eq("school_id", schoolId).in("id", distributionIds) : Promise.resolve({ data: [], error: null }),
+          distributionIds.length ? db.schema("inventory").from("material_distributions").select("id,distribution_no").eq("school_id", schoolId).in("id", distributionIds) : Promise.resolve({ data: [], error: null }),
         ]);
         if (studentsResult.error) setError(studentsResult.error.message);
         if (itemsResult.error) setError(itemsResult.error.message);
@@ -224,11 +224,11 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         if (error) setError(error.message);
         next.items = (values ?? []).map((v) => ({ value: v.id, label: (v.sku ? v.sku + " · " : "") + v.name + " (" + v.unit + ")" }));
       } else if (key === "requests") {
-        const { data: values, error } = await supabase.schema("inventory").from("material_requests").select("id,request_no,student_id,item_id,quantity").eq("school_id", schoolId).eq("status", "approved").order("request_date", { ascending: false }).limit(500);
+        const { data: values, error } = await db.schema("inventory").from("material_requests").select("id,request_no,student_id,item_id,quantity").eq("school_id", schoolId).eq("status", "approved").order("request_date", { ascending: false }).limit(500);
         if (error) setError(error.message);
         next.requests = (values ?? []).map((v) => ({ value: v.id, label: v.request_no + " · qty " + v.quantity }));
       } else if (key === "distributions") {
-        const { data: values, error } = await supabase.schema("inventory").from("material_distributions").select("id,distribution_no,student_id,item_id,quantity,returned_quantity").eq("school_id", schoolId).order("issued_on", { ascending: false }).limit(500);
+        const { data: values, error } = await db.schema("inventory").from("material_distributions").select("id,distribution_no,student_id,item_id,quantity,returned_quantity").eq("school_id", schoolId).order("issued_on", { ascending: false }).limit(500);
         if (error) setError(error.message);
         next.distributions = (values ?? []).filter((v) => Number(v.quantity) > Number(v.returned_quantity)).map((v) => ({ value: v.id, label: v.distribution_no + " · outstanding " + (Number(v.quantity) - Number(v.returned_quantity)) }));
       } else if (key === "bankAccounts") {
