@@ -22,6 +22,13 @@ const fieldClass = "w-full rounded-md border bg-background px-3 py-2.5 text-sm o
 const labelClass = "mb-1.5 block text-xs font-medium text-muted-foreground";
 const STUDENT_PAGE_SIZE = 50;
 
+async function createStudentSignedUrlMap(paths: string[]): Promise<Map<string, string>> {
+  if (!paths.length) return new Map();
+  const { data, error } = await supabase.storage.from("student-files").createSignedUrls(paths, 3600);
+  if (error) throw error;
+  return new Map((data ?? []).flatMap((item) => item.signedUrl ? [[item.path, item.signedUrl] as [string, string]] : []));
+}
+
 export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = false }: { schoolId?: string; embedded?: boolean }) {
   const navigate = useNavigate();
   const { studentId: routeStudentId } = useParams<{ studentId: string }>();
@@ -115,16 +122,20 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
       setProfile(data);
       setDraft({ ...emptyDraft, ...data.student } as StudentDraft);
       setGuardians(data.guardians.length ? data.guardians : [{ ...emptyGuardian }]);
-      if (data.student.photo_path) {
-        const { data: signed } = await supabase.storage.from("student-files").createSignedUrl(data.student.photo_path, 3600);
-        if (active) setPhotoUrl(signed?.signedUrl ?? "");
-      } else setPhotoUrl("");
-      const urls: Record<string, string> = {};
-      await Promise.all(data.documents.map(async (doc) => {
-        const { data: signed } = await supabase.storage.from("student-files").createSignedUrl(doc.storage_path, 3600);
-        if (signed?.signedUrl) urls[doc.id] = signed.signedUrl;
-      }));
-      if (active) setDocumentUrls(urls);
+      const paths = [
+        ...(data.student.photo_path ? [data.student.photo_path] : []),
+        ...data.documents.map((doc) => doc.storage_path),
+      ];
+      const signedByPath = await createStudentSignedUrlMap(paths);
+      if (active) {
+        setPhotoUrl(data.student.photo_path ? signedByPath.get(data.student.photo_path) ?? "" : "");
+        const urls: Record<string, string> = {};
+        for (const doc of data.documents) {
+          const signedUrl = signedByPath.get(doc.storage_path);
+          if (signedUrl) urls[doc.id] = signedUrl;
+        }
+        setDocumentUrls(urls);
+      }
     }).catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Unable to load student profile."); })
       .finally(() => { if (active) setProfileLoading(false); });
     return () => { active = false; };
@@ -236,11 +247,12 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         await registerStudentDocument(schoolId, selectedId, "General document", file, path);
       }
       const refreshed = await getSchoolStudentProfile(schoolId, selectedId);
+      const signedByPath = await createStudentSignedUrlMap(refreshed.documents.map((doc) => doc.storage_path));
       const urls: Record<string, string> = {};
-      await Promise.all(refreshed.documents.map(async (doc) => {
-        const { data: signed } = await supabase.storage.from("student-files").createSignedUrl(doc.storage_path, 3600);
-        if (signed?.signedUrl) urls[doc.id] = signed.signedUrl;
-      }));
+      for (const doc of refreshed.documents) {
+        const signedUrl = signedByPath.get(doc.storage_path);
+        if (signedUrl) urls[doc.id] = signedUrl;
+      }
       setDocumentUrls(urls);
       setProfile(refreshed); setNotice("Documents uploaded successfully.");
     } catch (err) { setError(err instanceof Error ? err.message : "Document upload failed."); }
