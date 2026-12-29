@@ -40,6 +40,10 @@ export default function SchoolOnboardingPage() {
     setError("");
 
     try {
+      const { data: canonicalSlug, error: slugError } = await supabase.rpc("canonicalize_school_slug", { p_value: slug });
+      if (slugError) throw slugError;
+      if (!canonicalSlug) throw new Error("Enter a school name that produces a valid URL slug.");
+      setSlug(canonicalSlug);
       const normalizedEmail = email.trim().toLowerCase();
       const normalizedPhone = phone.trim();
       const normalizedAddress = address.trim();
@@ -52,7 +56,7 @@ export default function SchoolOnboardingPage() {
       if (normalizedAddress.length > 500) throw new Error("School address must not exceed 500 characters.");
       const { data, error: rpcError } = await supabase.rpc("create_school_for_current_user", {
         p_school_name: schoolName.trim(),
-        p_slug: slug.trim(),
+        p_slug: canonicalSlug,
         p_admin_full_name: adminName.trim(),
         p_email: normalizedEmail || undefined,
         p_phone: normalizedPhone || undefined,
