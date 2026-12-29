@@ -355,7 +355,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
       .map(([key, value]) => "<tr><th>" + safe(formatFieldLabel(key)) + "</th><td>" + safe(value) + "</td></tr>").join("");
     const popup = window.open("", "_blank", "width=800,height=700");
     if (!popup) { setError("Allow pop-ups to print this slip."); return; }
-    popup.document.write("<!doctype html><html><head><title>" + title + "</title><style>body{font:14px Arial,sans-serif;padding:32px;color:#111}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #ccc;padding:10px;text-align:left}th{width:32%;background:#f5f5f5}.sign{display:flex;justify-content:space-between;margin-top:80px}</style></head><body><h1>" + title + "</h1><p>EduNex · " + safe(module.title) + "</p><table>" + fields + "</table><div class='sign'><span>Received by: __________________</span><span>Authorized by: __________________</span></div><script>window.onload=()=>window.print()<\/script></body></html>");
+    popup.document.write("<!doctype html><html><head><title>" + title + "</title><style>body{font:14px Arial,sans-serif;padding:32px;color:#111}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #ccc;padding:10px;text-align:left}th{width:32%;background:#f5f5f5}.sign{display:flex;justify-content:space-between;margin-top:80px}</style></head><body><h1>" + title + "</h1><p>EduNex · " + safe(module.title) + "</p><table>" + fields + "</table><div class='sign'><span>Received by: __________________</span><span>Authorized by: __________________</span></div><script>window.onload=()=>window.print()</script></body></html>");
     popup.document.close();
   }
 
