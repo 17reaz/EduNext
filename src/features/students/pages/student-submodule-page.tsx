@@ -87,14 +87,17 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
         const { data, error } = await table("people","student_prefects").select("*").eq("school_id",schoolId).order("starts_on",{ascending:false});
         if (error) throw error; setRows((data ?? []) as Row[]);
       } else if (pageSlug === "diary") {
-        const { data, error, count } = await table("people","student_diary_entries")
-          .select("*", { count: "exact" }).eq("school_id",schoolId)
-          .order("entry_date",{ascending:false}).order("created_at",{ascending:false})
-          .range(0,49);
+        const [{ data, error, count }, settingsResult] = await Promise.all([
+          table("people","student_diary_entries").select("*", { count: "exact" }).eq("school_id",schoolId)
+            .order("entry_date",{ascending:false}).order("created_at",{ascending:false}).range(0,49),
+          table("people","student_module_settings").select("settings").eq("school_id",schoolId).maybeSingle(),
+        ]);
         if (error) throw error;
+        if (settingsResult.error) throw settingsResult.error;
         const entries = (data ?? []) as Row[];
         setRows(entries); setDiaryTotal(count ?? entries.length);
         setDiaryHasMore((count ?? entries.length) > entries.length);
+        setSettings((settingsResult.data?.settings ?? {}) as Record<string, unknown>);
       } else if (pageSlug === "applications") {
         const { data, error } = await table("people","student_service_applications").select("*").eq("school_id",schoolId).order("submitted_at",{ascending:false});
         if (error) throw error; setRows((data ?? []) as Row[]);
@@ -186,7 +189,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
         if (!title || !content) throw new Error("Diary title and entry are required.");
         if (title.length > 160) throw new Error("Diary title must be 160 characters or fewer.");
         if (content.length > 10000) throw new Error("Diary entry must be 10,000 characters or fewer.");
-        const { error } = await table("people","student_diary_entries").insert({ school_id:schoolId, student_id:draft.student_id || null, entry_date:draft.entry_date || today(), title, content, category:draft.category || "general", visibility:draft.visibility || "staff" });
+        const { error } = await table("people","student_diary_entries").insert({ school_id:schoolId, student_id:draft.student_id || null, entry_date:draft.entry_date || today(), title, content, category:draft.category || "general", visibility:draft.visibility || String(settings.default_diary_visibility ?? "staff") });
         if (error) throw error;
       }, "Diary entry published.");
     } else if (pageSlug === "applications") {
@@ -271,7 +274,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     {pageSlug === "diary" && <>
       <div className="grid gap-3 sm:grid-cols-3"><Stat title="Entries" value={diaryTotal} detail="All diary posts in this school" /><Stat title="Student-specific" value={rows.filter(r=>r.student_id).length} detail="Linked to a student" /><Stat title="School-wide" value={rows.filter(r=>!r.student_id).length} detail="Visible to the school" /></div>
       {canCreate && <form onSubmit={e=>void submit(e)} className="space-y-3 rounded-lg border bg-card p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Field title="Student (optional)"><select className={field} value={draft.student_id ?? ""} onChange={e=>set("student_id",e.target.value)}><option value="">All students</option>{students.map(s=><option key={s.id} value={s.id}>{s.student_code} — {s.first_name}</option>)}</select></Field><Field title="Date"><input type="date" className={field} value={draft.entry_date ?? today()} onChange={e=>set("entry_date",e.target.value)} /></Field><Field title="Category"><select className={field} value={draft.category ?? "general"} onChange={e=>set("category",e.target.value)}><option value="general">General</option><option value="academic">Academic</option><option value="behaviour">Behaviour</option><option value="homework">Homework</option><option value="notice">Notice</option></select></Field><Field title="Visibility"><select className={field} value={draft.visibility ?? "staff"} onChange={e=>set("visibility",e.target.value)}><option value="staff">Staff only</option><option value="student">Student</option><option value="parent">Parent / Guardian</option></select></Field></div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Field title="Student (optional)"><select className={field} value={draft.student_id ?? ""} onChange={e=>set("student_id",e.target.value)}><option value="">All students</option>{students.map(s=><option key={s.id} value={s.id}>{s.student_code} — {s.first_name}</option>)}</select></Field><Field title="Date"><input type="date" className={field} value={draft.entry_date ?? today()} onChange={e=>set("entry_date",e.target.value)} /></Field><Field title="Category"><select className={field} value={draft.category ?? "general"} onChange={e=>set("category",e.target.value)}><option value="general">General</option><option value="academic">Academic</option><option value="behaviour">Behaviour</option><option value="homework">Homework</option><option value="notice">Notice</option></select></Field><Field title="Visibility"><select className={field} value={draft.visibility ?? String(settings.default_diary_visibility ?? "staff")} onChange={e=>set("visibility",e.target.value)}><option value="staff">Staff only</option><option value="student">Student</option><option value="parent">Parent / Guardian</option></select></Field></div>
         <Field title="Title"><input className={field} maxLength={160} value={draft.title ?? ""} onChange={e=>set("title",e.target.value)} required placeholder="Diary title (max 160 characters)" /></Field>
         <Field title="Entry"><textarea className="min-h-24 w-full rounded-md border bg-background p-3 text-sm" maxLength={10000} value={draft.content ?? ""} onChange={e=>set("content",e.target.value)} required placeholder="Write diary entry (max 10,000 characters)..." /></Field>
         <button className={primary} disabled={saving}><Plus className="size-4" />Publish entry</button>
@@ -333,15 +336,15 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
     </>}
     {pageSlug === "settings" && <>
       <div className="rounded-lg border bg-card p-4"><div className="flex items-center gap-2"><Settings2 className="size-5" /><div><h3 className="font-semibold">Student module settings</h3><p className="text-xs text-muted-foreground">Configure school-level student workflow defaults.</p></div></div>
-        <form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();if(!canUpdate)return;void run(async()=>{const {error}=await table("people","student_module_settings").upsert({school_id:schoolId,settings:{require_guardian: draft.require_guardian==="true",require_enrollment: draft.require_enrollment==="true",default_diary_visibility:draft.default_diary_visibility || "staff",student_code_prefix:draft.student_code_prefix || "STU",allow_sibling_self_link:draft.allow_sibling_self_link==="true"},updated_at:new Date().toISOString()},{onConflict:"school_id"});if(error)throw error;},"Student settings saved.");}}>
+        <form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();if(!canUpdate)return;void run(async()=>{const {error}=await table("people","student_module_settings").upsert({school_id:schoolId,settings:{require_guardian: draft.require_guardian==="true",default_diary_visibility:draft.default_diary_visibility || String(settings.default_diary_visibility ?? "staff"),student_code_prefix:draft.student_code_prefix || String(settings.student_code_prefix ?? "STU"),allow_sibling_self_link:draft.allow_sibling_self_link==="true"},updated_at:new Date().toISOString()},{onConflict:"school_id"});if(error)throw error;},"Student settings saved.");}}>
           {!canUpdate && <p className="text-xs text-muted-foreground">You have view-only access. Ask an administrator for student settings update permission.</p>}
           <fieldset disabled={!canUpdate} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2"><Field title="Student ID prefix"><input className={field} value={draft.student_code_prefix ?? String(settings.student_code_prefix ?? "STU")} onChange={e=>set("student_code_prefix",e.target.value)} placeholder="STU" /></Field><Field title="Default diary visibility"><select className={field} value={draft.default_diary_visibility ?? String(settings.default_diary_visibility ?? "staff")} onChange={e=>set("default_diary_visibility",e.target.value)}><option value="staff">Staff only</option><option value="student">Student</option><option value="parent">Parent / Guardian</option></select></Field></div>
           {[
             ["require_guardian","Require guardian on student profile"],
-            ["require_enrollment","Require active enrollment"],
             ["allow_sibling_self_link","Allow sibling links without staff review"],
           ].map(([key,text])=><label key={key} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={(draft[key] ?? String(settings[key] ?? false))==="true"} onChange={e=>set(key,String(e.target.checked))} />{text}</label>)}
+          <p className="text-xs text-muted-foreground">Enrollment requirements are managed through the Enrollment workflow; an independent toggle is not available until the full student-to-enrollment creation flow is supported.</p>
           <button className={primary} disabled={saving || !canUpdate}><Check className="size-4" />Save settings</button>
           </fieldset>
         </form>
