@@ -47,7 +47,7 @@ export default function PlatformBillingPage() {
       setAuthorized(isAdmin);
       if (!isAdmin) return;
       const [planRows, schoolPageResult, transactionPageResult] = await Promise.all([
-        listAllBillingPlans(), listBillingSchools(schoolsPage), listPlatformTransactions(transactionsPage),
+        listAllBillingPlans(), listBillingSchools(schoolsPage), listPlatformTransactions(transactionsPage, 25, "pending"),
       ]);
       setPlans(planRows);
       setSchools(schoolPageResult.rows);
