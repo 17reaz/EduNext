@@ -55,6 +55,8 @@ export interface BillingSchool {
 export interface SchoolUsage {
   students: number;
   staff: number;
+  storage_mb: number;
+  storage_bytes: number;
 }
 
 export async function getSchoolEntitlements(schoolId: string): Promise<SchoolEntitlements | null> {
@@ -91,13 +93,21 @@ export async function requestSubscriptionRenewal(input: {
   return data as { transaction_id: string; amount: number };
 }
 export async function getSchoolUsage(schoolId: string): Promise<SchoolUsage> {
-  const [students, staff] = await Promise.all([
+  const [students, staff, storage] = await Promise.all([
     people().from("students").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
     people().from("staff").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
+    platform().rpc("get_school_storage_usage", { p_school_id: schoolId }),
   ]);
   if (students.error) throw students.error;
   if (staff.error) throw staff.error;
-  return { students: students.count ?? 0, staff: staff.count ?? 0 };
+  if (storage.error) throw storage.error;
+  const storageUsage = (storage.data ?? {}) as { used_mb?: number; used_bytes?: number };
+  return {
+    students: students.count ?? 0,
+    staff: staff.count ?? 0,
+    storage_mb: Number(storageUsage.used_mb ?? 0),
+    storage_bytes: Number(storageUsage.used_bytes ?? 0),
+  };
 }
 
 export async function isPlatformAdmin(): Promise<boolean> {

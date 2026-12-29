@@ -59,7 +59,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
       if (!routine.exam_id || !routine.exam_subject_id || !routine.starts_at || !routine.ends_at) throw new Error("Exam, subject and both times are required.");
       if (new Date(routine.ends_at) <= new Date(routine.starts_at)) throw new Error("End time must be after start time.");
       const starts = new Date(routine.starts_at).getTime(); const ends = new Date(routine.ends_at).getTime();
-      const conflict = routines.some(existing => existing.exam_id === routine.exam_id && starts < new Date(existing.ends_at).getTime() && ends > new Date(existing.starts_at).getTime() && ((routine.invigilator_id && existing.invigilator_id === routine.invigilator_id) || (routine.room.trim() && existing.room?.trim().toLowerCase() === routine.room.trim().toLowerCase())));
+      const conflict = routines.some(existing => starts < new Date(existing.ends_at).getTime() && ends > new Date(existing.starts_at).getTime() && ((routine.invigilator_id && existing.invigilator_id === routine.invigilator_id) || (routine.room.trim() && existing.room?.trim().toLowerCase() === routine.room.trim().toLowerCase())));
       if (conflict) throw new Error("The selected invigilator or room is already assigned during this time.");
       const { error: saveError } = await client("exam_routines").insert({ school_id: schoolId, exam_id: routine.exam_id, exam_subject_id: routine.exam_subject_id, starts_at: new Date(routine.starts_at).toISOString(), ends_at: new Date(routine.ends_at).toISOString(), room: routine.room.trim() || null, invigilator_id: routine.invigilator_id || null, notes: routine.notes.trim() || null });
       if (saveError) throw saveError;
@@ -80,7 +80,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
     {notice && <p role="status" className="rounded-md border border-emerald-600/20 bg-emerald-600/5 p-3 text-sm text-emerald-700">{notice}</p>}
     <div className="grid gap-4 xl:grid-cols-2">
       <article className="space-y-3 rounded-lg border bg-card p-4">
-        <div><h4 className="font-semibold">Grading scale</h4><p className="text-xs text-muted-foreground">School-configurable percentage bands and GPA points.</p></div>
+        <div><h4 className="font-semibold">Grading scale</h4><p className="text-xs text-muted-foreground">Contiguous percentage bands; sort order is maintained automatically from the percentage ranges.</p></div>
         <form onSubmit={saveGrade} className="grid gap-2 sm:grid-cols-2">
           <label className="space-y-1 text-xs text-muted-foreground">Grade<input className={field} value={grade.letter_grade} onChange={e=>setGrade(v=>({...v,letter_grade:e.target.value}))} required /></label>
           <label className="space-y-1 text-xs text-muted-foreground">GPA<input className={field} type="number" min="0" max="5" step="0.01" value={grade.grade_point} onChange={e=>setGrade(v=>({...v,grade_point:e.target.value}))} required /></label>
