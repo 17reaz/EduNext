@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema tables are queried through the runtime schema client. */
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDownToLine, Mail, MessageSquare, RefreshCw, Send, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
@@ -33,7 +33,7 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");\n  const directEmailKey = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const permissionKey = useMemo(() => {
     const keys: Record<string, string> = {
@@ -158,14 +158,14 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
       }).select("id").single();
       if (reserveError || !log) throw new Error(reserveError?.message ?? "Could not reserve the message log.");
       try {
-        const providerId = await deliver(messageDraft.channel, recipient, messageDraft.subject, messageDraft.body, "msg-" + log.id);
+        const fingerprint = JSON.stringify({ schoolId, recipient, subject: messageDraft.subject, body: messageDraft.body });\n        if (messageDraft.channel === "email" && directEmailKey.current?.fingerprint !== fingerprint) directEmailKey.current = { fingerprint, key: crypto.randomUUID() };\n        const providerId = await deliver(messageDraft.channel, recipient, messageDraft.subject, messageDraft.body, messageDraft.channel === "email" ? directEmailKey.current?.key : "msg-" + log.id);
         const { error: finalizeError } = await db().from("campaign_deliveries").update({ status: "sent", provider_message_id: providerId || null }).eq("school_id", schoolId).eq("id", log.id);
         if (finalizeError) throw new Error("Provider accepted the message but its log needs administrator reconciliation.");
       } catch (deliveryError) {
         await db().from("campaign_deliveries").update({ status: messageDraft.channel === "sms" && String(deliveryError).toLowerCase().includes("uncertain") ? "review" : "failed", error_message: deliveryError instanceof Error ? deliveryError.message.slice(0, 500) : "Delivery failed" }).eq("school_id", schoolId).eq("id", log.id);
         throw deliveryError;
       }
-      setNotice("Message accepted by the delivery provider."); setMessageDraft({ channel: "email", recipient: "", subject: "", body: "" }); await load();
+      setNotice("Message accepted by the delivery provider."); directEmailKey.current = null; setMessageDraft({ channel: "email", recipient: "", subject: "", body: "" }); await load();
     } catch (sendError) { setError(sendError instanceof Error ? sendError.message : "Message could not be sent."); }
     finally { setSending(""); }
   }
