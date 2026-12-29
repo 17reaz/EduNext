@@ -68,9 +68,21 @@ export async function setTicketStatus(schoolId: string, id: string, status: Tick
   unwrap(await db().from("support_tickets").update({ status }).eq("id", id).eq("school_id", schoolId).select("id").single());
 }
 
-export async function listMessages(ticketId: string): Promise<TicketMessage[]> {
-  return unwrap(await db().from("support_ticket_messages")
-    .select("id,author_id,is_staff,body,created_at").eq("ticket_id", ticketId).order("created_at"));
+export type MessageCursor = Pick<TicketMessage, "id" | "created_at">;
+export type MessagePage = { items: TicketMessage[]; hasMore: boolean };
+
+export async function listMessages(ticketId: string, before?: MessageCursor, limit = 50): Promise<MessagePage> {
+  let query = db().from("support_ticket_messages")
+    .select("id,author_id,is_staff,body,created_at")
+    .eq("ticket_id", ticketId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit + 1);
+  if (before) {
+    query = query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
+  }
+  const rows = unwrap(await query) as TicketMessage[];
+  return { items: rows.slice(0, limit).reverse(), hasMore: rows.length > limit };
 }
 
 export async function sendReply(schoolId: string, ticketId: string, body: string) {
