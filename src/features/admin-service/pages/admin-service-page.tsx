@@ -294,7 +294,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     event.preventDefault();
     if (!canCreate) return;
     const amount = Number(collectionDraft.amount);
-    const request = requestById.get(collectionDraft.request_id);
+    const request = collectionRequestLabels.find((item) => item.id === collectionDraft.request_id);
     if (!request || !Number.isFinite(amount) || amount <= 0) {
       setError("Select a request and enter a valid amount greater than zero.");
       return;
