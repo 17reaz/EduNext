@@ -77,6 +77,7 @@ function SchoolDirectory() {
     };
   }, [retryCount, directoryPage, searchQuery]);
 
+  // Search and pagination are applied by PostgREST before rows reach the browser.
   const filteredSchools = schools;
 
   function retryLoading() {
