@@ -254,6 +254,39 @@ drop trigger if exists passenger_assignments_capacity on transport.passenger_ass
 create trigger passenger_assignments_capacity before insert or update on transport.passenger_assignments
 for each row execute function transport.validate_passenger_capacity();
 
+-- Related-record lookups are limited to the page that needs them; reports receive read-only access to aggregate sources.
+drop policy if exists transport_routes_related_select on transport.routes;
+create policy transport_routes_related_select on transport.routes for select to authenticated
+using (
+  private.has_school_permission(school_id,'transport.passenger_assignments.view')
+  or private.has_school_permission(school_id,'transport.student_assignments.view')
+  or private.has_school_permission(school_id,'transport.reports.view')
+);
+drop policy if exists transport_vehicles_related_select on transport.vehicles;
+create policy transport_vehicles_related_select on transport.vehicles for select to authenticated
+using (
+  private.has_school_permission(school_id,'transport.transport_requests.view')
+  or private.has_school_permission(school_id,'transport.student_assignments.view')
+  or private.has_school_permission(school_id,'transport.fuel.view')
+  or private.has_school_permission(school_id,'transport.maintenance.view')
+  or private.has_school_permission(school_id,'transport.reports.view')
+);
+drop policy if exists transport_route_stops_related_select on transport.route_stops;
+create policy transport_route_stops_related_select on transport.route_stops for select to authenticated
+using (
+  private.has_school_permission(school_id,'transport.student_assignments.view')
+  or private.has_school_permission(school_id,'transport.reports.view')
+);
+drop policy if exists transport_assignments_report_select on transport.passenger_assignments;
+create policy transport_assignments_report_select on transport.passenger_assignments for select to authenticated
+using (private.has_school_permission(school_id,'transport.reports.view'));
+drop policy if exists transport_fuel_report_select on transport.fuel_logs;
+create policy transport_fuel_report_select on transport.fuel_logs for select to authenticated
+using (private.has_school_permission(school_id,'transport.reports.view'));
+drop policy if exists transport_maintenance_report_select on transport.maintenance_records;
+create policy transport_maintenance_report_select on transport.maintenance_records for select to authenticated
+using (private.has_school_permission(school_id,'transport.reports.view'));
+
 -- A narrow lookup RPC exposes only the student fields needed by transport staff.
 create or replace function transport.get_transport_students(p_school_id uuid)
 returns table(id uuid, student_code text, first_name text, last_name text)
