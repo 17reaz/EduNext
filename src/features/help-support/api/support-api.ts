@@ -85,6 +85,8 @@ export async function listMessages(ticketId: string, before?: MessageCursor, lim
   return { items: rows.slice(0, limit).reverse(), hasMore: rows.length > limit };
 }
 
-export async function sendReply(schoolId: string, ticketId: string, body: string) {
-  unwrap(await db().from("support_ticket_messages").insert({ school_id: schoolId, ticket_id: ticketId, body }).select("id").single());
+export async function sendReply(schoolId: string, ticketId: string, body: string, actingAsRequester = false) {
+  unwrap(await db().from("support_ticket_messages").insert({
+    school_id: schoolId, ticket_id: ticketId, body, acting_as_requester: actingAsRequester,
+  }).select("id").single());
 }
