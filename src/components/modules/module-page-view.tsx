@@ -83,10 +83,12 @@ const resources: Record<string, Record<string, Resource>> = {
     "passenger-assignments": { schema: "transport", table: "vehicles", label: "Fleet vehicles", fields: [{ key: "registration_no", label: "Registration number", required: true }, { key: "vehicle_type", label: "Vehicle type" }, { key: "capacity", label: "Passenger capacity", type: "number" }, { key: "status", label: "Status", type: "select", options: ["active", "maintenance", "inactive"] }] },
   },
   "material-distribution": {
+    "approval-history": { schema: "inventory", table: "material_request_approval_history", label: "Request approval history", immutable: true },
+    dispositions: { schema: "inventory", table: "material_dispositions", label: "Damaged / lost dispositions", fields: [{ key: "disposition", label: "Disposition decision", type: "select", options: ["repair","write_off","lost_confirmed","returned_to_vendor"], required: true }, { key: "decision_note", label: "Decision note", type: "textarea", required: true }] },
     distribution: { schema: "inventory", table: "material_distributions", label: "Material issue register", immutable: true, fields: [{ key: "distribution_no", label: "Distribution number", required: true }, { key: "student_id", label: "Recipient student", type: "select", lookup: "students", required: true }, { key: "item_id", label: "Material item", type: "select", lookup: "items", required: true }, { key: "request_id", label: "Approved request (optional)", type: "select", lookup: "requests" }, { key: "quantity", label: "Quantity issued", type: "number", required: true }, { key: "issued_on", label: "Issue date", type: "date", required: true }, { key: "reference", label: "Reference" }, { key: "notes", label: "Notes", type: "textarea" }] },
     "items-stock": { schema: "inventory", table: "items", label: "Distribution item catalogue", fields: [{ key: "sku", label: "Item code", required: true }, { key: "name", label: "Item name", required: true }, { key: "category", label: "Category", required: true }, { key: "unit", label: "Unit", required: true }, { key: "reorder_level", label: "Low-stock alert level", type: "number", required: true }, { key: "average_cost", label: "Average unit cost", type: "number" }, { key: "description", label: "Description", type: "textarea" }] },
     requests: { schema: "inventory", table: "material_requests", label: "Student material requests", fields: [{ key: "request_no", label: "Request number", required: true }, { key: "student_id", label: "Student", type: "select", lookup: "students", required: true }, { key: "item_id", label: "Requested item", type: "select", lookup: "items", required: true }, { key: "quantity", label: "Quantity", type: "number", required: true }, { key: "request_date", label: "Request date", type: "date", required: true }, { key: "required_by", label: "Required by", type: "date" }, { key: "reason", label: "Reason", type: "textarea" }, { key: "status", label: "Status", type: "select", options: ["draft", "submitted", "approved", "rejected", "fulfilled", "cancelled"], required: true }, { key: "decision_note", label: "Decision note", type: "textarea" }] },
-    returns: { schema: "inventory", table: "material_returns", label: "Material returns", immutable: true, fields: [{ key: "distribution_id", label: "Issued material", type: "select", lookup: "distributions", required: true }, { key: "quantity", label: "Quantity returned", type: "number", required: true }, { key: "returned_on", label: "Return date", type: "date", required: true }, { key: "condition", label: "Condition", type: "select", options: ["good"], required: true }, { key: "notes", label: "Notes", type: "textarea" }] },
+    returns: { schema: "inventory", table: "material_returns", label: "Material returns", immutable: true, fields: [{ key: "distribution_id", label: "Issued material", type: "select", lookup: "distributions", required: true }, { key: "quantity", label: "Quantity returned", type: "number", required: true }, { key: "returned_on", label: "Return date", type: "date", required: true }, { key: "condition", label: "Condition", type: "select", options: ["good","damaged","lost"], required: true }, { key: "notes", label: "Notes", type: "textarea" }] },
   },
   "admin-service": { "service-requests": { schema: "admin_service", table: "requests", label: "Service requests" } },
   resources: { documents: { schema: "resources", table: "documents", label: "Documents" } },
@@ -184,17 +186,20 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const studentIds = [...new Set(nextRows.map((row) => String(row.student_id ?? "")).filter(Boolean))];
         const itemIds = [...new Set(nextRows.map((row) => String(row.item_id ?? "")).filter(Boolean))];
         const distributionIds = [...new Set(nextRows.map((row) => String(row.distribution_id ?? "")).filter(Boolean))];
-        const [studentsResult, itemsResult, distributionsResult] = await Promise.all([
+        const requestIds = [...new Set(nextRows.map((row) => String(row.request_id ?? "")).filter(Boolean))];
+        const [studentsResult, itemsResult, distributionsResult, requestsResult] = await Promise.all([
           studentIds.length ? supabase.schema("people").from("students").select("id,student_code,first_name,last_name").eq("school_id", schoolId).in("id", studentIds) : Promise.resolve({ data: [], error: null }),
           itemIds.length ? supabase.schema("inventory").from("items").select("id,name,sku").eq("school_id", schoolId).in("id", itemIds) : Promise.resolve({ data: [], error: null }),
           distributionIds.length ? db.schema("inventory").from("material_distributions").select("id,distribution_no").eq("school_id", schoolId).in("id", distributionIds) : Promise.resolve({ data: [], error: null }),
+          requestIds.length ? db.schema("inventory").from("material_requests").select("id,request_no").eq("school_id", schoolId).in("id", requestIds) : Promise.resolve({ data: [], error: null }),
         ]);
         if (studentsResult.error) setError(studentsResult.error.message);
         if (itemsResult.error) setError(itemsResult.error.message);
         const studentNames = new Map((studentsResult.data ?? []).map((v) => [v.id, [v.student_code, [v.first_name,v.last_name].filter(Boolean).join(" ")].filter(Boolean).join(" · ")]));
         const itemNames = new Map((itemsResult.data ?? []).map((v) => [v.id, (v.sku ? v.sku + " · " : "") + v.name]));
         const distributionNames = new Map((distributionsResult.data ?? []).map((v: { id: string; distribution_no: string }) => [v.id, v.distribution_no]));
-        nextRows = nextRows.map((row) => ({ ...row, student: studentNames.get(String(row.student_id)) ?? null, item: itemNames.get(String(row.item_id)) ?? null, distribution: distributionNames.get(String(row.distribution_id)) ?? null }));
+        const requestNames = new Map((requestsResult.data ?? []).map((v: { id: string; request_no: string }) => [v.id, v.request_no]));
+        nextRows = nextRows.map((row) => ({ ...row, student: studentNames.get(String(row.student_id)) ?? null, item: itemNames.get(String(row.item_id)) ?? null, distribution: distributionNames.get(String(row.distribution_id)) ?? null, request: requestNames.get(String(row.request_id)) ?? null }));
       }
       if (resource.table === "bank_statement_lines" && nextRows.length) {
         const accountIds = [...new Set(nextRows.map((row) => String(row.bank_account_id ?? "")).filter(Boolean))];
@@ -320,6 +325,37 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     else { setNotice("Record deleted."); await load(); }
   }
 
+  async function decideRequest(row: RowData, status: "approved" | "rejected") {
+    const note = window.prompt(status === "approved" ? "Approval note (optional):" : "Rejection reason (required):", "");
+    if (note === null) return;
+    if (status === "rejected" && !note.trim()) { setError("A rejection reason is required."); return; }
+    const { error: decisionError } = await db.schema("inventory").from("material_requests")
+      .update({ status, decision_note: note.trim() || null }).eq("school_id", schoolId).eq("id", row.id).eq("status", "submitted");
+    if (decisionError) setError(decisionError.message);
+    else { setNotice("Request " + status + "."); await load(); }
+  }
+
+  async function resolveDisposition(row: RowData) {
+    const decision = String(draft.disposition ?? "");
+    const note = String(draft.decision_note ?? "").trim();
+    if (!decision || !note) { setError("Choose a disposition and enter a decision note."); return; }
+    const { error: decisionError } = await db.schema("inventory").from("material_dispositions")
+      .update({ status: "resolved", disposition: decision, decision_note: note }).eq("school_id", schoolId).eq("id", row.id).eq("status", "pending");
+    if (decisionError) setError(decisionError.message);
+    else { setNotice("Disposition recorded."); resetEditor(); await load(); }
+  }
+
+  function printSlip(row: RowData, kind: "issue" | "return") {
+    const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
+    const title = kind === "issue" ? "Material issue slip" : "Material return slip";
+    const fields = Object.entries(row).filter(([key, value]) => !isInternalField(key) && value != null && !isUuidValue(value))
+      .map(([key, value]) => "<tr><th>" + safe(formatFieldLabel(key)) + "</th><td>" + safe(value) + "</td></tr>").join("");
+    const popup = window.open("", "_blank", "width=800,height=700");
+    if (!popup) { setError("Allow pop-ups to print this slip."); return; }
+    popup.document.write("<!doctype html><html><head><title>" + title + "</title><style>body{font:14px Arial,sans-serif;padding:32px;color:#111}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #ccc;padding:10px;text-align:left}th{width:32%;background:#f5f5f5}.sign{display:flex;justify-content:space-between;margin-top:80px}</style></head><body><h1>" + title + "</h1><p>EduNex · " + safe(module.title) + "</p><table>" + fields + "</table><div class='sign'><span>Received by: __________________</span><span>Authorized by: __________________</span></div><script>window.onload=()=>window.print()<\/script></body></html>");
+    popup.document.close();
+  }
+
   if (access.loading) return <p className="p-8 text-sm text-muted-foreground">Checking page permissions...</p>;
   if (!canView) return <section className="rounded-lg border bg-card p-8 text-center"><h3 className="font-semibold">Access restricted</h3><p className="mt-1 text-sm text-muted-foreground">Your assigned school roles do not grant access to this page.</p></section>;
 
@@ -351,6 +387,9 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
                     </div>)}
                   </dl> : <p className="text-xs text-muted-foreground">No displayable details.</p>}
                 </div>
+                {(resource.table === "material_distributions" || resource.table === "material_returns") && <button type="button" onClick={() => printSlip(row, resource.table === "material_distributions" ? "issue" : "return")} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Print slip</button>}
+                {resource.table === "material_requests" && row.status === "submitted" && canUpdate && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void decideRequest(row,"approved")} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Approve</button><button type="button" onClick={() => void decideRequest(row,"rejected")} className="rounded-md border px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Reject</button></div>}
+                {resource.table === "material_dispositions" && row.status === "pending" && canUpdate && <button type="button" onClick={() => { setDraft({ disposition: "", decision_note: "" }); setEditingId(row.id); setError(""); }} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Resolve</button>}
                 {!resource.immutable && (canUpdate || canDelete) && <div className="flex shrink-0 gap-1">
                   {canUpdate && <button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button>}
                   {canDelete && <button type="button" onClick={() => void deleteRecord(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-3.5" /></button>}
@@ -367,7 +406,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
                 field.type === "select" ? <select required={field.required} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal"><option value="">Select...</option>{(field.options ?? lookups[field.lookup ?? ""]?.map((item) => item.value + "|" + item.label) ?? []).map((option) => { const [value, label] = option.includes("|") ? option.split("|", 2) : [option, option]; return <option key={value} value={value}>{label}</option>; })}</select> :
                 <input required={field.required} type={field.type ?? "text"} step={field.type === "number" ? "any" : undefined} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal" />}
             </label>) : <textarea value={json} onChange={(event) => setJson(event.target.value)} rows={16} spellCheck={false} className="w-full rounded-md border bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" aria-label="Record JSON" />}
-            <button type="submit" disabled={saving || !schoolId || Boolean(resource.immutable && editingId)} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4" />{saving ? "Saving..." : editingId ? "Save changes" : "Create record"}</button>
+            {resource.table === "material_dispositions" && editingId ? <button type="button" onClick={() => void resolveDisposition(rows.find((row) => row.id === editingId) ?? ({ id: editingId } as RowData))} disabled={saving} className="inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">Save disposition</button> : <button type="submit" disabled={saving || !schoolId || Boolean(resource.immutable && editingId)} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Plus className="size-4" />{saving ? "Saving..." : editingId ? "Save changes" : "Create record"}</button>}
             {resource.immutable && <p className="text-xs text-muted-foreground">{resource.table === "bank_statement_lines" ? "Bank statement lines are append-only. Use Accounts → Reconciliation to match or correct statement entries." : "Ledger entries are append-only. Correct mistakes with a compensating entry; edit and delete are disabled."}</p>}
           </form>
         </section>}
