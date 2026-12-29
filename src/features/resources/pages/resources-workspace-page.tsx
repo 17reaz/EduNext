@@ -99,14 +99,6 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
       .filter((doc) => !term || [doc.title,doc.description,doc.file_name,doc.category].some((value) => String(value ?? "").toLowerCase().includes(term)));
   },[documents,search,selectedFolder,showArchived]);
 
-  async function logEvent(eventType: string, documentId?: string, targetFolderId?: string, details: Record<string,unknown> = {}) {
-    const { data: userData } = await supabase.auth.getUser();
-    await supabase.schema("resources").from("document_events").insert({
-      school_id: schoolId, document_id: documentId ?? null, folder_id: targetFolderId ?? null,
-      event_type: eventType, actor_id: userData.user?.id ?? null, details: details as Json,
-    });
-  }
-
   async function createFolder() {
     if (!canCreate) { setError("You do not have permission to create folders."); return; }
     const name = window.prompt("Folder name");
@@ -117,7 +109,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
       created_by: userData.user?.id ?? null,
     }).select("id").single();
     if (createError) setError(createError.message);
-    else { await logEvent("folder_created",undefined,created.id,{name:name.trim()}); setNotice("Folder created."); await load(); }
+    else { setNotice("Folder created."); await load(); }
   }
 
   async function renameFolder(folder: FolderRow) {
@@ -126,7 +118,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     if (!name?.trim() || name.trim() === folder.name) return;
     const { error: renameError } = await supabase.schema("resources").from("folders").update({name:name.trim(),updated_at:new Date().toISOString()}).eq("school_id",schoolId).eq("id",folder.id);
     if (renameError) setError(renameError.message);
-    else { await logEvent("folder_renamed",undefined,folder.id,{name:name.trim()}); setNotice("Folder renamed."); await load(); }
+    else { setNotice("Folder renamed."); await load(); }
   }
 
   async function deleteFolder(folder: FolderRow) {
@@ -167,7 +159,6 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
         retention_until: retentionUntil,
       }).eq("school_id",schoolId).eq("id",versionTarget.id);
       if (updateError) { await supabase.storage.from("school-resources").remove([path]); setError(updateError.message); setSaving(false); return; }
-      await logEvent("version_uploaded",versionTarget.id,undefined,{version_no:nextVersion,file_name:selectedFile.name});
       setNotice("New document version uploaded.");
     } else {
       const { data: created,error: createError } = await supabase.schema("resources").from("documents").insert({
@@ -178,7 +169,6 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
         version_no: 1, retention_until: retentionUntil,
       }).select("id").single();
       if (createError) { await supabase.storage.from("school-resources").remove([path]); setError(createError.message); setSaving(false); return; }
-      await logEvent("uploaded",created.id,folderId || undefined,{file_name:selectedFile.name});
       setNotice("Document uploaded.");
     }
     setSelectedFile(null); setTitle(""); setDescription(""); setChangeNote(""); setVersionTarget(null);
@@ -191,7 +181,6 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     const { data,error: signError } = await supabase.storage.from("school-resources").createSignedUrl(path,60);
     if (signError) { setError(signError.message); return; }
     window.open(data.signedUrl,"_blank","noopener,noreferrer");
-    await logEvent("downloaded",doc.id,undefined,{file_name:doc.file_name});
   }
 
   async function loadHistory(doc: DocumentRow) {
@@ -207,7 +196,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     const { error: updateError } = await supabase.schema("resources").from("documents").update({ archived_at: restore ? null : new Date().toISOString(), updated_at: new Date().toISOString() })
       .eq("school_id",schoolId).eq("id",doc.id);
     if (updateError) setError(updateError.message);
-    else { await logEvent(restore ? "restored" : "archived",doc.id); setNotice(restore ? "Document restored." : "Document archived."); await load(); }
+    else { setNotice(restore ? "Document restored." : "Document archived."); await load(); }
   }
 
   async function deleteDocument(doc: DocumentRow) {
@@ -218,7 +207,6 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
       const { error: storageError } = await supabase.storage.from("school-resources").remove(paths);
       if (storageError) { setError(storageError.message); return; }
     }
-    await logEvent("deleted",doc.id);
     const { error: deleteError } = await supabase.schema("resources").from("documents").delete().eq("school_id",schoolId).eq("id",doc.id);
     if (deleteError) setError(deleteError.message);
     else { setNotice("Document permanently deleted."); await load(); }
