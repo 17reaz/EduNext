@@ -37,7 +37,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
           !/[a-z]/.test(password) ||
           !/[A-Z]/.test(password) ||
           !/[0-9]/.test(password) ||
-          !/[!@#$%^&*()_+\-=[\]{};':"\\|<>?,./`~]/.test(password)
+          !/[!@#$%^&*()_+\-=\[\]{};':"\\|<>?,./`~]/.test(password)
         ) {
           throw new Error("Password must be 12–72 characters and include lowercase, uppercase, a number, and a symbol.");
         }
