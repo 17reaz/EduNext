@@ -156,7 +156,26 @@ export default function OperationalWorkspacePage({ moduleKey, pageKey, pageTitle
       if (queryError) setError(queryError.message);
       else { const saved = (data?.settings as Record<string, unknown> | undefined) ?? {}; setSettings(saved); setDraft(saved); }
     } else {
-      if (definition.audit) {
+      if (moduleKey === "material-distribution" && definition.report) {
+        const [issued, requests, returns, dispositions] = await Promise.all([
+          supabase.schema("inventory").from("material_distributions").select("id,distribution_no,quantity,returned_quantity,issued_on,created_at,status").eq("school_id", schoolId).order("issued_on", { ascending: false }).limit(500),
+          supabase.schema("inventory").from("material_requests").select("id,request_no,quantity,request_date,status,created_at").eq("school_id", schoolId).order("request_date", { ascending: false }).limit(500),
+          supabase.schema("inventory").from("material_returns").select("id,quantity,returned_on,condition,created_at").eq("school_id", schoolId).order("returned_on", { ascending: false }).limit(500),
+          supabase.schema("inventory").from("material_dispositions").select("id,quantity,condition,status,disposition,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
+        ]);
+        const failure = issued.error ?? requests.error ?? returns.error ?? dispositions.error;
+        if (failure) setError(failure.message);
+        else {
+          const reportRows: WorkspaceRow[] = [
+            ...(issued.data ?? []).map((row) => ({ id: row.id, title: "Issue · " + row.distribution_no, status: row.status, summary: "Issued " + row.quantity + " · Returned " + row.returned_quantity, record_data: { type: "issue", ...row } as unknown as Json, created_at: row.created_at, updated_at: row.created_at })),
+            ...(requests.data ?? []).map((row) => ({ id: row.id, title: "Request · " + row.request_no, status: row.status, summary: "Requested quantity " + row.quantity, record_data: { type: "request", ...row } as unknown as Json, created_at: row.created_at, updated_at: row.created_at })),
+            ...(returns.data ?? []).map((row) => ({ id: row.id, title: "Return", status: row.condition, summary: "Returned " + row.quantity + " · " + row.returned_on, record_data: { type: "return", ...row } as unknown as Json, created_at: row.created_at, updated_at: row.created_at })),
+            ...(dispositions.data ?? []).map((row) => ({ id: row.id, title: "Disposition · " + row.condition, status: row.status, summary: (row.disposition ?? "Awaiting decision") + " · quantity " + row.quantity, record_data: { type: "disposition", ...row } as unknown as Json, created_at: row.created_at, updated_at: row.created_at })),
+          ];
+          reportRows.sort((a,b) => b.created_at.localeCompare(a.created_at));
+          setRows(reportRows);
+        }
+      } else if (definition.audit) {
         const { data, error: queryError } = await supabase.schema("operations").from("module_workspace_events").select("*")
           .eq("school_id", schoolId)
           .order("created_at", { ascending: false }).limit(500);
