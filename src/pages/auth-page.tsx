@@ -12,8 +12,8 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const requestedDestination = routeState?.from?.pathname;
   const destination = (() => {
     if (typeof requestedDestination !== "string" || !requestedDestination.startsWith("/") ||
-      requestedDestination.startsWith("//") || requestedDestination.includes("\\\\") ||
-      /[\\u0000-\\u001f]/.test(requestedDestination)) return "/app";
+      requestedDestination.startsWith("//") || requestedDestination.includes("\\") ||
+      /[\u0000-\u001f]/.test(requestedDestination)) return "/app";
     try {
       const target = new URL(requestedDestination, window.location.origin);
       if (target.origin !== window.location.origin ||
