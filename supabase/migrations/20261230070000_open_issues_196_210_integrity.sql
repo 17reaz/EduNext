@@ -146,3 +146,28 @@ revoke all on function private.is_valid_hr_profile_update_changes(jsonb) from pu
 revoke all on function private.guard_student_birth_date() from public, anon, authenticated;
 revoke all on function admission.guard_applicant_birth_date() from public, anon, authenticated;
 revoke all on function admission.guard_question_paper_session_date() from public, anon, authenticated;
+
+-- Assign the actual payment date when the payroll workflow posts payment.
+-- Draft periods never retain a payment date supplied by a form.
+create or replace function private.set_hr_payroll_payment_date()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if new.status = 'paid' and old.status is distinct from 'paid' then
+    if current_date < new.period_start then
+      raise exception 'Payroll cannot be paid before the payroll period starts' using errcode = '22023';
+    end if;
+    new.payment_date := current_date;
+  elsif new.status in ('draft','processing','cancelled') then
+    new.payment_date := null;
+  end if;
+  return new;
+end;
+$function$;
+drop trigger if exists hr_payroll_assign_payment_date on public.hr_payroll_periods;
+create trigger hr_payroll_assign_payment_date
+before update of status on public.hr_payroll_periods
+for each row execute function private.set_hr_payroll_payment_date();
+revoke all on function private.set_hr_payroll_payment_date() from public, anon, authenticated;
