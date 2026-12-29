@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, BookOpen, CalendarCheck, CheckCircle2, CircleDollarSign, Receipt, RefreshCw, Wallet, Users, Search } from "lucide-react";
+import { AlertCircle, BookOpen, CalendarCheck, CheckCircle2, CircleDollarSign, Receipt, RefreshCw, Wallet, Search } from "lucide-react";
 import {
   createFeeCategory, createFeeInvoice, createFeeStructure, createSchoolExpense,
   listAttendance, listFeeCategories, listFeeInvoices, listFeePayments, listFeeStructures,
