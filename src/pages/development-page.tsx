@@ -114,10 +114,10 @@ const moduleProgress: Record<string, {
     next: "Complete end-to-end acceptance testing with an active school staff account, confirm the first hourly SLA job execution and verify receipt print output in target browsers/printers.",
   },
   resources: {
-    progress: 10, status: "Foundation", batch: 5,
-    summary: "A document data connection is present, but the institutional resource library is not operational yet.",
-    delivered: ["Documents data foundation"],
-    next: "Build secure upload, folders, versioning, access rules, search, retention and audit history.",
+    progress: 80, status: "In progress", batch: 5,
+    summary: "The institutional document library now supports private school-scoped uploads, folders, document versions, visibility controls, signed downloads, archive/restore, retention and activity history.",
+    delivered: ["Private school-resources storage bucket with tenant-scoped storage policies", "Document upload, category and folder organization", "Version history and previous-version downloads", "School-configurable MIME types, upload limits, default visibility and retention", "Database-enforced upload policy and retention defaults", "School/staff/restricted visibility permissions", "Archive, restore, permanent delete and recent activity history", "RLS-protected folders, versions and audit events"],
+    next: "Run browser acceptance using separate school roles, verify signed downloads and visibility boundaries, and validate retention behavior with real files.",
   },
   communications: {
     progress: 40, status: "In progress", batch: 5,
