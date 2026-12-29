@@ -13,7 +13,7 @@ LANGUAGE sql IMMUTABLE STRICT SET search_path=''
 AS $fn$
   SELECT cardinality(p_days) BETWEEN 1 AND 7
     AND p_days <@ ARRAY[0,1,2,3,4,5,6]::smallint[]
-    AND cardinality(p_days) = (SELECT count(DISTINCT day) FROM unnest(p_days) AS day);
+    AND cardinality(p_days) = (SELECT count(DISTINCT day) FROM unnest(p_days) AS days(day));
 $fn$;
 ALTER TABLE public.hr_work_schedules
   ADD CONSTRAINT hr_work_schedules_working_days_valid
