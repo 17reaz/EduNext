@@ -90,10 +90,10 @@ const moduleProgress: Record<string, {
     next: "Run database/RLS and concurrent issue/return tests, verify all page permissions with real Owner/Admin/Librarian/Staff accounts, and reconcile repository migration filenames with the applied Supabase migration history.",
   },
   transport: {
-    progress: 15, status: "Foundation", batch: 4,
-    summary: "Transport has navigation and basic route/vehicle data connections, but no complete transport operation.",
-    delivered: ["Route and vehicle data foundations"],
-    next: "Build route planning, passenger assignments, vehicle records, fuel, maintenance and transport reports.",
+    progress: 82, status: "In progress", batch: 4,
+    summary: "Transport now has a dedicated school-scoped operations workspace for route and stop planning, fleet vehicles, student passenger assignments, fuel logs, vehicle maintenance, reports and school-level settings. Database constraints and RLS protect tenant relationships and operational records.",
+    delivered: ["Dedicated Transport page dispatcher replacing prototype workspaces", "Routes & Stops CRUD with ordered stops, pickup/drop-off times and stop-level fees", "Fleet vehicle register with registration, type, capacity and operating status", "Student passenger assignments linked to existing school students, routes and stops", "One active transport assignment per student enforced by a partial unique database index", "Fuel log with litres, price per litre, generated total cost, odometer and supplier/receipt details", "Vehicle maintenance register with service cost, odometer, next service date and lifecycle status", "Transport reports for fleet utilization, passenger counts, fuel and maintenance costs, upcoming service and CSV export", "Per-school transport settings for alerts, default monthly fee and emergency contact", "School-scoped RLS, page-specific permissions and database checks preventing cross-school student, route, stop and vehicle references", "Generated Supabase transport schema types updated"],
+    next: "Apply and verify the new transport migration in the target Supabase project, run TypeScript/lint/build and database RLS/capacity tests, complete real-school browser acceptance, and scope any live GPS tracking or route optimization integration separately.",
   },
   "material-distribution": {
     progress: 78, status: "In progress", batch: 4,

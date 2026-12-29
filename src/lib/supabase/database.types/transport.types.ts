@@ -4,6 +4,37 @@ export type { Json }
 
 export type TransportSchema = {
     Tables: {
+
+      route_stops: {
+        Row: { id: string; school_id: string; route_id: string; stop_name: string; stop_order: number; pickup_time: string | null; dropoff_time: string | null; monthly_fee: number; status: string; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; route_id: string; stop_name: string; stop_order: number; pickup_time?: string | null; dropoff_time?: string | null; monthly_fee?: number; status?: string; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; route_id?: string; stop_name?: string; stop_order?: number; pickup_time?: string | null; dropoff_time?: string | null; monthly_fee?: number; status?: string; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      passenger_assignments: {
+        Row: { id: string; school_id: string; student_id: string; route_id: string; stop_id: string | null; start_date: string; end_date: string | null; status: string; notes: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; route_id: string; stop_id?: string | null; start_date?: string; end_date?: string | null; status?: string; notes?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; route_id?: string; stop_id?: string | null; start_date?: string; end_date?: string | null; status?: string; notes?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      fuel_logs: {
+        Row: { id: string; school_id: string; vehicle_id: string; fuel_date: string; litres: number; unit_price: number; total_cost: number; odometer: number | null; supplier: string | null; receipt_reference: string | null; notes: string | null; created_at: string }
+        Insert: { id?: string; school_id: string; vehicle_id: string; fuel_date?: string; litres: number; unit_price: number; odometer?: number | null; supplier?: string | null; receipt_reference?: string | null; notes?: string | null; created_at?: string }
+        Update: { id?: string; school_id?: string; vehicle_id?: string; fuel_date?: string; litres?: number; unit_price?: number; odometer?: number | null; supplier?: string | null; receipt_reference?: string | null; notes?: string | null; created_at?: string }
+        Relationships: []
+      }
+      maintenance_records: {
+        Row: { id: string; school_id: string; vehicle_id: string; service_type: string; service_date: string; odometer: number | null; cost: number; vendor: string | null; next_service_date: string | null; status: string; notes: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; vehicle_id: string; service_type: string; service_date?: string; odometer?: number | null; cost?: number; vendor?: string | null; next_service_date?: string | null; status?: string; notes?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; vehicle_id?: string; service_type?: string; service_date?: string; odometer?: number | null; cost?: number; vendor?: string | null; next_service_date?: string | null; status?: string; notes?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      transport_settings: {
+        Row: { school_id: string; settings: Json; updated_by: string | null; updated_at: string }
+        Insert: { school_id: string; settings?: Json; updated_by?: string | null; updated_at?: string }
+        Update: { school_id?: string; settings?: Json; updated_by?: string | null; updated_at?: string }
+        Relationships: []
+      }
       routes: {
         Row: {
           end_point: string | null
@@ -79,7 +110,10 @@ export type TransportSchema = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_transport_students: {
+        Args: { p_school_id: string }
+        Returns: { id: string; student_code: string; first_name: string; last_name: string | null }[]
+      }
     }
     Enums: {
       [_ in never]: never
