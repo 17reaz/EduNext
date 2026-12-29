@@ -21,7 +21,7 @@ BEGIN
   RAISE EXCEPTION 'Both academic sessions must belong to this school';
  END IF;
  INSERT INTO people.student_enrollments(school_id,student_id,session_id,class_id,section_id,roll_number,enrollment_status)
- SELECT e.school_id,e.student_id,p_to_session_id,e.class_id,e.section_id,e.roll_number,'active'
+ SELECT e.school_id,e.student_id,p_to_session_id,e.class_id,e.section_id,e.roll_number,coalesce(e.enrollment_status,'active')
  FROM people.student_enrollments e
  WHERE e.school_id=p_school_id AND e.session_id=p_from_session_id
  ON CONFLICT (school_id,student_id,session_id) DO NOTHING;
