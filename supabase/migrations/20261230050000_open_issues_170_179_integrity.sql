@@ -104,5 +104,46 @@ ALTER TABLE discipline.parent_contacts
   ADD CONSTRAINT discipline_contact_followup_not_before_event
     CHECK (follow_up_date IS NULL OR follow_up_date >= contacted_at::date) NOT VALID;
 
+-- #170: explicit state transitions for uncertain gateway outcomes and admin resolution.
+CREATE OR REPLACE FUNCTION public.sms_mark_send_review(p_log_id uuid,p_provider_response text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $fn$
+BEGIN
+  IF (auth.jwt()->>'role') <> 'service_role' THEN RAISE EXCEPTION 'service role required'; END IF;
+  UPDATE public.sms_delivery_logs
+    SET status='review', provider_response=left(coalesce(p_provider_response,'Gateway outcome uncertain'),500)
+    WHERE id=p_log_id AND status='processing';
+END;
+$fn$;
+
+CREATE OR REPLACE FUNCTION public.sms_resolve_send_review(
+  p_log_id uuid,p_delivered boolean,p_provider_response text
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $fn$
+DECLARE v_log public.sms_delivery_logs%rowtype;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_edunext_platform_admin() THEN
+    RAISE EXCEPTION 'Platform administrator access required';
+  END IF;
+  SELECT * INTO v_log FROM public.sms_delivery_logs WHERE id=p_log_id FOR UPDATE;
+  IF NOT FOUND OR v_log.status<>'review' THEN RAISE EXCEPTION 'SMS log is no longer awaiting review'; END IF;
+  UPDATE public.sms_delivery_logs
+    SET status=CASE WHEN p_delivered THEN 'accepted' ELSE 'failed' END,
+        provider_response=left(coalesce(p_provider_response,''),500),finalized_at=now()
+    WHERE id=p_log_id;
+  IF NOT p_delivered THEN
+    UPDATE public.sms_wallets SET credit_balance=credit_balance+v_log.sms_units,updated_at=now()
+      WHERE school_id=v_log.school_id;
+    INSERT INTO public.sms_credit_ledger(school_id,transaction_type,credits,reference_id,note,created_by)
+      VALUES(v_log.school_id,'refund',v_log.sms_units,p_log_id,
+        'Refund after platform admin confirmed SMS non-delivery',v_log.created_by);
+  END IF;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.sms_mark_send_review(uuid,text) FROM public,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.sms_mark_send_review(uuid,text) TO service_role;
+REVOKE ALL ON FUNCTION public.sms_resolve_send_review(uuid,boolean,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.sms_resolve_send_review(uuid,boolean,text) TO authenticated;
+
 COMMENT ON CONSTRAINT sms_delivery_logs_status_check ON public.sms_delivery_logs
   IS 'Includes review for uncertain gateway outcomes awaiting manual reconciliation.';
