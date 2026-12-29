@@ -1196,6 +1196,7 @@ export type PublicSchema = {
       }
       can_send_school_email: { Args: { p_school_id: string }; Returns: boolean }
       can_send_school_sms: { Args: { p_school_id: string }; Returns: boolean }
+      canonicalize_school_slug: { Args: { p_value: string }; Returns: string }
       create_school_for_current_user: {
         Args: {
           p_address?: string
