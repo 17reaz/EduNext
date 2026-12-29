@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, BookOpen, CalendarCheck, CheckCircle2, CircleDollarSign, Receipt, RefreshCw, Wallet } from "lucide-react";
+import { AlertCircle, BookOpen, CalendarCheck, CheckCircle2, CircleDollarSign, Receipt, RefreshCw, Wallet, Users, Search } from "lucide-react";
 import {
   createFeeCategory, createFeeInvoice, createFeeStructure, createSchoolExpense,
   listAttendance, listFeeCategories, listFeeInvoices, listFeePayments, listFeeStructures,
@@ -31,6 +31,8 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const [allocations, setAllocations] = useState<FeeAllocation[]>([]);
   const [expenses, setExpenses] = useState<SchoolExpense[]>([]);
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({});
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
   const [date, setDate] = useState(today());
   const [sessionId, setSessionId] = useState("");
   const [classId, setClassId] = useState("");
@@ -61,6 +63,23 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
   const categoryMap = useMemo(() => new Map(categories.map((item) => [item.id, item.name])), [categories]);
   const enrollmentRows = useMemo(() => enrollments.filter((item) => item.session_id === sessionId && item.class_id === classId && (!sectionId || item.section_id === sectionId)), [enrollments, sessionId, classId, sectionId]);
+  const visibleEnrollmentRows = useMemo(() => {
+    const term = studentSearch.trim().toLowerCase();
+    if (!term) return enrollmentRows;
+    return enrollmentRows.filter((item) => {
+      const student = students.find((candidate) => candidate.id === item.student_id);
+      return [student?.first_name, student?.last_name, student?.student_code, item.roll_number]
+        .some((value) => String(value ?? "").toLowerCase().includes(term));
+    });
+  }, [enrollmentRows, studentSearch, students]);
+  const attendanceCounts = useMemo(() => ({
+    present: enrollmentRows.filter((item) => attendance[item.student_id] === "present").length,
+    absent: enrollmentRows.filter((item) => attendance[item.student_id] === "absent").length,
+    late: enrollmentRows.filter((item) => attendance[item.student_id] === "late").length,
+    leave: enrollmentRows.filter((item) => attendance[item.student_id] === "leave").length,
+    unmarked: enrollmentRows.filter((item) => !attendance[item.student_id]).length,
+  }), [enrollmentRows, attendance]);
+  const attendanceOnly = initialTab === "attendance";
   const selectedInvoice = invoices.find((item) => item.id === paymentInvoiceId);
   const invoiceBalance = (invoice: FeeInvoice) => Math.max(0, Number(invoice.total_amount) - allocations.filter((item) => item.invoice_id === invoice.id).reduce((sum, item) => sum + Number(item.amount), 0));
   const paymentBalance = selectedInvoice ? invoiceBalance(selectedInvoice) : 0;
@@ -71,35 +90,40 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const loadAll = useCallback(async () => {
     if (!schoolId) return;
     try {
-      const [sessionRows, classRows, sectionRows, studentRows, enrollmentRowsResult, categoryRows, structureRows, invoiceRows, paymentRows, allocationRows, expenseRows] = await Promise.all([
+      const [sessionRows, classRows, sectionRows, studentRows, enrollmentRowsResult] = await Promise.all([
         listAcademicSessions(schoolId), listAcademicClasses(schoolId), listAcademicSections(schoolId),
-        listOperationsStudents(schoolId), listOperationsEnrollments(schoolId), listFeeCategories(schoolId),
-        listFeeStructures(schoolId), listFeeInvoices(schoolId), listFeePayments(schoolId), listPaymentAllocations(schoolId), listSchoolExpenses(schoolId),
+        listOperationsStudents(schoolId), listOperationsEnrollments(schoolId),
       ]);
       setSessions(sessionRows);
       setClasses(classRows);
       setSections(sectionRows);
       setStudents(studentRows);
       setEnrollments(enrollmentRowsResult);
-      setCategories(categoryRows);
-      setStructures(structureRows);
-      setInvoices(invoiceRows);
-      setPayments(paymentRows);
-      setAllocations(allocationRows);
-      setExpenses(expenseRows);
       const currentSession = sessionRows.find((item) => item.is_active) ?? sessionRows[0];
-      setSessionId(currentSession?.id ?? "");
-      setClassId(classRows[0]?.id ?? "");
-      setFeeCategoryId(categoryRows[0]?.id ?? "");
-      setFeeClassId(classRows[0]?.id ?? "");
-      setInvoiceStudentId(studentRows[0]?.id ?? "");
-      setPaymentInvoiceId((current) => invoiceRows.some((item) => item.id === current && item.status !== "paid") ? current : invoiceRows.find((item) => item.status !== "paid")?.id ?? "");
+      setSessionId((current) => sessionRows.some((item) => item.id === current) ? current : currentSession?.id ?? "");
+      setClassId((current) => classRows.some((item) => item.id === current) ? current : classRows[0]?.id ?? "");
+      if (!attendanceOnly) {
+        const [categoryRows, structureRows, invoiceRows, paymentRows, allocationRows, expenseRows] = await Promise.all([
+          listFeeCategories(schoolId), listFeeStructures(schoolId), listFeeInvoices(schoolId),
+          listFeePayments(schoolId), listPaymentAllocations(schoolId), listSchoolExpenses(schoolId),
+        ]);
+        setCategories(categoryRows);
+        setStructures(structureRows);
+        setInvoices(invoiceRows);
+        setPayments(paymentRows);
+        setAllocations(allocationRows);
+        setExpenses(expenseRows);
+        setFeeCategoryId((current) => categoryRows.some((item) => item.id === current) ? current : categoryRows[0]?.id ?? "");
+        setFeeClassId((current) => classRows.some((item) => item.id === current) ? current : classRows[0]?.id ?? "");
+        setInvoiceStudentId((current) => studentRows.some((item) => item.id === current) ? current : studentRows[0]?.id ?? "");
+        setPaymentInvoiceId((current) => invoiceRows.some((item) => item.id === current && item.status !== "paid") ? current : invoiceRows.find((item) => item.status !== "paid")?.id ?? "");
+      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load school operations.");
     } finally {
       setLoading(false);
     }
-  }, [schoolId]);
+  }, [schoolId, attendanceOnly]);
 
   // This effect synchronizes the workspace with remote school-operation data.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -107,13 +131,22 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
 
   useEffect(() => {
     let cancelled = false;
+    if (!schoolId || !sessionId || !date) {
+      setAttendance({});
+      setAttendanceLoading(false);
+      return () => { cancelled = true; };
+    }
+    setAttendance({});
+    setAttendanceLoading(true);
+    setError("");
     async function loadDay() {
-      if (!schoolId || !sessionId) return;
       try {
         const records = await listAttendance(schoolId, sessionId, date);
         if (!cancelled) setAttendance(Object.fromEntries(records.map((record) => [record.student_id, record.status])));
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load attendance.");
+      } finally {
+        if (!cancelled) setAttendanceLoading(false);
       }
     }
     void loadDay();
@@ -127,7 +160,12 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
     try {
       await action();
       setNotice(successMessage);
-      await loadAll();
+      if (attendanceOnly) {
+        const records = await listAttendance(schoolId, sessionId, date);
+        setAttendance(Object.fromEntries(records.map((record) => [record.student_id, record.status])));
+      } else {
+        await loadAll();
+      }
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "The operation could not be completed.");
     } finally {
@@ -136,7 +174,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   }
 
   function setAllAttendance(status: AttendanceStatus) {
-    setAttendance((current) => ({ ...current, ...Object.fromEntries(enrollmentRows.map((item) => [item.student_id, status])) }));
+    setAttendance((current) => ({ ...current, ...Object.fromEntries(visibleEnrollmentRows.map((item) => [item.student_id, status])) }));
   }
 
   return (
