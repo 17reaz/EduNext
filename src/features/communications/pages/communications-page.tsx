@@ -47,7 +47,6 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
     return keys[pageSlug] ?? "communications.messages.view";
   }, [pageSlug]);
   const canView = access.can(permissionKey as never);
-  const canCreate = access.can(permissionKey.replace(/\.view$/, ".create") as never) || access.can("communications.messages.send" as never);
   const canUpdate = access.can(permissionKey.replace(/\.view$/, ".update") as never);
   const canDelete = access.can(permissionKey.replace(/\.view$/, ".delete") as never);
   const canEmail = access.can("communications.email.send" as never);
