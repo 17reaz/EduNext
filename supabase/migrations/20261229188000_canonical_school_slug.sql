@@ -21,6 +21,7 @@ create or replace function public.canonicalize_school_slug(p_value text)
 returns text
 language sql
 immutable
+security definer
 set search_path = ''
 as $function$
   select private.canonical_school_slug(p_value);
