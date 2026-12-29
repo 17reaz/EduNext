@@ -170,9 +170,11 @@ using (private.has_school_permission(school_id,'communications.delivery_logs.vie
 drop policy if exists communications_deliveries_insert on communications.campaign_deliveries;
 create policy communications_deliveries_insert on communications.campaign_deliveries for insert to authenticated
 with check (
-  (private.has_school_permission(school_id,'communications.email.send') and channel='email')
-  or (private.has_school_permission(school_id,'communications.sms.send') and channel='sms')
-  or private.has_school_permission(school_id,'communications.messages.send')
+  created_by = (select auth.uid()) and (
+    (private.has_school_permission(school_id,'communications.email.send') and channel='email')
+    or (private.has_school_permission(school_id,'communications.sms.send') and channel='sms')
+    or private.has_school_permission(school_id,'communications.messages.send')
+  )
 );
 
 drop policy if exists communications_deliveries_update on communications.campaign_deliveries;
