@@ -67,7 +67,11 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
 
   const studentNames = useMemo(() => new Map(students.map((student) => [student.id, `${student.first_name} ${student.last_name ?? ""} · ${student.student_code}`] )), [students]);
   const unresolved = incidents.filter((item) => item.status === "open" || item.status === "under_review").length;
-  const followUps = inspections.filter((item) => item.status === "follow_up" && (!item.follow_up_date || item.follow_up_date >= today())).length + contacts.filter((item) => (item.outcome === "follow_up_required" || Boolean(item.follow_up_date)) && (!item.follow_up_date || item.follow_up_date >= today())).length;
+  const pendingInspections = inspections.filter((item) => item.status === "follow_up");
+  const pendingContacts = contacts.filter((item) => item.outcome === "follow_up_required" || Boolean(item.follow_up_date));
+  const followUps = pendingInspections.length + pendingContacts.length;
+  const overdueFollowUps = pendingInspections.filter((item) => Boolean(item.follow_up_date) && item.follow_up_date! < today()).length
+    + pendingContacts.filter((item) => Boolean(item.follow_up_date) && item.follow_up_date! < today()).length;
   const rows = page.slug === "incident-reports" ? incidents : page.slug === "weekly-bag-uniform-check" ? inspections : contacts;
   const filtered = rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()) || (studentNames.get(row.student_id) ?? "").toLowerCase().includes(search.toLowerCase()));
 
@@ -135,6 +139,7 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
       <Stat label="Open / under review" value={unresolved} icon={ShieldCheck}/>
       <Stat label="Student inspections" value={inspections.length} icon={ClipboardCheck}/>
       <Stat label="Follow-ups pending" value={followUps} icon={MessageCircle}/>
+      <Stat label="Overdue follow-ups" value={overdueFollowUps} icon={AlertTriangle}/>
     </section>
     {isOverview ? <div className="grid gap-4 xl:grid-cols-2">
       <section className="rounded-lg border bg-card"><div className="flex items-center justify-between border-b p-4"><div><h2 className="text-sm font-semibold">Recent incidents</h2><p className="mt-1 text-xs text-muted-foreground">Latest reports requiring attention</p></div><Link to="/app?module=discipline&page=incident-reports" className="text-xs text-primary hover:underline">View all</Link></div>
