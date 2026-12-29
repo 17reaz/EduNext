@@ -189,6 +189,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
   const headers=Object.keys(exportRows[0]??rows[0]??{});
   const cell=(value:unknown)=>{
    const raw=String(value??"");
+   // eslint-disable-next-line no-control-regex -- skip leading control characters before checking spreadsheet formulas.
    const safe=/^[\s\u0000-\u001f]*[=+\-@]/.test(raw)?"'"+raw:raw;
    return '"'+safe.replaceAll('"','""')+'"';
   };
