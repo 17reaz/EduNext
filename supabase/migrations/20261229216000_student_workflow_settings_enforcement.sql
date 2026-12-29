@@ -554,7 +554,8 @@ begin
   if nullif(btrim(coalesce(new.student_code,'')), '') is null then
     new.student_code := to_char(current_date,'YYYYMM') || '-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
   end if;
-  if left(upper(new.student_code), char_length(v_prefix) + 1) <> v_prefix || '-' then
+  new.student_code := upper(btrim(new.student_code));
+  if left(new.student_code, char_length(v_prefix) + 1) <> v_prefix || '-' then
     new.student_code := v_prefix || '-' || upper(btrim(new.student_code));
   end if;
   if char_length(new.student_code) > 50 then
