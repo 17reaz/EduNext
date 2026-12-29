@@ -118,6 +118,12 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.student_id) { setError("Select a student."); return; }
+    if (page.slug === "weekly-bag-uniform-check" && draft.follow_up_date && draft.follow_up_date < draft.inspection_date) {
+      setError("Follow-up date cannot be before the inspection date."); return;
+    }
+    if (page.slug === "parent-communications" && draft.follow_up_date && draft.follow_up_date < draft.contacted_at.slice(0, 10)) {
+      setError("Follow-up date cannot be before the contact date."); return;
+    }
     setSaving(true); setError(""); setNotice("");
     let result;
     if (page.slug === "incident-reports") {

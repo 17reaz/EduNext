@@ -28,6 +28,7 @@ export default function AcceptInvitationPage() {
     let active = true;
     if (loading) return;
     if (!user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resolve unauthenticated state after auth loading completes.
       setInvitationStatus("not_found");
       setInvitationLoading(false);
       return;

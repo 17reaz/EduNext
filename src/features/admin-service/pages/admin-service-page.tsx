@@ -135,7 +135,12 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
           }>;
         }).rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
         : Promise.resolve({ data: [], error: null }),
-      supabase.rpc("get_admin_service_dashboard_summary", { p_school_id: schoolId }),
+      (supabase as unknown as {
+        rpc: (functionName: string, args: { p_school_id: string }) => Promise<{
+          data: typeof dashboardSummary | null;
+          error: { message: string } | null;
+        }>;
+      }).rpc("get_admin_service_dashboard_summary", { p_school_id: schoolId }),
     ]);
     const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult, summaryResult].find((result) => result.error);
     if (failed?.error) setError(failed.error.message);
@@ -157,8 +162,10 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   }, [schoolId, canView, db, requestPage, collectionPage, eventPage, selectedRequest]);
 
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the activity pagination when the selected request changes.
   useEffect(() => { setEventPage(0); }, [selectedRequest]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronize the default priority after remote settings load.
     if (!priorityTouched) setRequestDraft((current) => ({ ...current, priority: settings.default_priority || "normal" }));
   }, [settings.default_priority, priorityTouched]);
 

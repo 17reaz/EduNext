@@ -167,6 +167,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
  function printPayslip(r:Row){
   const popup=window.open("","_blank","width=820,height=900");if(!popup){setError("Allow pop-ups to print the payslip.");return;}
   const entities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"};
+   // eslint-disable-next-line no-control-regex -- CSV formula guard intentionally skips control characters.
   const safe=(value:unknown)=>String(value??"—").replace(/[&<>"]/g,ch=>entities[ch]??ch);
   const employee=staffName(r.staff_id);const period=periods.find(p=>p.id===r.payroll_period_id);
   popup.document.write("<!doctype html><html><head><title>Salary payslip</title><style>body{font:14px Arial,sans-serif;color:#111;padding:40px;max-width:720px;margin:auto}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:24px}td{padding:12px;border-bottom:1px solid #ddd}.total{font-weight:bold;font-size:18px}@media print{button{display:none}}</style></head><body><h1>Salary payslip</h1><p><b>Employee:</b> "+safe(employee)+"</p><p><b>Period:</b> "+safe(period?.period_name)+"</p><p><b>Payment status:</b> "+safe(r.payment_status)+"</p><table><tr><td>Basic salary</td><td>"+money(Number(r.basic_salary))+"</td></tr><tr><td>Allowances</td><td>"+money(Number(r.allowances))+"</td></tr><tr><td>Bonus</td><td>"+money(Number(r.bonus))+"</td></tr><tr><td>Deductions</td><td>−"+money(Number(r.deductions))+"</td></tr><tr class='total'><td>Net salary</td><td>"+money(Number(r.net_salary))+"</td></tr></table><p>Payment reference: "+safe(r.payment_reference)+"</p><button onclick='window.print()'>Print / Save as PDF</button></body></html>");popup.document.close();
@@ -188,6 +189,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
   const headers=Object.keys(exportRows[0]??rows[0]??{});
   const cell=(value:unknown)=>{
    const raw=String(value??"");
+   // eslint-disable-next-line no-control-regex -- skip leading control characters before checking spreadsheet formulas.
    const safe=/^[\s\u0000-\u001f]*[=+\-@]/.test(raw)?"'"+raw:raw;
    return '"'+safe.replaceAll('"','""')+'"';
   };
