@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { ArrowDownToLine, BookOpen, CalendarClock, CheckCircle2, CircleAlert, LibraryBig, Plus, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { isActiveOverdueLoan, overdueDays } from "@/features/library/library-domain";
+import { addLocalCalendarDays, localDateInputValue } from "@/lib/date-only";
 
 type Book = { id: string; isbn: string | null; title: string; author: string | null; publisher: string | null; category: string | null; edition: string | null; publication_year: number | null; language: string | null; shelf_location: string | null; description: string | null; archived_at: string | null };
 type Copy = { id: string; book_id: string; accession_no: string; status: string; condition: string; acquired_at: string | null; price: number | null };
@@ -13,8 +14,8 @@ const emptyBook: BookDraft = { title: "", isbn: "", author: "", publisher: "", c
 const defaultSettings: Settings = { loan_period_days: 14, max_active_loans: 3, renewal_limit: 1, fine_per_day: 0, grace_days: 0 };
 const inputClass = "h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
 const labelClass = "block space-y-1.5 text-sm font-medium";
-const today = () => new Date().toISOString().slice(0, 10);
-const plusDays = (days: number) => { const date = new Date(); date.setDate(date.getDate() + days); return date.toISOString().slice(0, 10); };
+const today = () => localDateInputValue();
+const plusDays = (days: number) => addLocalCalendarDays(days);
 const csvCell = (value: unknown) => '"' + String(value ?? "").replaceAll('"', '""') + '"';
 
 export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
