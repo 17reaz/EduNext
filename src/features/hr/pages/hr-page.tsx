@@ -105,7 +105,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
     const nationalId=String(form.national_id??"").trim();
     const bankAccount=String(form.bank_account_number??"").trim();
     const emergencyPhone=String(form.emergency_contact_phone??"").trim();
-    if(email&&(email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)))throw new Error("Enter a valid employee email address.");
+    if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw new Error("Enter a valid employee email address.");
     if(nationalId&&!/^[A-Za-z0-9/-]{5,32}$/.test(nationalId))throw new Error("National ID must be 5–32 letters, digits, slash or hyphen characters.");
     if(bankAccount&&!/^[A-Za-z0-9-]{4,34}$/.test(bankAccount))throw new Error("Bank account number must be 4–34 letters, digits or hyphens.");
     if(emergencyPhone&&!/^[+0-9() .-]{7,20}$/.test(emergencyPhone))throw new Error("Emergency contact phone must be 7–20 valid phone characters.");
