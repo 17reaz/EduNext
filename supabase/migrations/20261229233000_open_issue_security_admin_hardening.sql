@@ -199,6 +199,6 @@ alter table admin_service.service_catalogue
    and length(btrim(name)) between 1 and 120
    and length(btrim(category)) between 1 and 60
    and (description is null or length(description)<=1000)
- );
+ ) not valid;
 
 commit;
