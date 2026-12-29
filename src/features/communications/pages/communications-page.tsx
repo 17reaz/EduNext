@@ -72,7 +72,8 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
     setLoading(false);
   }, [schoolId, access.loading, canView]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the page with Supabase asynchronously.\n  useEffect(() => { void load(); }, [load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the page with Supabase asynchronously.
+  useEffect(() => { void load(); }, [load]);
 
   const filtered = (rows: Row[]) => {
     const term = search.trim().toLowerCase();
