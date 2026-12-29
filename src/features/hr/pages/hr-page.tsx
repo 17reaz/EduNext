@@ -131,7 +131,7 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
      const periodName=String(form.period_name??"").trim();
      if(!periodName||periodName.length>120)throw new Error("Payroll period name must contain 1–120 characters.");
      if(!form.period_start||!form.period_end||form.period_end<form.period_start)throw new Error("Enter a valid payroll period date range.");
-     table="hr_payroll_periods";payload={...payload,period_name:periodName,period_start:form.period_start,period_end:form.period_end,payment_date:form.payment_date||null,status:"draft"};
+     table="hr_payroll_periods";payload={...payload,period_name:periodName,period_start:form.period_start,period_end:form.period_end,payment_date:null,status:"draft"};
     }else{
      const basic=Number(form.basic_salary||0),allowances=Number(form.allowances||0),bonus=Number(form.bonus||0),deductions=Number(form.deductions||0);
      if(![basic,allowances,bonus,deductions].every(Number.isFinite)||[basic,allowances,bonus,deductions].some(value=>value<0)){

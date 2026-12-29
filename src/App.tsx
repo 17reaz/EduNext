@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { ArrowUpRight, Building2, GraduationCap, Globe2, MapPin, Phone, School as SchoolIcon, Search, Sparkles, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
@@ -31,7 +31,10 @@ function SchoolDirectory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [directoryPage, setDirectoryPage] = useState(0);
+  const [directoryTotal, setDirectoryTotal] = useState(0);
   const [retryCount, setRetryCount] = useState(0);
+  const directoryPageSize = 12;
 
   useEffect(() => {
     let active = true;
@@ -40,14 +43,22 @@ function SchoolDirectory() {
     const timeoutId = window.setTimeout(() => {
       async function fetchSchools() {
         try {
-          const { data, error: queryError } = await supabase.from("school_directory")
-            .select("id,school_name,slug,logo_url,address,phone,description")
-            .eq("is_published", true)
+          const query = searchQuery.trim().replace(/[%,()_]/g, " ").replace(/\s+/g, " ").slice(0, 100);
+          let request = supabase.from("school_directory")
+            .select("id,school_name,slug,logo_url,address,phone,description", { count: "exact" })
+            .eq("is_published", true);
+          if (query) {
+            const pattern = "%" + query + "%";
+            request = request.or("school_name.ilike." + pattern + ",slug.ilike." + pattern + ",address.ilike." + pattern + ",description.ilike." + pattern);
+          }
+          const { data, count, error: queryError } = await request
             .order("created_at", { ascending: false })
+            .range(directoryPage * directoryPageSize, (directoryPage + 1) * directoryPageSize - 1)
             .abortSignal(controller.signal);
           if (queryError) throw queryError;
           if (!active) return;
           setSchools(data ?? []);
+          setDirectoryTotal(count ?? 0);
           setError(null);
         } catch (fetchError) {
           if (!active || controller.signal.aborted) return;
@@ -64,13 +75,10 @@ function SchoolDirectory() {
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [retryCount]);
+  }, [retryCount, directoryPage, searchQuery]);
 
-  const filteredSchools = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return schools;
-    return schools.filter((school) => [school.school_name, school.slug, school.address, school.description].some((value) => value?.toLowerCase().includes(query)));
-  }, [schools, searchQuery]);
+  // Search and pagination are applied by PostgREST before rows reach the browser.
+  const filteredSchools = schools;
 
   function retryLoading() {
     if (loading || retryCount >= 3) return;
@@ -81,6 +89,7 @@ function SchoolDirectory() {
 
   const featuredSchool = filteredSchools[0];
   const otherSchools = filteredSchools.slice(1);
+  const directoryPageCount = Math.max(1, Math.ceil(directoryTotal / directoryPageSize));
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -111,13 +120,13 @@ function SchoolDirectory() {
             <label htmlFor="school-directory-search" className="sr-only">Search schools</label>
             <div className="flex items-center gap-3 px-2">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><Search className="size-5" /></span>
-              <input id="school-directory-search" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search by school name, location or keyword..." className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-              {searchQuery && <button type="button" onClick={() => setSearchQuery("")} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Clear search"><X className="size-4" /></button>}
+              <input id="school-directory-search" type="search" value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setDirectoryPage(0); }} placeholder="Search by school name, location or keyword..." className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+              {searchQuery && <button type="button" onClick={() => { setSearchQuery(""); setDirectoryPage(0); }} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Clear search"><X className="size-4" /></button>}
               <span className="hidden rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white sm:inline-flex">Explore</span>
             </div>
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-muted-foreground">
-            <span className="inline-flex items-center gap-2"><Building2 className="size-4 text-blue-600" />{loading ? "Discovering schools..." : schools.length + (schools.length === 1 ? " school" : " schools") + " in the network"}</span>
+            <span className="inline-flex items-center gap-2"><Building2 className="size-4 text-blue-600" />{loading ? "Discovering schools..." : directoryTotal + (directoryTotal === 1 ? " school" : " schools") + " in the network"}</span>
             <span className="inline-flex items-center gap-2"><Globe2 className="size-4 text-blue-600" /> Public school profiles</span>
           </div>
         </div>
@@ -126,16 +135,16 @@ function SchoolDirectory() {
       <section className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
         <div className="flex flex-col gap-3 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div><p className="text-xs font-bold tracking-[0.18em] text-blue-600 dark:text-blue-400">DISCOVER & CONNECT</p><h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Explore our schools</h2><p className="mt-2 text-sm text-muted-foreground">Get to know the schools that are part of the EduNex community.</p></div>
-          {!loading && !error && <span className="inline-flex w-fit items-center gap-2 rounded-full border bg-card px-3.5 py-2 text-sm font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500" />{filteredSchools.length} results</span>}
+          {!loading && !error && <span className="inline-flex w-fit items-center gap-2 rounded-full border bg-card px-3.5 py-2 text-sm font-medium text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500" />{directoryTotal} results</span>}
         </div>
 
         {loading ? (
           <div className="mt-8 space-y-4"><div className="h-56 animate-pulse rounded-2xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /></div>
         ) : error ? (
           <div role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-950/20"><p className="font-semibold text-red-800 dark:text-red-300">We couldn’t load the school directory.</p><p className="mt-2 text-sm text-red-700/80 dark:text-red-300/80">{error}</p><button type="button" disabled={loading || retryCount >= 3} onClick={retryLoading} className="mt-5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{retryCount >= 3 ? "Retry limit reached" : "Try again"}</button></div>
-        ) : schools.length === 0 ? (
+        ) : directoryTotal === 0 && !searchQuery.trim() ? (
           <div className="mt-8 rounded-2xl border border-dashed bg-card px-6 py-16 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><SchoolIcon className="size-7" /></span><h3 className="mt-5 text-lg font-semibold">Our school community is growing</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">There are no public school profiles yet. Check back soon to discover schools joining EduNex.</p><Link to="/signup" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Bring your school to EduNex <ArrowUpRight className="size-4" /></Link></div>
-        ) : filteredSchools.length === 0 ? (
+        ) : directoryTotal === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed bg-card px-6 py-14 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><Search className="size-6" /></span><h3 className="mt-5 text-lg font-semibold">No schools found</h3><p className="mt-2 text-sm text-muted-foreground">We couldn’t find a school matching “{searchQuery}”. Try another name or location.</p><button type="button" onClick={() => setSearchQuery("")} className="mt-4 text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400">Clear search</button></div>
         ) : (
           <div className="mt-8">
@@ -156,6 +165,7 @@ function SchoolDirectory() {
             {otherSchools.length > 0 && <div className="mt-12"><div className="mb-4 flex items-center justify-between gap-3"><h3 className="text-lg font-bold tracking-tight">More schools</h3><span className="text-xs text-muted-foreground">{otherSchools.length} more to discover</span></div><div className="divide-y rounded-2xl border bg-card px-5">
               {otherSchools.map((school) => <article key={school.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between"><div className="flex min-w-0 items-center gap-4"><div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border bg-muted/40">{school.logo_url ? <img src={school.logo_url} alt={school.school_name + " logo"} loading="lazy" className="size-full object-contain p-1.5" /> : <SchoolIcon className="size-6 text-blue-600 dark:text-blue-300" />}</div><div className="min-w-0"><h4 className="truncate font-semibold">{school.school_name}</h4>{school.address ? <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-muted-foreground"><MapPin className="size-3.5 shrink-0 text-blue-600" />{school.address}</p> : <p className="mt-1 text-xs text-muted-foreground">Location not provided</p>}{school.description && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{school.description}</p>}</div></div><div className="flex shrink-0 items-center gap-4 pl-[4.5rem] sm:pl-0">{school.phone && <a href={"tel:" + school.phone} className="text-xs font-medium text-muted-foreground hover:text-blue-600">{school.phone}</a>}<span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">Listed on EduNex <ArrowUpRight className="size-3.5" /></span></div></article>)}
             </div></div>}
+            {directoryTotal > directoryPageSize && <nav aria-label="School directory pages" className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-5"><p className="text-sm text-muted-foreground">Page {directoryPage + 1} of {directoryPageCount} · Showing {directoryPage * directoryPageSize + 1}–{Math.min((directoryPage + 1) * directoryPageSize, directoryTotal)} of {directoryTotal}</p><div className="flex items-center gap-2"><button type="button" disabled={directoryPage === 0 || loading} onClick={() => setDirectoryPage((page) => Math.max(0, page - 1))} className="rounded-lg border px-4 py-2 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50">Previous</button><button type="button" disabled={directoryPage + 1 >= directoryPageCount || loading} onClick={() => setDirectoryPage((page) => Math.min(directoryPageCount - 1, page + 1))} className="rounded-lg border px-4 py-2 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50">Next</button></div></nav>}
           </div>
         )}
       </section>
