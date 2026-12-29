@@ -187,11 +187,13 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const itemIds = [...new Set(nextRows.map((row) => String(row.item_id ?? "")).filter(Boolean))];
         const distributionIds = [...new Set(nextRows.map((row) => String(row.distribution_id ?? "")).filter(Boolean))];
         const requestIds = [...new Set(nextRows.map((row) => String(row.request_id ?? "")).filter(Boolean))];
-        const [studentsResult, itemsResult, distributionsResult, requestsResult] = await Promise.all([
+        const actorIds = [...new Set(nextRows.flatMap((row) => [row.actor_id,row.decided_by,row.reported_by]).map((value) => String(value ?? "")).filter(Boolean))];
+        const [studentsResult, itemsResult, distributionsResult, requestsResult, actorsResult] = await Promise.all([
           studentIds.length ? supabase.schema("people").from("students").select("id,student_code,first_name,last_name").eq("school_id", schoolId).in("id", studentIds) : Promise.resolve({ data: [], error: null }),
           itemIds.length ? supabase.schema("inventory").from("items").select("id,name,sku").eq("school_id", schoolId).in("id", itemIds) : Promise.resolve({ data: [], error: null }),
           distributionIds.length ? db.schema("inventory").from("material_distributions").select("id,distribution_no").eq("school_id", schoolId).in("id", distributionIds) : Promise.resolve({ data: [], error: null }),
           requestIds.length ? db.schema("inventory").from("material_requests").select("id,request_no").eq("school_id", schoolId).in("id", requestIds) : Promise.resolve({ data: [], error: null }),
+          actorIds.length ? supabase.schema("identity").from("profiles").select("id,full_name").in("id", actorIds) : Promise.resolve({ data: [], error: null }),
         ]);
         if (studentsResult.error) setError(studentsResult.error.message);
         if (itemsResult.error) setError(itemsResult.error.message);
@@ -199,7 +201,8 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const itemNames = new Map((itemsResult.data ?? []).map((v) => [v.id, (v.sku ? v.sku + " · " : "") + v.name]));
         const distributionNames = new Map((distributionsResult.data ?? []).map((v: { id: string; distribution_no: string }) => [v.id, v.distribution_no]));
         const requestNames = new Map((requestsResult.data ?? []).map((v: { id: string; request_no: string }) => [v.id, v.request_no]));
-        nextRows = nextRows.map((row) => ({ ...row, student: studentNames.get(String(row.student_id)) ?? null, item: itemNames.get(String(row.item_id)) ?? null, distribution: distributionNames.get(String(row.distribution_id)) ?? null, request: requestNames.get(String(row.request_id)) ?? null }));
+        const actorNames = new Map((actorsResult.data ?? []).map((v) => [v.id, v.full_name || "School staff"]));
+        nextRows = nextRows.map((row) => ({ ...row, student: studentNames.get(String(row.student_id)) ?? null, item: itemNames.get(String(row.item_id)) ?? null, distribution: distributionNames.get(String(row.distribution_id)) ?? null, request: requestNames.get(String(row.request_id)) ?? null, actor: actorNames.get(String(row.actor_id)) ?? null, decided_by_name: actorNames.get(String(row.decided_by)) ?? null, reported_by_name: actorNames.get(String(row.reported_by)) ?? null }));
       }
       if (resource.table === "bank_statement_lines" && nextRows.length) {
         const accountIds = [...new Set(nextRows.map((row) => String(row.bank_account_id ?? "")).filter(Boolean))];
