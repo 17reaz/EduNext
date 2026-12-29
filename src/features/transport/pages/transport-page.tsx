@@ -152,6 +152,8 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
         if (field.type === "number") payload[field.key] = draft[field.key] === "" || draft[field.key] == null ? (field.required ? null : null) : Number(draft[field.key]);
         if (field.type !== "number" && payload[field.key] === "") payload[field.key] = null;
       }
+      if (formTable === "route_stops" && payload.monthly_fee == null) payload.monthly_fee = 0;
+      if (formTable === "maintenance_records" && payload.cost == null) payload.cost = 0;
       if (formTable === "routes" && Number(payload.monthly_fee ?? 0) < 0) throw new Error("Monthly fee cannot be negative.");
       if (formTable === "vehicles" && (!Number.isInteger(Number(payload.capacity)) || Number(payload.capacity) < 1)) throw new Error("Passenger capacity must be a positive whole number.");
       if (formTable === "route_stops" && (!Number.isInteger(Number(payload.stop_order)) || Number(payload.stop_order) < 1)) throw new Error("Stop sequence must be a positive whole number.");
