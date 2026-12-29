@@ -220,3 +220,9 @@ revoke all on function public.verify_student_sibling_link(uuid,uuid,text,text) f
 grant execute on function public.verify_student_sibling_link(uuid,uuid,text,text) to authenticated;
 revoke all on function public.review_student_profile_update_request(uuid,uuid,text,text) from public, anon;
 grant execute on function public.review_student_profile_update_request(uuid,uuid,text,text) to authenticated;
+
+-- Workflow state is writable only through the narrowly scoped review RPCs.
+revoke update on people.student_service_applications from authenticated;
+revoke update on people.student_profile_update_requests from authenticated;
+revoke update on people.student_sibling_links from authenticated;
+grant update (relationship, notes) on people.student_sibling_links to authenticated;
