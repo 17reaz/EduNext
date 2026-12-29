@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getSmsUnits } from "./sms-units.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,12 +9,7 @@ const corsHeaders = {
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
-function getSmsUnits(message: string) {
-  const unicode = Array.from(message).some((character) => character.charCodeAt(0) > 127);
-  const single = unicode ? 70 : 160;
-  const multipart = unicode ? 67 : 153;
-  return message.length <= single ? 1 : Math.ceil(message.length / multipart);
-}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return jsonResponse({ success: false, error: "Method not allowed" }, 405);
