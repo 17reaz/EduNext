@@ -54,7 +54,7 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
   const load = useCallback(async () => {
     if (!schoolId || access.loading || !canView) { setLoading(false); return; }
     setLoading(true); setError("");
-    const jobs: Promise<any>[] = [
+    const jobs = [
       db().from("message_templates").select("*").eq("school_id", schoolId).order("updated_at", { ascending: false }).limit(300),
       db().from("audience_groups").select("*").eq("school_id", schoolId).order("name").limit(300),
       db().from("campaigns").select("*").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(300),
