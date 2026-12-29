@@ -227,7 +227,11 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const { data: values, error } = await supabase.schema("inventory").from("material_requests").select("id,request_no,student_id,item_id,quantity").eq("school_id", schoolId).eq("status", "approved").order("request_date", { ascending: false }).limit(500);
         if (error) setError(error.message);
         next.requests = (values ?? []).map((v) => ({ value: v.id, label: v.request_no + " · qty " + v.quantity }));
-      } else if (key === "distributions") {\n        const { data: values, error } = await supabase.schema("inventory").from("material_distributions").select("id,distribution_no,student_id,item_id,quantity,returned_quantity").eq("school_id", schoolId).order("issued_on", { ascending: false }).limit(500);\n        if (error) setError(error.message);\n        next.distributions = (values ?? []).filter((v) => Number(v.quantity) > Number(v.returned_quantity)).map((v) => ({ value: v.id, label: v.distribution_no + " · outstanding " + (Number(v.quantity) - Number(v.returned_quantity)) }));\n      } else if (key === "bankAccounts") {
+      } else if (key === "distributions") {
+        const { data: values, error } = await supabase.schema("inventory").from("material_distributions").select("id,distribution_no,student_id,item_id,quantity,returned_quantity").eq("school_id", schoolId).order("issued_on", { ascending: false }).limit(500);
+        if (error) setError(error.message);
+        next.distributions = (values ?? []).filter((v) => Number(v.quantity) > Number(v.returned_quantity)).map((v) => ({ value: v.id, label: v.distribution_no + " · outstanding " + (Number(v.quantity) - Number(v.returned_quantity)) }));
+      } else if (key === "bankAccounts") {
         const { data: values, error } = await db.schema("finance").from("bank_accounts").select("id,account_name,bank_name").eq("school_id", schoolId).limit(300);
         if (error) setError(error.message);
         next.bankAccounts = (values ?? []).map((v: { id: string; account_name: string; bank_name: string | null }) => ({ value: v.id, label: v.account_name + (v.bank_name ? " · " + v.bank_name : "") }));
