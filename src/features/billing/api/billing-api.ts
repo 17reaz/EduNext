@@ -145,10 +145,12 @@ export async function createBillingPlan(input: {
   if (!input.modules.length || input.modules.some((module) => !allowedModules.has(module))) {
     throw new Error("Select only modules supported by EduNex.");
   }
-  const { error } = await platform().from("subscription_plans").insert({
-    name: input.name.trim(), description: input.description.trim() || null,
-    price: input.price, billing_cycle: input.billingCycle, is_active: true,
-    features: { limits: { students: input.studentLimit, staff: input.staffLimit, storage_mb: input.storageLimitMb }, modules: input.modules },
+  const { error } = await platform().rpc("create_subscription_plan", {
+    p_name: input.name.trim(),
+    p_description: input.description.trim() || null,
+    p_price: input.price,
+    p_billing_cycle: input.billingCycle,
+    p_features: { limits: { students: input.studentLimit, staff: input.staffLimit, storage_mb: input.storageLimitMb }, modules: input.modules },
   });
   if (error) throw error;
 }
