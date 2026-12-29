@@ -5,6 +5,7 @@ export const SCHOOL_PERMISSIONS = {
   studentsView: "students.view",
   studentsCreate: "students.create",
   studentsUpdate: "students.update",
+  studentReviewManage: "students.review.manage",
   studentSensitiveProfileView: "students.profile.sensitive.view",
   studentCardsView: "students.id_access_cards.view",
   studentCardsCreate: "students.create.create",

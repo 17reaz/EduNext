@@ -8,6 +8,7 @@ import CommunicationsPage from "@/features/communications/pages/communications-p
 import OperationalWorkspacePage from "@/features/module-workspace/pages/operational-workspace-page";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 
 type ResourceField = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; lookup?: "bookCopies" | "students" | "vehicles" | "routes" | "items" | "bankAccounts" | "distributions" | "requests"; options?: string[] };
 type Resource = { schema: string; table: string; label: string; fields?: ResourceField[]; immutable?: boolean };
@@ -165,6 +166,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   const canCreate = access.can(page.permissionKey.replace(/\.view$/, ".create") as never);
   const canUpdate = access.can(page.permissionKey.replace(/\.view$/, ".update") as never);
   const canDelete = access.can(page.permissionKey.replace(/\.view$/, ".delete") as never);
+  const canReviewStudents = access.can(SCHOOL_PERMISSIONS.studentReviewManage);
   const [rows, setRows] = useState<RowData[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -299,6 +301,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     if (resource.fields?.length) {
       payload = {};
       for (const field of resource.fields) {
+        if (isStudentWorkflowField(field.key)) continue;
         const value = draft[field.key] == null ? "" : String(draft[field.key]).trim();
         if (field.required && !value) { setError(field.label + " is required."); return; }
         if (!value) continue;
@@ -343,6 +346,40 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     const { error: deleteError } = await client.delete().eq("id", id).eq("school_id", schoolId);
     if (deleteError) setError(deleteError.message);
     else { setNotice("Record deleted."); await load(); }
+  }
+
+  function isStudentWorkflowField(key: string) {
+    if (resource?.table === "student_service_applications") return ["status","reviewed_by","reviewed_at","review_note"].includes(key);
+    if (resource?.table === "student_sibling_links") return ["verification_status","verified_by","verified_at"].includes(key);
+    if (resource?.table === "student_profile_update_requests") return ["status","requested_by","reviewed_by","reviewed_at","review_note"].includes(key);
+    return false;
+  }
+
+  async function decideStudentWorkflow(row: RowData, decision: "approved" | "rejected") {
+    if (!resource || !schoolId || !canReviewStudents) return;
+    const isSibling = resource.table === "student_sibling_links";
+    const note = window.prompt(decision === "approved" ? "Review note (optional):" : "Rejection reason (required):", "");
+    if (note === null) return;
+    if (decision === "rejected" && !note.trim()) { setError("A rejection reason is required."); return; }
+    setSaving(true);
+    setError("");
+    let result: { error: { message: string } | null };
+    if (resource.table === "student_service_applications") {
+      result = await db.rpc("review_student_service_application", {
+        p_school_id: schoolId, p_application_id: row.id, p_decision: decision, p_review_note: note.trim() || null,
+      });
+    } else if (isSibling) {
+      result = await db.rpc("verify_student_sibling_link", {
+        p_school_id: schoolId, p_link_id: row.id, p_decision: decision === "approved" ? "verified" : "rejected", p_review_note: note.trim() || null,
+      });
+    } else {
+      result = await db.rpc("review_student_profile_update_request", {
+        p_school_id: schoolId, p_request_id: row.id, p_decision: decision, p_review_note: note.trim() || null,
+      });
+    }
+    setSaving(false);
+    if (result.error) setError(result.error.message);
+    else { setNotice(isSibling ? (decision === "approved" ? "Sibling link verified." : "Sibling link rejected.") : "Student request " + decision + "."); await load(); }
   }
 
   async function decideRequest(row: RowData, status: "approved" | "rejected") {
@@ -411,10 +448,13 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
                   </dl> : <p className="text-xs text-muted-foreground">No displayable details.</p>}
                 </div>
                 {(resource.table === "material_distributions" || resource.table === "material_returns") && <button type="button" onClick={() => printSlip(row, resource.table === "material_distributions" ? "issue" : "return")} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Print slip</button>}
+                {canReviewStudents && resource.table === "student_service_applications" && row.status === "pending" && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void decideStudentWorkflow(row,"approved")} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Approve</button><button type="button" onClick={() => void decideStudentWorkflow(row,"rejected")} className="rounded-md border px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Reject</button></div>}
+                {canReviewStudents && resource.table === "student_sibling_links" && row.verification_status === "pending" && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void decideStudentWorkflow(row,"approved")} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Verify</button><button type="button" onClick={() => void decideStudentWorkflow(row,"rejected")} className="rounded-md border px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Reject</button></div>}
+                {canReviewStudents && resource.table === "student_profile_update_requests" && row.status === "pending" && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void decideStudentWorkflow(row,"approved")} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Approve</button><button type="button" onClick={() => void decideStudentWorkflow(row,"rejected")} className="rounded-md border px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Reject</button></div>}
                 {resource.table === "material_requests" && row.status === "submitted" && canUpdate && <div className="flex shrink-0 gap-1"><button type="button" onClick={() => void decideRequest(row,"approved")} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Approve</button><button type="button" onClick={() => void decideRequest(row,"rejected")} className="rounded-md border px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Reject</button></div>}
                 {resource.table === "material_dispositions" && row.status === "pending" && canUpdate && <button type="button" onClick={() => { setDraft({ disposition: "", decision_note: "" }); setEditingId(row.id); setError(""); }} className="rounded-md border px-2 py-1 text-xs hover:bg-muted">Resolve</button>}
                 {!resource.immutable && (canUpdate || canDelete) && <div className="flex shrink-0 gap-1">
-                  {canUpdate && resource.table !== "material_dispositions" && <button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button>}
+                  {canUpdate && resource.table !== "material_dispositions" && resource.table !== "student_service_applications" && resource.table !== "student_profile_update_requests" && <button type="button" onClick={() => beginEdit(row)} className="rounded-md border p-2 hover:bg-muted" aria-label="Edit record"><Pencil className="size-3.5" /></button>}
                   {canDelete && <button type="button" onClick={() => void deleteRecord(row.id)} className="rounded-md border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete record"><Trash2 className="size-3.5" /></button>}
                 </div>}
               </article>;
@@ -431,7 +471,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         {(resource.table === "material_dispositions" ? Boolean(editingId && canUpdate) : resource.table === "material_request_approval_history" ? false : (canCreate || (editingId && canUpdate))) && <section className="rounded-lg border bg-card p-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="text-sm font-semibold">{editingId ? "Edit record" : "Create record"}</h3><p className="mt-1 text-xs text-muted-foreground">Enter the record fields as JSON. school_id is assigned automatically.</p></div>{editingId && <button type="button" onClick={resetEditor} className="rounded-md border p-2 hover:bg-muted" aria-label="Cancel edit"><X className="size-4" /></button>}</div>
           <form onSubmit={(event) => void saveRecord(event)} className="space-y-3">
-            {resource.fields?.length ? resource.fields.map((field) => <label key={field.key} className="block space-y-1.5 text-sm font-medium">{field.label}
+            {resource.fields?.length ? resource.fields.filter((field) => !isStudentWorkflowField(field.key)).map((field) => <label key={field.key} className="block space-y-1.5 text-sm font-medium">{field.label}
               {field.type === "textarea" ? <textarea value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} rows={3} className="w-full rounded-md border bg-background px-3 py-2 font-normal" /> :
                 field.type === "select" ? <select required={field.required} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal"><option value="">Select...</option>{(field.options ?? lookups[field.lookup ?? ""]?.map((item) => item.value + "|" + item.label) ?? []).map((option) => { const [value, label] = option.includes("|") ? option.split("|", 2) : [option, option]; return <option key={value} value={value}>{label}</option>; })}</select> :
                 <input required={field.required} type={field.type ?? "text"} step={field.type === "number" ? "any" : undefined} value={String(draft[field.key] ?? "")} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 font-normal" />}
