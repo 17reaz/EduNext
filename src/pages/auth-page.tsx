@@ -9,7 +9,20 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const navigate = useNavigate();
   const location = useLocation();
   const routeState = location.state as { from?: { pathname?: string }; authError?: string } | null;
-  const destination = routeState?.from?.pathname ?? "/app";
+  const requestedDestination = routeState?.from?.pathname;
+  const destination = (() => {
+    if (typeof requestedDestination !== "string" || !requestedDestination.startsWith("/") ||
+      requestedDestination.startsWith("//") || requestedDestination.includes("\\") ||
+      /[\u0000-\u001f]/.test(requestedDestination)) return "/app";
+    try {
+      const target = new URL(requestedDestination, window.location.origin);
+      if (target.origin !== window.location.origin ||
+        (target.pathname !== "/app" && !target.pathname.startsWith("/app/"))) return "/app";
+      return target.pathname + target.search + target.hash;
+    } catch {
+      return "/app";
+    }
+  })();
   const routeAuthError = routeState?.authError ?? "";
 
   const [fullName, setFullName] = useState("");
