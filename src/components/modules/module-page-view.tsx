@@ -404,7 +404,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
             })}
           </div>
         </section>
-        {(resource.table === "material_dispositions" ? Boolean(editingId && canUpdate) : (canCreate || (editingId && canUpdate))) && <section className="rounded-lg border bg-card p-4">
+        {(resource.table === "material_dispositions" ? Boolean(editingId && canUpdate) : resource.table === "material_request_approval_history" ? false : (canCreate || (editingId && canUpdate))) && <section className="rounded-lg border bg-card p-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="text-sm font-semibold">{editingId ? "Edit record" : "Create record"}</h3><p className="mt-1 text-xs text-muted-foreground">Enter the record fields as JSON. school_id is assigned automatically.</p></div>{editingId && <button type="button" onClick={resetEditor} className="rounded-md border p-2 hover:bg-muted" aria-label="Cancel edit"><X className="size-4" /></button>}</div>
           <form onSubmit={(event) => void saveRecord(event)} className="space-y-3">
             {resource.fields?.length ? resource.fields.map((field) => <label key={field.key} className="block space-y-1.5 text-sm font-medium">{field.label}
