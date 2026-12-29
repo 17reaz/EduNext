@@ -7,7 +7,7 @@ import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 import { supabase } from "@/lib/supabase/client";
 import {
-  deleteSchoolStudentDocument, getSchoolStudentProfile, listSchoolStudents, registerStudentDocument, saveSchoolStudent, setSchoolStudentPhoto,
+  deleteSchoolStudentDocument, getSchoolStudentProfile, listSchoolStudents, registerStudentDocument, saveSchoolStudent,
   type StudentDraft, type StudentGuardian, type StudentProfile, type StudentRecord,
 } from "@/features/students/student-api";
 
