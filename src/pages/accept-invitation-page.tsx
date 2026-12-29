@@ -3,6 +3,16 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
 
+const readInvitationRow = (value: unknown): Record<string, unknown> | null => {
+  const row = Array.isArray(value) ? value[0] : value;
+  return row !== null && typeof row === "object" ? row as Record<string, unknown> : null;
+};
+const readInvitationStatus = (value: unknown): string => {
+  if (typeof value === "string") return value;
+  const row = readInvitationRow(value);
+  return typeof row?.status === "string" ? row.status : "not_found";
+};
+
 export default function AcceptInvitationPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
