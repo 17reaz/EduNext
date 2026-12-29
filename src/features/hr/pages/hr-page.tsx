@@ -178,7 +178,21 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
   if(e)setError(e.message);else{setNotice("Request "+status+".");await load();}
  }
  const staffName=(id?:string)=>id?staff.find(s=>s.id===id)?.full_name??"Employee":"—";
- const downloadCsv=()=>{const csv=[Object.keys(rows[0]??{}).join(","),...rows.map(r=>Object.values(r).map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(","))].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="edunex-hr-export.csv";a.click();URL.revokeObjectURL(a.href);};
+ const downloadCsv=()=>{
+  const exportLimit=5000;
+  const exportRows=rows.slice(0,exportLimit);
+  const headers=Object.keys(exportRows[0]??rows[0]??{});
+  const cell=(value:unknown)=>{
+   const raw=String(value??"");
+   const safe=/^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(raw)?"'"+raw:raw;
+   return '"'+safe.replaceAll('"','""')+'"';
+  };
+  const csv=[headers.map(cell).join(","),...exportRows.map(row=>headers.map((key)=>cell(row[key])).join(","))].join("\\r\\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="edunex-hr-export.csv";a.click();
+  window.setTimeout(()=>URL.revokeObjectURL(url),0);
+  if(rows.length>exportLimit)setNotice("Export limited to the first 5,000 rows. Refine your filters for a smaller export.");
+ };
 
  return <div className="space-y-5">
   <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-primary">Human resources</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h2><p className="mt-1 text-sm text-muted-foreground">Employee lifecycle, workforce operations and payroll for this school.</p></div><div className="flex gap-2"><button onClick={()=>void load()} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><RefreshCw className="size-4"/>Refresh</button>{["employees","employee-documents","attendance","applications","payroll","schedule-override","work-schedules","settings"].includes(pageSlug)&&<button onClick={()=>pageSlug==="employees"?setShowEmployeeForm(true):document.getElementById("hr-form")?.scrollIntoView({behavior:"smooth",block:"center"})} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><FilePlus2 className="size-4"/>Add new</button>}</div></div>
