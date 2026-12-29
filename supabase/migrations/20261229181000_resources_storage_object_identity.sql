@@ -13,8 +13,14 @@ declare
   v_path_changed boolean;
 begin
   v_path_changed := tg_op = 'INSERT' or new.storage_path is distinct from old.storage_path;
-  if not v_path_changed or new.storage_path is null then
+  if tg_op = 'INSERT' and new.storage_path is null then
+    raise exception 'A resource document must reference an uploaded file' using errcode = '22023';
+  end if;
+  if not v_path_changed then
     return new;
+  end if;
+  if new.storage_path is null then
+    raise exception 'A resource document storage path cannot be cleared' using errcode = '22023';
   end if;
 
   if new.storage_path !~ ('^' || new.school_id::text || '/(root|[0-9a-fA-F-]{36})/[^/]+$') then
