@@ -3,6 +3,7 @@ import ModuleLoadingState from "@/components/modules/module-loading-state";
 import { FormSurface } from "@/components/ui/form-surface";
 import { CalendarDays, CircleDollarSign, ClipboardList, FileText, Plus, RefreshCw, Search, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { localDateInputValue } from "@/lib/date-only";
 
 type ApplicantChoice = { id: string; applicant_no: string; full_name: string };
 const ADMISSION_PAGE_SIZE = 50;
@@ -24,7 +25,7 @@ type Tab = "overview" | "applicants" | "approvals" | "assessments" | "question-p
 const statuses = ["submitted","under_review","assessment_scheduled","waitlisted","pending_approval","accepted","rejected","enrolled","withdrawn"];
 const statusLabel = (value: string) => value.replaceAll("_"," ").replace(/\b\w/g,(c)=>c.toUpperCase());
 const money = (value: number) => new Intl.NumberFormat("en-BD",{style:"currency",currency:"BDT",maximumFractionDigits:0}).format(Number(value)||0);
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => localDateInputValue();
 const emptyApplicant = { full_name:"", date_of_birth:"", gender:"", father_name:"", mother_name:"", guardian_name:"", guardian_phone:"", applicant_phone:"", applicant_email:"", present_address:"", previous_school:"", applied_class_id:"", applied_session_id:"", application_fee:"", remarks:"" };
 
 export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { schoolId: string; pageSlug?: string }) {
@@ -195,23 +196,33 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
   }
   async function savePaper(e:FormEvent){
     e.preventDefault();setSaving(true);setError("");
-    if(!paperForm.title.trim()||Number(paperForm.duration_minutes)<=0||Number(paperForm.total_marks)<=0){setSaving(false);setError("Enter a title, positive duration and total marks.");return;}
-    if(paperFile&&(paperFile.type!=="application/pdf"||paperFile.size>10*1024*1024)){setSaving(false);setError("Question paper must be a PDF no larger than 10 MB.");return;}
-    if(paperForm.status==="published"&&!paperFile){setSaving(false);setError("Upload the PDF before publishing the question paper.");return;}
-    if(paperForm.subject_id&&(!paperForm.applied_class_id||!classSubjectMappings.some(mapping=>mapping.class_id===paperForm.applied_class_id&&mapping.subject_id===paperForm.subject_id))){setSaving(false);setError("Select a subject mapped to the chosen class.");return;}
-    const paperId=crypto.randomUUID();
-    const payload={...paperForm,id:paperId,school_id:schoolId,applied_class_id:paperForm.applied_class_id||null,subject_id:paperForm.subject_id||null,academic_session_id:paperForm.academic_session_id||null,exam_date:paperForm.exam_date||null,duration_minutes:Number(paperForm.duration_minutes),total_marks:Number(paperForm.total_marks),status:"draft"};
-    const {error:createError}=await admission.from("question_papers").insert(payload);
-    if(createError){setSaving(false);setError(createError.message);return;}
     let storagePath:string|null=null;
-    if(paperFile){
-      storagePath=schoolId+"/"+paperId+"/"+paperFile.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-      const {error:uploadError}=await supabase.storage.from("admission-question-papers").upload(storagePath,paperFile,{contentType:"application/pdf",upsert:false});
-      if(uploadError){await admission.from("question_papers").delete().eq("id",paperId).eq("school_id",schoolId);setSaving(false);setError(uploadError.message);return;}
-    }
-    const {error:updateError}=await admission.from("question_papers").update({storage_path:storagePath,status:paperForm.status}).eq("id",paperId).eq("school_id",schoolId);
-    if(updateError){if(storagePath)await supabase.storage.from("admission-question-papers").remove([storagePath]);await admission.from("question_papers").delete().eq("id",paperId).eq("school_id",schoolId);setSaving(false);setError(updateError.message);return;}
-    setSaving(false);setNotice("Question paper saved"+(storagePath?" with verified PDF file.":" as draft."));setShowPaperForm(false);setPaperFile(null);await load();
+    try{
+      if(!paperForm.title.trim()||Number(paperForm.duration_minutes)<=0||Number(paperForm.total_marks)<=0)throw new Error("Enter a title, positive duration and total marks.");
+      if(paperFile&&(paperFile.type!=="application/pdf"||paperFile.size>10*1024*1024))throw new Error("Question paper must be a PDF no larger than 10 MB.");
+      if(paperForm.status==="published"&&!paperFile)throw new Error("Upload the PDF before publishing the question paper.");
+      if(paperForm.subject_id&&(!paperForm.applied_class_id||!classSubjectMappings.some(mapping=>mapping.class_id===paperForm.applied_class_id&&mapping.subject_id===paperForm.subject_id)))throw new Error("Select a subject mapped to the chosen class.");
+
+      const paperId=crypto.randomUUID();
+      if(paperFile){
+        storagePath=schoolId+"/"+paperId+"/"+paperFile.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+        const {error:uploadError}=await supabase.storage.from("admission-question-papers").upload(storagePath,paperFile,{contentType:"application/pdf",upsert:false});
+        if(uploadError)throw uploadError;
+      }
+      const payload={...paperForm,id:paperId,school_id:schoolId,applied_class_id:paperForm.applied_class_id||null,subject_id:paperForm.subject_id||null,academic_session_id:paperForm.academic_session_id||null,exam_date:paperForm.exam_date||null,duration_minutes:Number(paperForm.duration_minutes),total_marks:Number(paperForm.total_marks),storage_path:storagePath,status:paperForm.status};
+      const {error:createError}=await admission.from("question_papers").insert(payload);
+      if(createError)throw createError;
+
+      setNotice("Question paper saved"+(storagePath?" with verified PDF file.":" as draft."));
+      setShowPaperForm(false);setPaperFile(null);await load();
+    }catch(err){
+      const message=err instanceof Error?err.message:"Unable to save the question paper.";
+      if(storagePath){
+        const {error:cleanupError}=await supabase.storage.from("admission-question-papers").remove([storagePath]);
+        if(cleanupError)setError(message+" Cleanup also failed: "+cleanupError.message+". The unlinked file remains at "+storagePath+".");
+        else setError(message);
+      }else setError(message);
+    }finally{setSaving(false);}
   }
   async function saveCollection(e:FormEvent){
     e.preventDefault();setSaving(true);setError("");
