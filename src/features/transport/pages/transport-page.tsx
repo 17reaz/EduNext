@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDownToLine, Bus, CheckCircle2, Fuel, Gauge, Pencil, Plus, RefreshCw, Search, Settings2, Trash2, Wrench, X } from "lucide-react";
 import { FormSurface } from "@/components/ui/form-surface";
 import { listSchoolStudents, type StudentRecord } from "@/features/students/student-api";
@@ -42,7 +42,6 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
   const [editingId, setEditingId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [routeFilter, setRouteFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -127,7 +126,7 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
     const initial = row ? Object.fromEntries(fields.map(f=>[f.key,row[f.key] ?? ""])) : blank(fields);
     if (!row && table === "routes") initial.status = "active";
     if (!row && table === "vehicles") { initial.status = "active"; initial.capacity = "40"; }
-    if (!row && table === "route_stops") { initial.status = "active"; initial.stop_order = String(stops.filter(s=>s.route_id===routeFilter).length+1); if(routeFilter)initial.route_id=routeFilter; }
+    if (!row && table === "route_stops") { initial.status = "active"; initial.stop_order = String(stops.length+1); }
     if (!row && table === "passenger_assignments") initial.status = "active";
     if (!row && table === "maintenance_records") initial.status = "scheduled";
     setDraft(initial); setError(""); setNotice(""); setModalOpen(true);
@@ -192,7 +191,7 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
     const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
   };
 
-  function renderRows(rows:Row[], columns:{key:string;label:string;render?:(row:Row)=>string}[], table:string, fields:Field[], title:string) {
+  function renderRows(rows:Row[], columns:{key:string;label:string;render?:(row:Row)=>ReactNode}[], table:string, fields:Field[], title:string) {
     const q=search.trim().toLowerCase();
     const filtered=rows.filter(row=>!q||JSON.stringify(row).toLowerCase().includes(q));
     return <section className="overflow-hidden rounded-xl border bg-card">
