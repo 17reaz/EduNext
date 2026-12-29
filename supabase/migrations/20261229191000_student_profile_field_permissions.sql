@@ -279,7 +279,7 @@ begin
           full_name = btrim(v_guardian->>'full_name'),
           phone = coalesce(v_phone, phone),
           email = coalesce(v_email, email),
-          occupation = nullif(btrim(coalesce(v_guardian->>'occupation','')), '')
+          occupation = case when v_guardian ? 'occupation' then nullif(btrim(coalesce(v_guardian->>'occupation','')), '') else occupation end
         where school_id = p_school_id and id = v_guardian_id;
       end if;
 
