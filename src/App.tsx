@@ -36,7 +36,7 @@ function SchoolDirectory() {
   useEffect(() => {
     async function fetchSchools() {
       try {
-        const { data, error: queryError } = await supabase.from("school_directory").select("*").eq("is_published", true).order("created_at", { ascending: false });
+        const { data, error: queryError } = await supabase.from("school_directory").select("id,school_name,slug,logo_url,address,phone,description").eq("is_published", true).order("created_at", { ascending: false });
         if (queryError) throw queryError;
         setSchools(data ?? []);
         setError(null);
