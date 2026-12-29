@@ -3,18 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
 
-type InvitationRpcResult = { data: unknown; error: { message: string } | null };
-const invitationRpc = supabase.rpc as unknown as (functionName: string) => Promise<InvitationRpcResult>;
-const readInvitationRow = (value: unknown): Record<string, unknown> | null => {
-  const row = Array.isArray(value) ? value[0] : value;
-  return row !== null && typeof row === "object" ? row as Record<string, unknown> : null;
-};
-const readInvitationStatus = (value: unknown): string => {
-  if (typeof value === "string") return value;
-  const row = readInvitationRow(value);
-  return typeof row?.status === "string" ? row.status : "not_found";
-};
-
 export default function AcceptInvitationPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -36,7 +24,7 @@ export default function AcceptInvitationPage() {
     }
     void (async () => {
       try {
-        const { data, error: statusError } = await invitationRpc("get_my_school_invitation_status");
+        const { data, error: statusError } = await supabase.rpc("get_my_school_invitation_status");
         if (statusError) throw statusError;
         if (!active) return;
         const status = readInvitationRow(data);
@@ -61,7 +49,7 @@ export default function AcceptInvitationPage() {
     if (password !== confirmation) { setError("Passwords do not match."); return; }
     setBusy(true);
     try {
-      const { data: acceptedData, error: acceptError } = await invitationRpc("accept_my_school_invitation");
+      const { data: acceptedData, error: acceptError } = await supabase.rpc("accept_my_school_invitation");
       if (acceptError) throw acceptError;
       const acceptedStatus = readInvitationStatus(acceptedData);
       if (acceptedStatus !== "accepted") {
