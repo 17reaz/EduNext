@@ -346,7 +346,10 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   }
 
   function printSlip(row: RowData, kind: "issue" | "return") {
-    const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
+    const safe = (value: unknown) => {
+      const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+      return String(value ?? "").replace(/[&<>"']/g, (char) => escapes[char] ?? char);
+    };
     const title = kind === "issue" ? "Material issue slip" : "Material return slip";
     const fields = Object.entries(row).filter(([key, value]) => !isInternalField(key) && value != null && !isUuidValue(value))
       .map(([key, value]) => "<tr><th>" + safe(formatFieldLabel(key)) + "</th><td>" + safe(value) + "</td></tr>").join("");
