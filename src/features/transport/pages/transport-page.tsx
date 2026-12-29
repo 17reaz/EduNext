@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDownToLine, Bus, CheckCircle2, Fuel, Gauge, Pencil, Plus, RefreshCw, Search, Settings2, Trash2, Wrench, X } from "lucide-react";
 import { FormSurface } from "@/components/ui/form-surface";
-import { listSchoolStudents, type StudentRecord } from "@/features/students/student-api";
 import { supabase } from "@/lib/supabase/client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- transport schema rows are dynamically joined across tenant tables. */
 type Row = Record<string, any> & { id: string };
+type StudentOption = { id: string; student_code: string; first_name: string; last_name: string | null };
 type Field = { key: string; label: string; type?: "text" | "number" | "date" | "time" | "textarea" | "select"; required?: boolean; options?: { value: string; label: string }[] };
 const db = () => (supabase as any).schema("transport");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -33,7 +33,7 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
   const [assignments, setAssignments] = useState<Row[]>([]);
   const [fuelLogs, setFuelLogs] = useState<Row[]>([]);
   const [maintenance, setMaintenance] = useState<Row[]>([]);
-  const [students, setStudents] = useState<StudentRecord[]>([]);
+  const [students, setStudents] = useState<StudentOption[]>([]);
   const [settings, setSettings] = useState<Record<string, unknown>>({});
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [formFields, setFormFields] = useState<Field[]>([]);
@@ -59,12 +59,12 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
         db().from("fuel_logs").select("*").eq("school_id",schoolId).order("fuel_date",{ascending:false}).limit(500),
         db().from("maintenance_records").select("*").eq("school_id",schoolId).order("service_date",{ascending:false}).limit(500),
         db().from("transport_settings").select("settings").eq("school_id",schoolId).maybeSingle(),
-        listSchoolStudents(schoolId),
+        db().rpc("get_transport_students",{p_school_id:schoolId}),
       ]);
-      for (const result of [r,v,s,a,f,m,st]) if (result.error) throw result.error;
+      for (const result of [r,v,s,a,f,m,st,studentRows]) if (result.error) throw result.error;
       setRoutes(r.data ?? []); setVehicles(v.data ?? []); setStops(s.data ?? []); setAssignments(a.data ?? []);
       setFuelLogs(f.data ?? []); setMaintenance(m.data ?? []); setSettings((st.data?.settings as Record<string,unknown>) ?? {});
-      setStudents(studentRows);
+      setStudents(studentRows.data ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load transport records."); }
     finally { setLoading(false); }
   },[schoolId]);
