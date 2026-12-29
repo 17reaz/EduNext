@@ -6,7 +6,7 @@ type Service = {
   id: string; service_code: string; name: string; description: string | null;
   category: string; default_fee: number; requires_approval: boolean; estimated_days: number; is_active: boolean;
 };
-type CollectionRequestLabel = { id: string; request_no: string; title: string; requester_name: string | null; fee_amount: number };
+type CollectionRequestLabel = { id: string; request_no: string; title: string; requester_name: string | null; fee_amount: number; status: string; collected_amount: number; outstanding_amount: number };
 type ServiceRequest = {
   id: string; request_no: string; service_id: string | null; title: string; description: string | null;
   requester_name: string | null; requester_contact: string | null; requested_for: string;
@@ -31,6 +31,7 @@ type StaffUser = { user_id: string; full_name: string; employee_code: string; de
 type SlaAlert = { id: string; request_id: string; alert_type: "due_soon" | "overdue"; due_date: string; acknowledged_at: string | null };
 type Props = { schoolId: string; pageSlug: string };
 
+const ADMIN_SERVICE_PAGE_SIZE = 50;
 const emptyRequest = {
   service_id: "", requester_name: "", requester_contact: "", requested_for: "other",
   priority: "normal", due_date: "", description: "",
@@ -47,6 +48,13 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   const access = useSchoolPermissions(schoolId);
   const [services, setServices] = useState<Service[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [requestPage, setRequestPage] = useState(0);
+  const [collectionPage, setCollectionPage] = useState(0);
+  const [eventPage, setEventPage] = useState(0);
+  const [requestTotal, setRequestTotal] = useState(0);
+  const [collectionTotal, setCollectionTotal] = useState(0);
+  const [eventTotal, setEventTotal] = useState(0);
+  const [dashboardSummary, setDashboardSummary] = useState({ total_requests: 0, awaiting_action: 0, collected_total: 0, outstanding_total: 0 });
   const [collectionRequestLabels, setCollectionRequestLabels] = useState<CollectionRequestLabel[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [events, setEvents] = useState<RequestEvent[]>([]);
@@ -97,17 +105,19 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     const { data: authData } = await supabase.auth.getUser();
     setCurrentUserId(authData.user?.id ?? null);
     if (canViewRequestDetails) await db.rpc("generate_sla_alerts", { p_school_id: schoolId });
-    const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult, requestLabelResult] = await Promise.all([
+    const [serviceResult, requestResult, collectionResult, eventResult, settingsResult, staffResult, alertResult, requestLabelResult, summaryResult] = await Promise.all([
       (canViewRequestDetails || permissionKeys.includes("admin-service.settings.view"))
         ? db.from("service_catalogue").select("id,service_code,name,description,category,default_fee,requires_approval,estimated_days,is_active").eq("school_id", schoolId).order("name")
         : Promise.resolve({ data: [], error: null }),
       canViewRequestDetails
-        ? db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to,approver_id,approval_status,approved_by,approved_at,approval_note").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500)
-        : Promise.resolve({ data: [], error: null }),
-      db.from("collections").select("id,request_id,receipt_no,amount,payment_method,transaction_reference,status,collected_at,reversal_reason").eq("school_id", schoolId).order("collected_at", { ascending: false }).limit(500),
+        ? db.from("requests").select("id,request_no,service_id,title,description,requester_name,requester_contact,requested_for,status,priority,due_date,fee_amount,created_at,completed_at,assigned_to,approver_id,approval_status,approved_by,approved_at,approval_note",{count:"exact"}).eq("school_id", schoolId).order("created_at", { ascending: false }).order("id",{ascending:false}).range(requestPage*ADMIN_SERVICE_PAGE_SIZE,(requestPage+1)*ADMIN_SERVICE_PAGE_SIZE-1)
+        : Promise.resolve({ data: [], error: null, count: 0 }),
+      db.from("collections").select("id,request_id,receipt_no,amount,payment_method,transaction_reference,status,collected_at,reversal_reason",{count:"exact"}).eq("school_id", schoolId).order("collected_at", { ascending: false }).order("id",{ascending:false}).range(collectionPage*ADMIN_SERVICE_PAGE_SIZE,(collectionPage+1)*ADMIN_SERVICE_PAGE_SIZE-1),
       canViewRequestDetails
-        ? db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(1000)
-        : Promise.resolve({ data: [], error: null }),
+        ? (selectedRequest
+          ? db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at",{count:"exact"}).eq("school_id", schoolId).eq("request_id",selectedRequest).order("created_at", { ascending: false }).order("id",{ascending:false}).range(eventPage*ADMIN_SERVICE_PAGE_SIZE,(eventPage+1)*ADMIN_SERVICE_PAGE_SIZE-1)
+          : db.from("request_events").select("id,request_id,event_type,from_status,to_status,note,created_at",{count:"exact"}).eq("school_id", schoolId).order("created_at", { ascending: false }).order("id",{ascending:false}).range(eventPage*ADMIN_SERVICE_PAGE_SIZE,(eventPage+1)*ADMIN_SERVICE_PAGE_SIZE-1))
+        : Promise.resolve({ data: [], error: null, count: 0 }),
       canViewRequestDetails || permissionKeys.includes("admin-service.settings.view")
         ? db.from("school_settings").select("settings").eq("school_id", schoolId).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -125,11 +135,16 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
           }>;
         }).rpc("get_admin_service_collection_request_labels", { p_school_id: schoolId })
         : Promise.resolve({ data: [], error: null }),
+      supabase.rpc("get_admin_service_dashboard_summary", { p_school_id: schoolId }),
     ]);
-    const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult].find((result) => result.error);
+    const failed = [serviceResult, requestResult, collectionResult, eventResult, settingsResult, summaryResult].find((result) => result.error);
     if (failed?.error) setError(failed.error.message);
     setServices((serviceResult.data ?? []) as Service[]);
     setRequests((requestResult.data ?? []) as ServiceRequest[]);
+    setRequestTotal(requestResult.count ?? 0);
+    setCollectionTotal(collectionResult.count ?? 0);
+    setEventTotal(eventResult.count ?? 0);
+    if (summaryResult.data) setDashboardSummary(summaryResult.data as typeof dashboardSummary);
     setCollectionRequestLabels((requestLabelResult.data ?? []) as CollectionRequestLabel[]);
     setCollections((collectionResult.data ?? []) as Collection[]);
     setEvents((eventResult.data ?? []) as RequestEvent[]);
@@ -139,9 +154,10 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
       setSettings((current) => ({ ...current, ...(settingsResult.data.settings as Partial<Settings>) }));
     }
     setLoading(false);
-  }, [schoolId, canView, db]);
+  }, [schoolId, canView, db, requestPage, collectionPage, eventPage, selectedRequest]);
 
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+  useEffect(() => { setEventPage(0); }, [selectedRequest]);
   useEffect(() => {
     if (!priorityTouched) setRequestDraft((current) => ({ ...current, priority: settings.default_priority || "normal" }));
   }, [settings.default_priority, priorityTouched]);
@@ -161,14 +177,10 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     });
   }, [requests, search, statusFilter]);
 
-  const collectedFor = (requestId: string) => collections
-    .filter((item) => item.request_id === requestId && item.status === "collected")
-    .reduce((total, item) => total + Number(item.amount), 0);
-  const totalCollected = collections.filter((item) => item.status === "collected")
-    .reduce((total, item) => total + Number(item.amount), 0);
-  const outstanding = requests.reduce((total, request) =>
-    total + Math.max(0, Number(request.fee_amount) - collectedFor(request.id)), 0);
-  const pendingCount = requests.filter((request) => ["open", "waiting"].includes(request.status)).length;
+  const collectedFor = (requestId: string) => Number(collectionRequestLabels.find((item) => item.id === requestId)?.collected_amount ?? 0);
+  const totalCollected = Number(dashboardSummary.collected_total ?? 0);
+  const outstanding = Number(dashboardSummary.outstanding_total ?? 0);
+  const pendingCount = Number(dashboardSummary.awaiting_action ?? 0);
   const pageTitle = pageSlug === "collections" ? "Collections" : pageSlug === "settings" ? "Settings" : "Service requests";
 
   async function run(action: () => Promise<{ error: { message: string } | null }>, success: string) {
@@ -282,12 +294,12 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     event.preventDefault();
     if (!canCreate) return;
     const amount = Number(collectionDraft.amount);
-    const request = requestById.get(collectionDraft.request_id);
+    const request = collectionRequestLabels.find((item) => item.id === collectionDraft.request_id);
     if (!request || !Number.isFinite(amount) || amount <= 0) {
       setError("Select a request and enter a valid amount greater than zero.");
       return;
     }
-    if (amount > Math.max(0, Number(request.fee_amount) - collectedFor(request.id)) + 0.0001) {
+    if (amount > Math.max(0, Number(request.outstanding_amount)) + 0.0001) {
       setError("The collection cannot exceed the outstanding service fee.");
       return;
     }
@@ -378,7 +390,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     {slaAlerts.length > 0 && <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">SLA reminders</h3><p className="text-xs text-muted-foreground">Requests due today/tomorrow or already overdue.</p></div><span className="text-xs font-medium">{slaAlerts.length} pending</span></div><div className="mt-3 divide-y">{slaAlerts.map((alert) => <div key={alert.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span><strong>{requestById.get(alert.request_id)?.request_no ?? "Request"}</strong> · {alert.alert_type === "overdue" ? "Overdue" : "Due soon"} · {alert.due_date}</span><button type="button" onClick={() => void acknowledgeAlert(alert)} className="text-xs text-primary hover:underline">Acknowledge</button></div>)}</div></section>}
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Total requests</p><p className="mt-2 text-2xl font-semibold tabular-nums">{requests.length}</p></article>
+      <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Total requests</p><p className="mt-2 text-2xl font-semibold tabular-nums">{requestTotal}</p></article>
       <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Awaiting action</p><p className="mt-2 text-2xl font-semibold tabular-nums">{pendingCount}</p></article>
       <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Collected</p><p className="mt-2 text-2xl font-semibold tabular-nums">{money(totalCollected)}</p></article>
       <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Outstanding</p><p className="mt-2 text-2xl font-semibold tabular-nums">{money(outstanding)}</p></article>
@@ -414,18 +426,18 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
           </tr>)}
           {filteredRequests.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground">No service requests found. Create a request or change the filters.</td></tr>}</tbody>
         </table></div>
-        {selectedRequest && <div className="border-t bg-muted/20 p-4"><h3 className="text-sm font-semibold">Request activity · {requestById.get(selectedRequest)?.request_no}</h3><div className="mt-3 space-y-2">{events.filter((event) => event.request_id === selectedRequest).map((event) => <div key={event.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{readable(event.event_type)}{event.from_status && event.to_status ? " · " + readable(event.from_status) + " → " + readable(event.to_status) : event.note ? " · " + event.note : ""}</span><time className="text-muted-foreground">{new Date(event.created_at).toLocaleString()}</time></div>)}{events.every((event) => event.request_id !== selectedRequest) && <p className="text-xs text-muted-foreground">No activity recorded yet.</p>}</div></div>}
+        {selectedRequest && <div className="border-t bg-muted/20 p-4"><h3 className="text-sm font-semibold">Request activity · {requestById.get(selectedRequest)?.request_no}</h3><div className="mt-3 space-y-2">{events.filter((event) => event.request_id === selectedRequest).map((event) => <div key={event.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{readable(event.event_type)}{event.from_status && event.to_status ? " · " + readable(event.from_status) + " → " + readable(event.to_status) : event.note ? " · " + event.note : ""}</span><time className="text-muted-foreground">{new Date(event.created_at).toLocaleString()}</time></div>)}{events.every((event) => event.request_id !== selectedRequest) && <p className="text-xs text-muted-foreground">No activity recorded yet.</p>}<div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">Page {eventPage+1} · {eventTotal} activity events</span><div className="flex gap-2"><button type="button" className="rounded-md border px-2 py-1 text-xs disabled:opacity-50" disabled={eventPage===0||saving} onClick={()=>setEventPage((v)=>Math.max(0,v-1))}>Previous</button><button type="button" className="rounded-md border px-2 py-1 text-xs disabled:opacity-50" disabled={(eventPage+1)*ADMIN_SERVICE_PAGE_SIZE>=eventTotal||saving} onClick={()=>setEventPage((v)=>v+1)}>Next</button></div></div></div></div>}
       </div>
     </>}
 
     {pageSlug === "collections" && <>
       {canCreate && <form onSubmit={(event) => void collectPayment(event)} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 xl:grid-cols-5">
-        <label className="space-y-1 text-sm xl:col-span-2"><span className="font-medium">Service request *</span><select required value={collectionDraft.request_id} onChange={(event) => setCollectionDraft((current) => ({ ...current, request_id: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3"><option value="">Choose request</option>{requests.filter((request) => Number(request.fee_amount) > collectedFor(request.id) && !["cancelled","rejected"].includes(request.status)).map((request) => <option key={request.id} value={request.id}>{request.request_no} · {request.title} · Due {money(Math.max(0, Number(request.fee_amount) - collectedFor(request.id)))}</option>)}</select></label>
+        <label className="space-y-1 text-sm xl:col-span-2"><span className="font-medium">Service request *</span><select required value={collectionDraft.request_id} onChange={(event) => setCollectionDraft((current) => ({ ...current, request_id: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3"><option value="">Choose request</option>{collectionRequestLabels.filter((request) => ["open","in_progress"].includes(request.status) && Number(request.outstanding_amount) > 0).map((request) => <option key={request.id} value={request.id}>{request.request_no} · {request.title} · Due {money(Number(request.outstanding_amount))}</option>)}</select></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Amount *</span><input required min="0.01" step="0.01" type="number" value={collectionDraft.amount} onChange={(event) => setCollectionDraft((current) => ({ ...current, amount: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Payment method</span><select value={collectionDraft.payment_method} onChange={(event) => setCollectionDraft((current) => ({ ...current, payment_method: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["cash","bank_transfer","card","mobile_banking","cheque","other"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Transaction reference</span><input value={collectionDraft.transaction_reference} onChange={(event) => setCollectionDraft((current) => ({ ...current, transaction_reference: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-1 text-sm sm:col-span-2 xl:col-span-4"><span className="font-medium">Notes</span><input value={collectionDraft.notes} onChange={(event) => setCollectionDraft((current) => ({ ...current, notes: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-        <div className="flex items-end"><button disabled={saving || requests.length === 0} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Record collection"}</button></div>
+        <div className="flex items-end"><button disabled={saving || collectionRequestLabels.length === 0} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Record collection"}</button></div>
       </form>}
       <div className="overflow-hidden rounded-lg border bg-card"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Receipt</th><th className="px-4 py-3">Request</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Method</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y">
         {collections.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium"><button type="button" onClick={() => printReceipt(item)} className="text-primary hover:underline">{item.receipt_no}</button></td><td className="px-4 py-3">{requestById.get(item.request_id)?.request_no || "—"}<p className="text-xs text-muted-foreground">{requestById.get(item.request_id)?.title || "Service request"}</p></td><td className="px-4 py-3">{money(Number(item.amount))}</td><td className="px-4 py-3">{readable(item.payment_method)}</td><td className="px-4 py-3">{new Date(item.collected_at).toLocaleDateString()}</td><td className="px-4 py-3">{readable(item.status)}</td><td className="px-4 py-3"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => printReceipt(item)} className="text-xs text-primary hover:underline">Print</button>{item.status === "collected" && canUpdate && <><button type="button" onClick={() => void reverseCollection(item,"void")} className="text-xs text-destructive hover:underline">Void</button><button type="button" onClick={() => void reverseCollection(item,"refunded")} className="text-xs text-destructive hover:underline">Refund</button></>}{item.status !== "collected" && <span className="text-xs text-muted-foreground">{item.reversal_reason || "—"}</span>}</div></td></tr>)}
@@ -461,5 +473,5 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
         <button disabled={!canUpdate || saving} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Save settings"}</button>
       </form>
     </>}
-  </section>;
+  <div className="flex items-center justify-between border-t p-3"><span className="text-xs text-muted-foreground">Page {requestPage+1} · {requestTotal} total</span><div className="flex gap-2"><button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={requestPage===0||saving} onClick={()=>setRequestPage((v)=>Math.max(0,v-1))}>Previous</button><button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={(requestPage+1)*ADMIN_SERVICE_PAGE_SIZE>=requestTotal||saving} onClick={()=>setRequestPage((v)=>v+1)}>Next</button></div></div><div className="flex items-center justify-between border-t p-3"><span className="text-xs text-muted-foreground">Page {collectionPage+1} · {collectionTotal} total</span><div className="flex gap-2"><button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={collectionPage===0||saving} onClick={()=>setCollectionPage((v)=>Math.max(0,v-1))}>Previous</button><button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={(collectionPage+1)*ADMIN_SERVICE_PAGE_SIZE>=collectionTotal||saving} onClick={()=>setCollectionPage((v)=>v+1)}>Next</button></div></div></section>;
 }
