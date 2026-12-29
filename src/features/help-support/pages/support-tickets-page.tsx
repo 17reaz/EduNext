@@ -13,14 +13,16 @@ const message = (cause: unknown) => (cause instanceof Error ? cause.message : "S
 
 function Conversation({ schoolId, ticket, canManage, onChange }: { schoolId: string; ticket: Ticket; canManage: boolean; onChange: () => Promise<void> }) {
   const [messages, setMessages] = useState<TicketMessage[]>();
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    listMessages(ticket.id)
-      .then((data) => { if (active) setMessages(data); })
+    listMessages(ticket.id, undefined, 50)
+      .then((data) => { if (active) { setMessages(data.items); setHasOlder(data.hasMore); } })
       .catch((cause) => { if (active) setError(message(cause)); });
     return () => { active = false; };
   }, [ticket.id]);
@@ -30,7 +32,6 @@ function Conversation({ schoolId, ticket, canManage, onChange }: { schoolId: str
     setError("");
     try {
       await action();
-      setMessages(await listMessages(ticket.id));
       await onChange();
     } catch (cause) {
       setError(message(cause));
@@ -39,14 +40,52 @@ function Conversation({ schoolId, ticket, canManage, onChange }: { schoolId: str
     }
   }
 
+  async function loadOlder() {
+    const oldest = messages?.[0];
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    setError("");
+    try {
+      const page = await listMessages(ticket.id, { id: oldest.id, created_at: oldest.created_at }, 50);
+      setMessages((current) => {
+        const byId = new Map([...(page.items ?? []), ...(current ?? [])].map((item) => [item.id, item]));
+        return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      });
+      setHasOlder(page.hasMore);
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  async function refreshConversationTail() {
+    const page = await listMessages(ticket.id, undefined, 50);
+    setMessages((current) => {
+      const byId = new Map([...(current ?? []), ...page.items].map((item) => [item.id, item]));
+      return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    });
+    setHasOlder((current) => current || page.hasMore);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const parsed = replySchema.safeParse(reply);
     if (!parsed.success) return setError(parsed.error.issues[0].message);
-    void run(async () => {
-      await sendReply(schoolId, ticket.id, parsed.data);
-      setReply("");
-    });
+    setBusy(true);
+    setError("");
+    void (async () => {
+      try {
+        await sendReply(schoolId, ticket.id, parsed.data);
+        setReply("");
+        await refreshConversationTail();
+        await onChange();
+      } catch (cause) {
+        setError(message(cause));
+      } finally {
+        setBusy(false);
+      }
+    })();
   }
 
   return (
@@ -55,6 +94,7 @@ function Conversation({ schoolId, ticket, canManage, onChange }: { schoolId: str
       <p className="text-xs text-muted-foreground">{ticket.requester_name ?? "School member"} · {label(ticket.priority)} priority · {label(ticket.status)}</p>
       <p className="whitespace-pre-wrap text-sm">{ticket.description}</p>
       {!messages && !error && <p role="status" className="text-sm text-muted-foreground">Loading replies…</p>}
+      {hasOlder && <div className="flex justify-center"><Button variant="outline" disabled={loadingOlder || busy} onClick={() => void loadOlder()}>{loadingOlder ? "Loading older replies…" : "Load older replies"}</Button></div>}
       {messages?.map((item) => (
         <div key={item.id} className="rounded-md border p-3">
           <p className="text-xs text-muted-foreground">{item.is_staff ? "Support team" : "Requester"} · {new Date(item.created_at).toLocaleString()}</p>
