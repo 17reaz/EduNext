@@ -8,7 +8,9 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/app";
+  const routeState = location.state as { from?: { pathname?: string }; authError?: string } | null;
+  const destination = routeState?.from?.pathname ?? "/app";
+  const routeAuthError = routeState?.authError ?? "";
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -95,7 +97,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
             <input required minLength={12} maxLength={72} type="password" autoComplete={isSignup ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="12+ chars with upper, lower, number & symbol" />
           </label>
 
-          {error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+          {(error || routeAuthError) && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error || routeAuthError}</p>}
           {message && <p role="status" className="rounded-md bg-muted p-3 text-sm">{message}</p>}
 
           <button disabled={busy} type="submit" className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">
