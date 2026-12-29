@@ -40,6 +40,29 @@ type DepreciationEntry = {
   method: string; opening_value: number; depreciation_amount: number; closing_value: number;
   status: string; posted_at: string | null; posted_by: string | null; created_by: string | null; created_at: string;
 }
+type MaterialRequest = {
+ id: string; school_id: string; request_no: string; student_id: string; item_id: string; quantity: number;
+ request_date: string; required_by: string | null; reason: string | null; status: string; decision_note: string | null;
+ decided_by: string | null; decided_at: string | null; created_by: string | null; created_at: string; updated_at: string;
+}
+type MaterialDistribution = {
+ id: string; school_id: string; distribution_no: string; student_id: string; item_id: string; request_id: string | null;
+ quantity: number; returned_quantity: number; issued_on: string; status: string; reference: string | null; notes: string | null;
+ issued_by: string | null; created_at: string;
+}
+type MaterialReturn = {
+ id: string; school_id: string; distribution_id: string; quantity: number; returned_on: string; condition: string;
+ notes: string | null; received_by: string | null; created_at: string;
+}
+type MaterialApprovalHistory = {
+ id: string; school_id: string; request_id: string; from_status: string; to_status: string; decision_note: string | null;
+ actor_id: string | null; decided_at: string;
+}
+type MaterialDisposition = {
+ id: string; school_id: string; return_id: string; distribution_id: string; quantity: number; condition: string;
+ status: string; disposition: string | null; decision_note: string | null; reported_by: string | null;
+ decided_by: string | null; decided_at: string | null; created_at: string;
+}
 
 export type InventorySchema = {
   Tables: {
@@ -62,6 +85,21 @@ export type InventorySchema = {
     fixed_assets: Table<FixedAsset,
       { id?: string; school_id: string; asset_code: string; name: string; category?: string | null; serial_number?: string | null; purchase_date: string; purchase_cost: number; salvage_value?: number; useful_life_months: number; depreciation_method?: string; accumulated_depreciation?: number; status?: string; location?: string | null; notes?: string | null; created_by?: string | null; created_at?: string; updated_at?: string },
       { id?: string; school_id?: string; asset_code?: string; name?: string; category?: string | null; serial_number?: string | null; purchase_date?: string; purchase_cost?: number; salvage_value?: number; useful_life_months?: number; depreciation_method?: string; accumulated_depreciation?: number; status?: string; location?: string | null; notes?: string | null; created_by?: string | null; created_at?: string; updated_at?: string }>,
+    material_requests: Table<MaterialRequest,
+      { id?: string; school_id: string; request_no: string; student_id: string; item_id: string; quantity: number; request_date?: string; required_by?: string | null; reason?: string | null; status?: string; decision_note?: string | null; decided_by?: string | null; decided_at?: string | null; created_by?: string | null; created_at?: string; updated_at?: string },
+      { id?: string; school_id?: string; request_no?: string; student_id?: string; item_id?: string; quantity?: number; request_date?: string; required_by?: string | null; reason?: string | null; status?: string; decision_note?: string | null; decided_by?: string | null; decided_at?: string | null; created_by?: string | null; created_at?: string; updated_at?: string }>,
+    material_distributions: Table<MaterialDistribution,
+      { id?: string; school_id: string; distribution_no: string; student_id: string; item_id: string; request_id?: string | null; quantity: number; returned_quantity?: number; issued_on?: string; status?: string; reference?: string | null; notes?: string | null; issued_by?: string | null; created_at?: string },
+      { id?: string; school_id?: string; distribution_no?: string; student_id?: string; item_id?: string; request_id?: string | null; quantity?: number; returned_quantity?: number; issued_on?: string; status?: string; reference?: string | null; notes?: string | null; issued_by?: string | null; created_at?: string }>,
+    material_returns: Table<MaterialReturn,
+      { id?: string; school_id: string; distribution_id: string; quantity: number; returned_on?: string; condition?: string; notes?: string | null; received_by?: string | null; created_at?: string },
+      { id?: string; school_id?: string; distribution_id?: string; quantity?: number; returned_on?: string; condition?: string; notes?: string | null; received_by?: string | null; created_at?: string }>,
+    material_request_approval_history: Table<MaterialApprovalHistory,
+      { id?: string; school_id: string; request_id: string; from_status: string; to_status: string; decision_note?: string | null; actor_id?: string | null; decided_at?: string },
+      { id?: string; school_id?: string; request_id?: string; from_status?: string; to_status?: string; decision_note?: string | null; actor_id?: string | null; decided_at?: string }>,
+    material_dispositions: Table<MaterialDisposition,
+      { id?: string; school_id: string; return_id: string; distribution_id: string; quantity: number; condition: string; status?: string; disposition?: string | null; decision_note?: string | null; reported_by?: string | null; decided_by?: string | null; decided_at?: string | null; created_at?: string },
+      { id?: string; school_id?: string; return_id?: string; distribution_id?: string; quantity?: number; condition?: string; status?: string; disposition?: string | null; decision_note?: string | null; reported_by?: string | null; decided_by?: string | null; decided_at?: string | null; created_at?: string }>,
     depreciation_entries: Table<DepreciationEntry,
       { id?: string; school_id: string; asset_id: string; period_start: string; period_end: string; method: string; opening_value: number; depreciation_amount: number; closing_value: number; status?: string; posted_at?: string | null; posted_by?: string | null; created_by?: string | null; created_at?: string },
       { id?: string; school_id?: string; asset_id?: string; period_start?: string; period_end?: string; method?: string; opening_value?: number; depreciation_amount?: number; closing_value?: number; status?: string; posted_at?: string | null; posted_by?: string | null; created_by?: string | null; created_at?: string }>
