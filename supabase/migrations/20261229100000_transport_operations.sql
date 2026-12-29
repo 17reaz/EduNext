@@ -218,3 +218,58 @@ join identity.permissions p on p.permission_key like any(array[
 ])
 where r.name='Admin'
 on conflict do nothing;
+
+
+-- Passenger assignment capacity is checked under a vehicle row lock to prevent concurrent overbooking.
+create or replace function transport.validate_passenger_capacity()
+returns trigger language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_vehicle_id uuid;
+  v_capacity integer;
+  v_assigned integer;
+begin
+  if new.status <> 'active' then return new; end if;
+  select r.vehicle_id, v.capacity
+    into v_vehicle_id, v_capacity
+  from transport.routes r
+  join transport.vehicles v on v.id = r.vehicle_id and v.school_id = r.school_id
+  where r.id = new.route_id and r.school_id = new.school_id
+  for update of v;
+  if v_vehicle_id is null or v_capacity is null then
+    raise exception 'Assign an active vehicle with a passenger capacity before activating passengers';
+  end if;
+  select count(*)::integer into v_assigned
+  from transport.passenger_assignments a
+  where a.school_id = new.school_id and a.route_id = new.route_id and a.status = 'active'
+    and a.id <> new.id;
+  if v_assigned >= v_capacity then
+    raise exception 'The selected route vehicle has reached its passenger capacity';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function transport.validate_passenger_capacity() from public, anon, authenticated;
+drop trigger if exists passenger_assignments_capacity on transport.passenger_assignments;
+create trigger passenger_assignments_capacity before insert or update on transport.passenger_assignments
+for each row execute function transport.validate_passenger_capacity();
+
+-- A narrow lookup RPC exposes only the student fields needed by transport staff.
+create or replace function transport.get_transport_students(p_school_id uuid)
+returns table(id uuid, student_code text, first_name text, last_name text)
+language plpgsql stable security definer set search_path = ''
+as $function$
+begin
+  if not private.has_school_permission(p_school_id, 'transport.student_assignments.view') then
+    raise exception 'Transport passenger assignment view permission required';
+  end if;
+  return query
+    select s.id, s.student_code, s.first_name, s.last_name
+    from people.students s
+    where s.school_id = p_school_id and s.status = 'active'
+    order by s.student_code
+    limit 2000;
+end;
+$function$;
+revoke all on function transport.get_transport_students(uuid) from public, anon;
+grant execute on function transport.get_transport_students(uuid) to authenticated;
