@@ -24,6 +24,7 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ success: false, error: "Email service is not configured." }, 500);
   }
 
+  let failureContext: { updateFailed: (message: string) => Promise<void> } | null = null;
   try {
     const token = authorization.slice("Bearer ".length);
     const callerClient = createClient(supabaseUrl, anonKey, {
@@ -88,6 +89,15 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ success: true, duplicate: true, message: "This email was already accepted for delivery.", id: log.provider_message_id });
     }
 
+    failureContext = {
+      updateFailed: async (message: string) => {
+        const { error: logUpdateError } = await adminClient.schema("communications").from("email_logs")
+          .update({ status: "failed", error_message: message.slice(0, 500) })
+          .eq("school_id", schoolId).eq("id", log!.id);
+        if (logUpdateError) console.error("Unable to persist email failure:", logUpdateError.message);
+      },
+    };
+
     const providerResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
@@ -106,7 +116,15 @@ Deno.serve(async (request: Request) => {
     }).eq("school_id", schoolId).eq("id", log.id);
     return jsonResponse({ success: true, message: "Email accepted by Resend for delivery.", id: providerResult.id });
   } catch (error) {
-    console.error("Email delivery failed:", error instanceof Error ? error.message : "Unknown error");
-    return jsonResponse({ success: false, error: "Email service is temporarily unavailable." }, 500);
+    const safeError = (error instanceof Error ? error.message : "Unknown provider/network error").slice(0, 500);
+    if (failureContext) {
+      try {
+        await failureContext.updateFailed("Email provider request failed: " + safeError);
+      } catch (logError) {
+        console.error("Email failure log update failed:", logError instanceof Error ? logError.message : "Unknown log error");
+      }
+    }
+    console.error("Email delivery failed:", safeError);
+    return jsonResponse({ success: false, error: "Email service is temporarily unavailable. Retry with the same idempotency key." }, 502);
   }
 });
