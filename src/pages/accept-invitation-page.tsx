@@ -3,6 +3,16 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/auth-context";
 import { supabase } from "@/lib/supabase/client";
 
+const readInvitationRow = (value: unknown): Record<string, unknown> | null => {
+  const row = Array.isArray(value) ? value[0] : value;
+  return row !== null && typeof row === "object" ? row as Record<string, unknown> : null;
+};
+const readInvitationStatus = (value: unknown): string => {
+  if (typeof value === "string") return value;
+  const row = readInvitationRow(value);
+  return typeof row?.status === "string" ? row.status : "not_found";
+};
+
 export default function AcceptInvitationPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -22,19 +32,22 @@ export default function AcceptInvitationPage() {
       setInvitationLoading(false);
       return;
     }
-    void supabase.rpc("get_my_school_invitation_status").then(({ data, error: statusError }) => {
-      if (!active) return;
-      if (statusError) throw statusError;
-      const status = Array.isArray(data) ? data[0] : data;
-      setInvitationStatus(status?.status ?? "not_found");
-      setSchoolName(status?.school_name ?? "");
-    }).catch((statusError: unknown) => {
-      if (!active) return;
-      setInvitationStatus("error");
-      setError(statusError instanceof Error ? statusError.message : "Unable to verify this invitation.");
-    }).finally(() => {
-      if (active) setInvitationLoading(false);
-    });
+    void (async () => {
+      try {
+        const { data, error: statusError } = await supabase.rpc("get_my_school_invitation_status");
+        if (statusError) throw statusError;
+        if (!active) return;
+        const status = readInvitationRow(data);
+        setInvitationStatus(readInvitationStatus(data));
+        setSchoolName(typeof status?.school_name === "string" ? status.school_name : "");
+      } catch (statusError: unknown) {
+        if (!active) return;
+        setInvitationStatus("error");
+        setError(statusError instanceof Error ? statusError.message : "Unable to verify this invitation.");
+      } finally {
+        if (active) setInvitationLoading(false);
+      }
+    })();
     return () => { active = false; };
   }, [user, loading]);
 
@@ -46,10 +59,11 @@ export default function AcceptInvitationPage() {
     if (password !== confirmation) { setError("Passwords do not match."); return; }
     setBusy(true);
     try {
-      const { data: acceptedStatus, error: acceptError } = await supabase.rpc("accept_my_school_invitation");
+      const { data: acceptedData, error: acceptError } = await supabase.rpc("accept_my_school_invitation");
       if (acceptError) throw acceptError;
+      const acceptedStatus = readInvitationStatus(acceptedData);
       if (acceptedStatus !== "accepted") {
-        setInvitationStatus(String(acceptedStatus ?? "not_found"));
+        setInvitationStatus(acceptedStatus);
         throw new Error("This invitation has expired or was revoked. Ask your school administrator to send a new invitation.");
       }
       const { error: updateError } = await supabase.auth.updateUser({ password });
