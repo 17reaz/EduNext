@@ -12,6 +12,7 @@ import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 type ResourceField = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; lookup?: "bookCopies" | "students" | "vehicles" | "routes" | "items" | "bankAccounts" | "distributions" | "requests"; options?: string[] };
 type Resource = { schema: string; table: string; label: string; fields?: ResourceField[]; immutable?: boolean };
 type RowData = Record<string, unknown> & { id: string };
+const MODULE_PAGE_SIZE = 50;
 
 const resources: Record<string, Record<string, Resource>> = {
   "acl-system": {
@@ -165,6 +166,9 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
   const canUpdate = access.can(page.permissionKey.replace(/\.view$/, ".update") as never);
   const canDelete = access.can(page.permissionKey.replace(/\.view$/, ".delete") as never);
   const [rows, setRows] = useState<RowData[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
   const [json, setJson] = useState("{}");
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [lookups, setLookups] = useState<Record<string, { value: string; label: string }[]>>({});
@@ -181,10 +185,16 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     setError("");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module schema/table names are runtime registry entries.
     const client = (supabase as any).schema(resource.schema).from(resource.table);
-    const { data, error: queryError } = await client.select("*").eq("school_id", schoolId).limit(100);
+    const from = pageIndex * MODULE_PAGE_SIZE;
+    const { data, error: queryError, count } = await client.select("*", { count: "exact" })
+      .eq("school_id", schoolId)
+      .order("id", { ascending: true })
+      .range(from, from + MODULE_PAGE_SIZE - 1);
     if (queryError) setError(queryError.message);
     else {
       let nextRows = (data ?? []) as RowData[];
+      setTotalCount(count ?? 0);
+      setHasMore((from + nextRows.length) < (count ?? 0));
       if (resource.schema === "inventory" && ["material_distributions","material_requests","material_returns","material_request_approval_history","material_dispositions"].includes(resource.table) && nextRows.length) {
         const studentIds = [...new Set(nextRows.map((row) => String(row.student_id ?? "")).filter(Boolean))];
         const itemIds = [...new Set(nextRows.map((row) => String(row.item_id ?? "")).filter(Boolean))];
@@ -254,7 +264,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     }
     setLookups(next);
     setLoading(false);
-  }, [resource, schoolId, access.loading, canView, db]);
+  }, [resource, schoolId, access.loading, canView, db, pageIndex]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load performs the asynchronous table request.
   useEffect(() => { void load(); }, [load]);
@@ -376,14 +386,14 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     <PageHeading module={module} page={page} />
     {resource ? <>
       <section className="grid gap-3 sm:grid-cols-3">
-        <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Total records</p><p className="mt-2 text-2xl font-semibold tabular-nums">{rows.length}</p></article>
+        <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Total records</p><p className="mt-2 text-2xl font-semibold tabular-nums">{totalCount}</p></article>
         <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Data source</p><p className="mt-2 text-sm font-semibold">{resource.schema}.{resource.table}</p></article>
         <article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Workspace scope</p><p className="mt-2 text-sm font-semibold">Current school only</p></article>
       </section>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
         <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="text-sm font-semibold">{resource.label}</h3><p className="mt-1 text-xs text-muted-foreground">Records are filtered by school_id and protected by Supabase RLS.</p></div><button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted"><RefreshCw className="size-3.5" />Refresh</button></div>
-          <div className="border-b p-3"><div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search records..." className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></div></div>
+          <div className="border-b p-3"><div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPageIndex(0); }} placeholder="Search this page..." className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></div></div>
           {error && <p role="alert" className="m-3 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
           {notice && <p className="m-3 rounded-md border bg-muted p-3 text-xs">{notice}</p>}
           <div className="divide-y">
@@ -410,7 +420,14 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
               </article>;
             })}
           </div>
-        </section>
+        <div className="flex items-center justify-between border-t p-3">
+            <span className="text-xs text-muted-foreground">Page {pageIndex + 1} · {rows.length} shown · {totalCount} total</span>
+            <div className="flex gap-2">
+              <button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={pageIndex === 0 || loading} onClick={() => setPageIndex((current) => Math.max(0, current - 1))}>Previous</button>
+              <button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={!hasMore || loading} onClick={() => setPageIndex((current) => current + 1)}>Next</button>
+            </div>
+          </div>
+          </section>
         {(resource.table === "material_dispositions" ? Boolean(editingId && canUpdate) : resource.table === "material_request_approval_history" ? false : (canCreate || (editingId && canUpdate))) && <section className="rounded-lg border bg-card p-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="text-sm font-semibold">{editingId ? "Edit record" : "Create record"}</h3><p className="mt-1 text-xs text-muted-foreground">Enter the record fields as JSON. school_id is assigned automatically.</p></div>{editingId && <button type="button" onClick={resetEditor} className="rounded-md border p-2 hover:bg-muted" aria-label="Cancel edit"><X className="size-4" /></button>}</div>
           <form onSubmit={(event) => void saveRecord(event)} className="space-y-3">
