@@ -27,10 +27,14 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
     try {
       if (isSignup) {
+        const normalizedFullName = fullName.trim();
+        if (!normalizedFullName || normalizedFullName.length > 120) {
+          throw new Error("Full name must contain 1 to 120 characters.");
+        }
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() } },
+          options: { data: { full_name: normalizedFullName } },
         });
         if (authError) throw authError;
 
@@ -69,7 +73,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
           {isSignup && (
             <label className="block space-y-1.5 text-sm font-medium">
               Full name
-              <input required value={fullName} onChange={(event) => setFullName(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="Your full name" />
+              <input required maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="Your full name" />
             </label>
           )}
           <label className="block space-y-1.5 text-sm font-medium">
