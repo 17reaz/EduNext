@@ -74,7 +74,7 @@ create table if not exists communications.campaign_deliveries (
   created_at timestamptz not null default now(),
   constraint campaign_deliveries_school_campaign_fk
     foreign key (school_id, campaign_id)
-    references communications.campaigns(school_id, id) on delete set null
+    references communications.campaigns(school_id, id) on delete restrict
 );
 create index if not exists communications_deliveries_school_created_idx
   on communications.campaign_deliveries(school_id, created_at desc);
