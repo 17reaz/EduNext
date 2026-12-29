@@ -13,8 +13,16 @@ Deno.serve(async(req:Request)=>{
   const {data:u,error:ue}=await caller.auth.getUser(auth.slice(7));
   if(ue||!u.user)return reply({error:"Invalid session"},401);
   const b=await req.json(),school=String(b.school_id??""),action=String(b.action??"invite");
-  const origin=req.headers.get("Origin");
-  const redirectTo=Deno.env.get("INVITE_REDIRECT_URL")??(origin?new URL("/accept-invitation",origin).toString():undefined);
+  const configuredRedirect=Deno.env.get("INVITE_REDIRECT_URL");
+  if(!configuredRedirect)return reply({error:"Invitation redirect is not configured on the server"},500);
+  let redirectTo:string;
+  try{
+   const redirectBase=new URL(configuredRedirect);
+   if(redirectBase.protocol!=="https:"||redirectBase.username||redirectBase.password)throw new Error("Invalid invitation redirect URL");
+   redirectTo=new URL("/accept-invitation",redirectBase.origin).toString();
+  }catch{
+   return reply({error:"Server invitation redirect URL is invalid"},500);
+  }
   if(!school)return reply({error:"School is required"},400);
   const {data:allowed,error:pe}=await caller.rpc("can_manage_school_members",{p_school_id:school});
   if(pe||allowed!==true)return reply({error:"You cannot manage school invitations"},403);
