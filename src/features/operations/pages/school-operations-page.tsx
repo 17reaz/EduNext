@@ -133,12 +133,17 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   useEffect(() => {
     let cancelled = false;
     if (!schoolId || !sessionId || !date) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear marks when the selected session/date is unavailable.
       setAttendance({});
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- stop the prior date loading state.
       setAttendanceLoading(false);
       return () => { cancelled = true; };
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- avoid displaying marks from the previously selected date.
     setAttendance({});
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- show the date-specific loading state immediately.
     setAttendanceLoading(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear a prior date lookup error before fetching the new date.
     setError("");
     async function loadDay() {
       try {
