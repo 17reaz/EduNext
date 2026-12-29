@@ -114,7 +114,7 @@ alter table communications.school_settings enable row level security;
 grant select, insert, update, delete on communications.message_templates to authenticated;
 grant select, insert, update, delete on communications.audience_groups to authenticated;
 grant select, insert, update, delete on communications.campaigns to authenticated;
-grant select, insert on communications.campaign_deliveries to authenticated;
+grant select, insert, update on communications.campaign_deliveries to authenticated;
 grant select, insert, update, delete on communications.newsletters to authenticated;
 grant select, insert, update on communications.school_settings to authenticated;
 
@@ -170,6 +170,23 @@ with check (
   or (private.has_school_permission(school_id,'communications.sms.send') and channel='sms')
   or private.has_school_permission(school_id,'communications.messages.send')
 );
+
+drop policy if exists communications_deliveries_update on communications.campaign_deliveries;
+create policy communications_deliveries_update on communications.campaign_deliveries for update to authenticated
+using (
+  (channel='email' and private.has_school_permission(school_id,'communications.email.send'))
+  or (channel='sms' and private.has_school_permission(school_id,'communications.sms.send'))
+  or private.has_school_permission(school_id,'communications.messages.send')
+)
+with check (
+  (channel='email' and private.has_school_permission(school_id,'communications.email.send'))
+  or (channel='sms' and private.has_school_permission(school_id,'communications.sms.send'))
+  or private.has_school_permission(school_id,'communications.messages.send')
+);
+
+create unique index if not exists communications_campaign_recipient_once_idx
+  on communications.campaign_deliveries(school_id, campaign_id, channel, recipient)
+  where campaign_id is not null;
 
 drop policy if exists communications_newsletters_select on communications.newsletters;
 create policy communications_newsletters_select on communications.newsletters for select to authenticated
