@@ -32,6 +32,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const [expenses, setExpenses] = useState<SchoolExpense[]>([]);
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({});
   const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
   const [studentSearch, setStudentSearch] = useState("");
   const [date, setDate] = useState(today());
   const [sessionId, setSessionId] = useState("");
@@ -151,7 +152,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
     }
     void loadDay();
     return () => { cancelled = true; };
-  }, [schoolId, sessionId, date]);
+  }, [schoolId, sessionId, date, attendanceRefreshKey]);
 
   async function runSave(action: () => Promise<void>, successMessage: string) {
     setSaving(true);
@@ -185,7 +186,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
           <h2 className="mt-1 text-2xl font-semibold tracking-tight">{attendanceOnly ? "Take attendance" : "Attendance & Finance"}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{attendanceOnly ? "Record and review daily attendance by academic session, class and section." : "Manage daily attendance, student fees, collections and expenses."}</p>
         </div>
-        <button type="button" className={secondaryButtonClass} onClick={() => { setLoading(true); void (async () => { await loadAll(); if (attendanceOnly && sessionId) { setAttendanceLoading(true); try { const records = await listAttendance(schoolId, sessionId, date); setAttendance(Object.fromEntries(records.map((record) => [record.student_id, record.status]))); } catch (refreshError) { setError(refreshError instanceof Error ? refreshError.message : "Unable to refresh attendance."); } finally { setAttendanceLoading(false); } } })(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
+        <button type="button" className={secondaryButtonClass} onClick={() => { setLoading(true); void (async () => { await loadAll(); if (attendanceOnly) setAttendanceRefreshKey((current) => current + 1); })(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
       </div>
 
       {!attendanceOnly && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
