@@ -227,7 +227,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
     try {
       const document = profile.documents.find((item) => item.id === documentId);
       if (!document) throw new Error("Student document not found.");
-      await deleteSchoolStudentDocument(schoolId, selectedId, documentId, document.storage_path);
+      await deleteSchoolStudentDocument(schoolId, selectedId, documentId);
       setProfile((current) => current ? {
         ...current,
         documents: current.documents.filter((document) => document.id !== documentId),
