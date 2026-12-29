@@ -120,10 +120,10 @@ const moduleProgress: Record<string, {
     next: "Run browser acceptance using separate school roles, verify signed downloads and visibility boundaries, and validate retention behavior with real files.",
   },
   communications: {
-    progress: 40, status: "In progress", batch: 5,
-    summary: "SMS and email workflows are available; broader school communications and campaign management are pending.",
-    delivered: ["SMS sending workspace", "Email compose and message workspace", "Per-school email idempotency keys and duplicate-retry protection", "Delivery-log navigation and data foundation"],
-    next: "Complete templates, newsletters, audience groups, scheduled campaigns and delivery analytics.",
+    progress: 78, status: "In progress", batch: 5,
+    summary: "Communications now has dedicated school-scoped message composition, reusable templates, private audience groups, campaign management, newsletter records, combined provider logs, delivery analytics and configurable settings.",
+    delivered: ["Email and Bangladesh SMS composition through the existing permission-checked Resend and SMS gateway functions", "Email idempotency-key reuse for safe retries; campaign recipient reservation prevents duplicate dispatch attempts", "Reusable email/SMS/internal templates with create, edit, archive and delete controls", "Private school-scoped audience groups with email/mobile validation and a 5,000-contact storage cap", "Email/SMS campaigns with recipient-level outcomes, 100-recipient dispatch batches and persisted schedule times", "Newsletter authoring with draft/scheduled states and publish timestamps", "Unified delivery history across Communications campaigns, Resend email logs and SMS gateway logs", "Delivery summary metrics and CSV export", "School-level sender, reply-to, SMS planning limit, parent notification and newsletter approval settings", "Tenant RLS and granular RBAC for templates, audiences, campaigns, delivery logs, newsletters and settings"],
+    next: "Add and verify the scheduled dispatch worker/cron, enforce newsletter approval and publishing lifecycle, complete real-provider delivery/bounce webhook reconciliation, and run multi-school role-based browser acceptance tests.",
   },
   "acl-system": {
     progress: 90, status: "In progress", batch: 6,

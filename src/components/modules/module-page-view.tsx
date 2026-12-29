@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { ModuleConfig, ModulePageConfig } from "@/config/school-modules";
 import AdminServicePage from "@/features/admin-service/pages/admin-service-page";
 import ResourcesWorkspacePage from "@/features/resources/pages/resources-workspace-page";
+import CommunicationsPage from "@/features/communications/pages/communications-page";
 import OperationalWorkspacePage from "@/features/module-workspace/pages/operational-workspace-page";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
@@ -425,11 +426,13 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
 
 const operationalPages: Record<string, string[]> = {
   transport: ["fuel", "maintenance", "reports", "settings"],
-  communications: ["templates", "newsletters", "settings"],
   "material-distribution": ["reports", "settings"],
 };
 
 export default function ModulePageView(props: { module: ModuleConfig; page: ModulePageConfig; schoolId: string }) {
+  if (props.module.slug === "communications") {
+    return <CommunicationsPage schoolId={props.schoolId} pageSlug={props.page.slug} />;
+  }
   if (props.module.slug === "resources") {
     return <ResourcesWorkspacePage schoolId={props.schoolId} pageSlug={props.page.slug} />;
   }
