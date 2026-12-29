@@ -106,11 +106,15 @@ export async function isPlatformAdmin(): Promise<boolean> {
   if (error) throw error;
   return data === true;
 }
-export async function listBillingSchools(): Promise<BillingSchool[]> {
-  const { data, error } = await core().from("schools")
-    .select("id,name,slug,email,phone,status,created_at").order("created_at", { ascending: false });
+export async function listBillingSchools(page = 0, pageSize = 25): Promise<{ rows: BillingSchool[]; hasMore: boolean; totalCount: number }> {
+  const from = Math.max(0, page) * pageSize;
+  const { data, error, count } = await core().from("schools")
+    .select("id,name,slug,email,phone,status,created_at", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(from, from + pageSize);
   if (error) throw error;
-  return (data ?? []) as BillingSchool[];
+  const rows = (data ?? []) as BillingSchool[];
+  return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize, totalCount: count ?? 0 };
 }
 export async function listPlatformSubscriptions() {
   const { data, error } = await platform().from("subscriptions")
@@ -119,12 +123,16 @@ export async function listPlatformSubscriptions() {
   if (error) throw error;
   return data ?? [];
 }
-export async function listPlatformTransactions(): Promise<BillingTransaction[]> {
-  const { data, error } = await platform().from("billing_transactions")
-    .select("id,school_id,subscription_id,plan_id,billing_months,amount,status,payment_method,payment_reference,payment_note,created_at,paid_at")
-    .order("created_at", { ascending: false });
+export async function listPlatformTransactions(page = 0, pageSize = 25): Promise<{ rows: BillingTransaction[]; hasMore: boolean; totalCount: number }> {
+  const from = Math.max(0, page) * pageSize;
+  const { data, error, count } = await platform().from("billing_transactions")
+    .select("id,school_id,subscription_id,plan_id,billing_months,amount,status,payment_method,payment_reference,payment_note,created_at,paid_at", { count: "exact" })
+    .eq("status", "pending")
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(from, from + pageSize);
   if (error) throw error;
-  return (data ?? []) as BillingTransaction[];
+  const rows = (data ?? []) as BillingTransaction[];
+  return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize, totalCount: count ?? 0 };
 }
 export async function listAllBillingPlans(): Promise<BillingPlan[]> {
   const { data, error } = await platform().from("subscription_plans")
