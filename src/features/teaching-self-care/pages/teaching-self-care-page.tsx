@@ -3,11 +3,12 @@ import ModuleLoadingState from "@/components/modules/module-loading-state";
 import { CalendarDays, CheckCircle2, Clock3, Inbox, RefreshCw, Send, UserRound, Wallet, Pencil, Plus, Trash2, LogOut, Printer } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { localDateInputValue } from "@/lib/date-only";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
 type Row = Record<string, any> & { id: string };
 const db = supabase as any;
-const today = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const today = () => localDateInputValue();
 const money = (value: unknown) => new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", maximumFractionDigits: 0 }).format(Number(value ?? 0));
 const tabs = [
   { slug: "my-teaching-day", label: "My teaching day", icon: CalendarDays },
