@@ -1,9 +1,9 @@
 -- Material Distribution: auditable approvals, non-good returns and disposition decisions.
-do $ begin
- if not exists (select 1 from pg_constraint where conname='material_returns_school_id_unique' and conrelid='inventory.material_returns'::regclass) then
+do language plpgsql 'begin
+ if not exists (select 1 from pg_constraint where conname = ''material_returns_school_id_unique'' and conrelid = ''inventory.material_returns''::regclass) then
   alter table inventory.material_returns add constraint material_returns_school_id_unique unique (school_id,id);
  end if;
-end $;
+end';
 
 create table if not exists inventory.material_request_approval_history (
  id uuid primary key default gen_random_uuid(), school_id uuid not null references core.schools(id) on delete cascade,
