@@ -130,6 +130,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
   }
   async function issueBook(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    if (dueDate && dueDate < today()) { setSaving(false); setError("Due date cannot be before the issue date."); return; }
     const { error: issueError } = await supabase.schema("library").rpc("issue_book", { p_school_id: schoolId, p_book_copy_id: selectedCopy, p_student_id: selectedStudent, p_due_at: dueDate || null });
     setSaving(false);
     if (issueError) setError(issueError.message); else { setNotice("Book issued successfully."); setSelectedCopy(""); setSelectedStudent(""); setDueDate(""); await load(); }
