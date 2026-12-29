@@ -116,7 +116,8 @@ grant select, insert, update, delete on communications.audience_groups to authen
 grant select, insert, update, delete on communications.campaigns to authenticated;
 grant select, insert, update on communications.campaign_deliveries to authenticated;
 grant select, insert, update, delete on communications.newsletters to authenticated;
-grant usage on schema communications to authenticated;\ngrant select, insert, update on communications.school_settings to authenticated;
+grant usage on schema communications to authenticated;
+grant select, insert, update on communications.school_settings to authenticated;
 
 drop policy if exists email_logs_school_member_read on communications.email_logs;
 create policy email_logs_school_member_read on communications.email_logs for select to authenticated
