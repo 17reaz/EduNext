@@ -39,8 +39,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function signOut() {
+    // Clear tenant-scoped UI state immediately; a full navigation below also
+    // disposes any mounted page-local state on shared devices.
+    setSession(null);
+    setLoading(false);
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    window.location.replace("/login");
   }
 
   return (
