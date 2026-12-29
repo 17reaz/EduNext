@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { ArrowUpRight, Building2, GraduationCap, Globe2, MapPin, Phone, School as SchoolIcon, Search, Sparkles, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
