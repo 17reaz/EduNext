@@ -1276,6 +1276,37 @@ export type PublicSchema = {
           role_name: string
         }[]
       }
+      get_my_school_invitation_status: {
+        Args: Record<PropertyKey, never>
+        Returns: { expires_at: string; school_name: string; status: string }[]
+      }
+      accept_my_school_invitation: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      search_school_students: {
+        Args: { p_limit?: number; p_offset?: number; p_school_id: string; p_search?: string }
+        Returns: {
+          admission_date: string
+          blood_group: string
+          class_name: string
+          date_of_birth: string
+          email: string
+          first_name: string
+          gender: string
+          guardian_name: string
+          guardian_phone: string
+          id: string
+          last_name: string
+          permanent_address: string
+          phone: string
+          photo_path: string
+          present_address: string
+          section_name: string
+          status: string
+          student_code: string
+        }[]
+      }
       get_my_school_permissions: {
         Args: { p_school_id: string }
         Returns: {
