@@ -13,6 +13,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const destination = (() => {
     if (typeof requestedDestination !== "string" || !requestedDestination.startsWith("/") ||
       requestedDestination.startsWith("//") || requestedDestination.includes("\\") ||
+      // eslint-disable-next-line no-control-regex -- reject ASCII control characters in redirect paths.
       /[\u0000-\u001f]/.test(requestedDestination)) return "/app";
     try {
       const target = new URL(requestedDestination, window.location.origin);
@@ -52,6 +53,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
           !/[a-z]/.test(password) ||
           !/[A-Z]/.test(password) ||
           !/[0-9]/.test(password) ||
+          // eslint-disable-next-line no-useless-escape -- password symbol allow-list includes bracket characters.
           !/[!@#$%^&*()_+\-=\[\]{};':"\\|<>?,./`~]/.test(password)
         ) {
           throw new Error("Password must be 12–72 characters and include lowercase, uppercase, a number, and a symbol.");
