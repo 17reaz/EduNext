@@ -182,7 +182,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
     if (queryError) setError(queryError.message);
     else {
       let nextRows = (data ?? []) as RowData[];
-      if (resource.schema === "inventory" && ["material_distributions","material_requests","material_returns"].includes(resource.table) && nextRows.length) {
+      if (resource.schema === "inventory" && ["material_distributions","material_requests","material_returns","material_request_approval_history","material_dispositions"].includes(resource.table) && nextRows.length) {
         const studentIds = [...new Set(nextRows.map((row) => String(row.student_id ?? "")).filter(Boolean))];
         const itemIds = [...new Set(nextRows.map((row) => String(row.item_id ?? "")).filter(Boolean))];
         const distributionIds = [...new Set(nextRows.map((row) => String(row.distribution_id ?? "")).filter(Boolean))];
