@@ -67,11 +67,11 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
     const term = studentSearch.trim().toLowerCase();
     if (!term) return enrollmentRows;
     return enrollmentRows.filter((item) => {
-      const student = students.find((candidate) => candidate.id === item.student_id);
+      const student = studentMap.get(item.student_id);
       return [student?.first_name, student?.last_name, student?.student_code, item.roll_number]
         .some((value) => String(value ?? "").toLowerCase().includes(term));
     });
-  }, [enrollmentRows, studentSearch, students]);
+  }, [enrollmentRows, studentSearch, studentMap]);
   const attendanceCounts = useMemo(() => ({
     present: enrollmentRows.filter((item) => attendance[item.student_id] === "present").length,
     absent: enrollmentRows.filter((item) => attendance[item.student_id] === "absent").length,
@@ -185,7 +185,7 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
           <h2 className="mt-1 text-2xl font-semibold tracking-tight">{attendanceOnly ? "Take attendance" : "Attendance & Finance"}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{attendanceOnly ? "Record and review daily attendance by academic session, class and section." : "Manage daily attendance, student fees, collections and expenses."}</p>
         </div>
-        <button type="button" className={secondaryButtonClass} onClick={() => { setLoading(true); void loadAll(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
+        <button type="button" className={secondaryButtonClass} onClick={() => { setLoading(true); void (async () => { await loadAll(); if (attendanceOnly && sessionId) { setAttendanceLoading(true); try { const records = await listAttendance(schoolId, sessionId, date); setAttendance(Object.fromEntries(records.map((record) => [record.student_id, record.status]))); } catch (refreshError) { setError(refreshError instanceof Error ? refreshError.message : "Unable to refresh attendance."); } finally { setAttendanceLoading(false); } } })(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
       </div>
 
       {!attendanceOnly && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
