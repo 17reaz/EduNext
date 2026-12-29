@@ -110,12 +110,10 @@ export async function createFeeInvoice(input: { schoolId: string; studentId: str
   if (!Number.isFinite(input.amount) || !Number.isFinite(input.discount) || input.amount < 0 || input.discount < 0 || input.discount > input.amount) {
     throw new Error("Discount must be non-negative and cannot exceed the invoice subtotal.");
   }
-  const invoiceNumber = "EN-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).schema("finance").rpc("create_fee_invoice_with_item", {
     p_school_id: input.schoolId,
     p_student_id: input.studentId,
-    p_invoice_number: invoiceNumber,
     p_description: input.description.trim(),
     p_subtotal: input.amount,
     p_discount: input.discount,
