@@ -58,6 +58,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
 
   const access = useSchoolPermissions(schoolId);
   const canView = access.can(SCHOOL_PERMISSIONS.studentsView);
+  const canViewSensitiveProfile = access.can(SCHOOL_PERMISSIONS.studentSensitiveProfileView);
   const canCreate = access.can(SCHOOL_PERMISSIONS.studentsCreate);
   const canUpdate = access.can(SCHOOL_PERMISSIONS.studentsUpdate);
   const selectedSchool = schools.find((school) => school.school_id === schoolId);
@@ -175,6 +176,16 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
       let id = selectedId || null;
       const previousPhotoPath = profile?.student.photo_path ?? null;
       const payload = { ...draft };
+      if (!canViewSensitiveProfile) {
+        delete payload.emergency_contact_name;
+        delete payload.emergency_contact_phone;
+        delete payload.notes;
+      }
+      const saveGuardians = guardians.filter((guardian) => guardian.full_name.trim()).map((guardian) => {
+        const safeGuardian = { ...guardian };
+        if (!canViewSensitiveProfile) delete safeGuardian.occupation;
+        return safeGuardian;
+      });
       let newPhotoPath: string | null = null;
       if (photo) {
         if (!id) id = crypto.randomUUID();
@@ -182,7 +193,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         payload.photo_path = newPhotoPath;
       }
       try {
-        id = await saveSchoolStudent(schoolId, id, payload, guardians.filter((g) => g.full_name.trim()));
+        id = await saveSchoolStudent(schoolId, id, payload, saveGuardians);
       } catch (saveError) {
         if (newPhotoPath) {
           const { error: cleanupError } = await supabase.storage.from("student-files").remove([newPhotoPath]);
@@ -282,7 +293,8 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
             <label><span className={labelClass}>Profile photo</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} className="block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2" /><span className="mt-1 block text-[11px] text-muted-foreground">JPG, PNG or WebP · max 5 MB</span></label>
           </div></div>
           <div><h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Phone className="size-4" />Contact & address</h4><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {([["phone","Student phone"],["email","Student email"],["emergency_contact_name","Emergency contact name"],["emergency_contact_phone","Emergency contact phone"]] as const).map(([key,title]) => <label key={key}><span className={labelClass}>{title}</span><input value={draft[key]} onChange={(e) => updateDraft(key,e.target.value)} className={fieldClass} /></label>)}
+            {([["phone","Student phone"],["email","Student email"]] as const).map(([key,title]) => <label key={key}><span className={labelClass}>{title}</span><input value={draft[key]} onChange={(e) => updateDraft(key,e.target.value)} className={fieldClass} /></label>)}
+            {canViewSensitiveProfile && ([["emergency_contact_name","Emergency contact name"],["emergency_contact_phone","Emergency contact phone"]] as const).map(([key,title]) => <label key={key}><span className={labelClass}>{title}</span><input value={draft[key]} onChange={(e) => updateDraft(key,e.target.value)} className={fieldClass} /></label>)}
             <label className="sm:col-span-2"><span className={labelClass}>Present address</span><textarea rows={2} value={draft.present_address} onChange={(e) => updateDraft("present_address",e.target.value)} className={fieldClass} /></label>
             <label className="sm:col-span-2"><span className={labelClass}>Permanent address</span><textarea rows={2} value={draft.permanent_address} onChange={(e) => updateDraft("permanent_address",e.target.value)} className={fieldClass} /></label>
           </div></div>
@@ -292,11 +304,11 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
               <label><span className={labelClass}>Relationship</span><select value={guardian.relationship ?? ""} onChange={(e) => updateGuardian(index,"relationship",e.target.value)} className={fieldClass}><option>Father</option><option>Mother</option><option>Guardian</option><option>Other</option></select></label>
               <label><span className={labelClass}>Phone</span><input value={guardian.phone ?? ""} onChange={(e) => updateGuardian(index,"phone",e.target.value)} className={fieldClass} /></label>
               <label><span className={labelClass}>Email</span><input type="email" value={guardian.email ?? ""} onChange={(e) => updateGuardian(index,"email",e.target.value)} className={fieldClass} /></label>
-              <label><span className={labelClass}>Occupation</span><input value={guardian.occupation ?? ""} onChange={(e) => updateGuardian(index,"occupation",e.target.value)} className={fieldClass} /></label>
+              {canViewSensitiveProfile && <label><span className={labelClass}>Occupation</span><input value={guardian.occupation ?? ""} onChange={(e) => updateGuardian(index,"occupation",e.target.value)} className={fieldClass} /></label>}
               <div className="flex items-end justify-between"><label className="flex items-center gap-2 pb-2 text-xs"><input type="checkbox" checked={!!guardian.is_primary} onChange={(e) => updateGuardian(index,"is_primary",e.target.checked)} />Primary guardian</label>{guardians.length > 1 && <button type="button" onClick={() => setGuardians((items) => items.filter((_,i) => i !== index))} className="pb-2 text-xs text-destructive">Remove</button>}</div>
             </div>)}
           </div></div>
-          <div><h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><BookOpen className="size-4" />Previous education & notes</h4><div className="grid gap-3 sm:grid-cols-2"><label><span className={labelClass}>Previous school</span><input value={draft.previous_school} onChange={(e) => updateDraft("previous_school",e.target.value)} className={fieldClass} /></label><label><span className={labelClass}>Documents (PDF/images)</span><input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={onDocuments} className="block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2" /></label><label className="sm:col-span-2"><span className={labelClass}>Internal notes</span><textarea rows={2} value={draft.notes} onChange={(e) => updateDraft("notes",e.target.value)} className={fieldClass} /></label></div></div>
+          <div><h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><BookOpen className="size-4" />Previous education & notes</h4><div className="grid gap-3 sm:grid-cols-2"><label><span className={labelClass}>Previous school</span><input value={draft.previous_school} onChange={(e) => updateDraft("previous_school",e.target.value)} className={fieldClass} /></label><label><span className={labelClass}>Documents (PDF/images)</span><input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={onDocuments} className="block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2" /></label>{canViewSensitiveProfile && <label className="sm:col-span-2"><span className={labelClass}>Internal notes</span><textarea rows={2} value={draft.notes} onChange={(e) => updateDraft("notes",e.target.value)} className={fieldClass} /></label>}</div></div>
           <div className="flex flex-wrap gap-2 border-t pt-4"><button disabled={saving} className="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{saving ? "Saving..." : "Save student profile"}</button><button type="button" onClick={() => setShowForm(false)} className="rounded-md border px-4 py-2.5 text-sm">Cancel</button></div>
         </form></FormSurface>}
 

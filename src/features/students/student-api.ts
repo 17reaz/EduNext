@@ -43,8 +43,8 @@ export type StudentDraft = {
   student_code: string; first_name: string; last_name: string; date_of_birth: string;
   gender: string; admission_date: string; status: string; phone: string; email: string;
   blood_group: string; present_address: string; permanent_address: string;
-  emergency_contact_name: string; emergency_contact_phone: string;
-  previous_school: string; notes: string; photo_path?: string;
+  emergency_contact_name?: string; emergency_contact_phone?: string;
+  previous_school: string; notes?: string; photo_path?: string;
 };
 export async function listSchoolStudents(
   schoolId: string, search = "", limit = 50, offset = 0,
