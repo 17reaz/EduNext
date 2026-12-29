@@ -89,6 +89,7 @@ begin
   return new;
 end;
 $function$;
+revoke all on function transport.touch_updated_at() from public, anon, authenticated;
 
 drop trigger if exists route_stops_touch_updated_at on transport.route_stops;
 create trigger route_stops_touch_updated_at before update on transport.route_stops
@@ -277,6 +278,9 @@ using (
   private.has_school_permission(school_id,'transport.student_assignments.view')
   or private.has_school_permission(school_id,'transport.reports.view')
 );
+drop policy if exists transport_assignments_fleet_lookup_select on transport.passenger_assignments;
+create policy transport_assignments_fleet_lookup_select on transport.passenger_assignments for select to authenticated
+using (private.has_school_permission(school_id,'transport.passenger_assignments.view'));
 drop policy if exists transport_assignments_report_select on transport.passenger_assignments;
 create policy transport_assignments_report_select on transport.passenger_assignments for select to authenticated
 using (private.has_school_permission(school_id,'transport.reports.view'));
