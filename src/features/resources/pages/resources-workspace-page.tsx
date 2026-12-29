@@ -90,6 +90,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     setLoading(false);
   },[schoolId,pageSlug]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the workspace with Supabase asynchronously.
   useEffect(() => { void load(); },[load]);
 
   const visibleDocuments = useMemo(() => {
