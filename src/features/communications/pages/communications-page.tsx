@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema tables are queried through the runtime schema client. */
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowDownToLine, Mail, MessageSquare, RefreshCw, Send, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
