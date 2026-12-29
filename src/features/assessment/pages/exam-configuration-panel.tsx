@@ -59,7 +59,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
       if (!routine.exam_id || !routine.exam_subject_id || !routine.starts_at || !routine.ends_at) throw new Error("Exam, subject and both times are required.");
       if (new Date(routine.ends_at) <= new Date(routine.starts_at)) throw new Error("End time must be after start time.");
       const starts = new Date(routine.starts_at).getTime(); const ends = new Date(routine.ends_at).getTime();
-      const conflict = routines.some(existing => existing.exam_id === routine.exam_id && starts < new Date(existing.ends_at).getTime() && ends > new Date(existing.starts_at).getTime() && ((routine.invigilator_id && existing.invigilator_id === routine.invigilator_id) || (routine.room.trim() && existing.room?.trim().toLowerCase() === routine.room.trim().toLowerCase())));
+      const conflict = routines.some(existing => starts < new Date(existing.ends_at).getTime() && ends > new Date(existing.starts_at).getTime() && ((routine.invigilator_id && existing.invigilator_id === routine.invigilator_id) || (routine.room.trim() && existing.room?.trim().toLowerCase() === routine.room.trim().toLowerCase())));
       if (conflict) throw new Error("The selected invigilator or room is already assigned during this time.");
       const { error: saveError } = await client("exam_routines").insert({ school_id: schoolId, exam_id: routine.exam_id, exam_subject_id: routine.exam_subject_id, starts_at: new Date(routine.starts_at).toISOString(), ends_at: new Date(routine.ends_at).toISOString(), room: routine.room.trim() || null, invigilator_id: routine.invigilator_id || null, notes: routine.notes.trim() || null });
       if (saveError) throw saveError;
