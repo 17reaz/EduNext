@@ -216,6 +216,13 @@ begin
     raise exception 'Select an active curriculum framework from this school' using errcode = '23514';
   end if;
 
+  if not exists (
+    select 1 from academics.class_subjects cs
+    where cs.school_id = new.school_id and cs.class_id = new.class_id and cs.subject_id = new.subject_id
+  ) then
+    raise exception 'Curriculum plan subject is not mapped to the selected class' using errcode = '23514';
+  end if;
+
   if (v_session_start is not null and new.start_date is not null and new.start_date < v_session_start)
     or (v_session_end is not null and new.end_date is not null and new.end_date > v_session_end) then
     raise exception 'Curriculum plan dates must fall within the selected academic session' using errcode = '22023';
