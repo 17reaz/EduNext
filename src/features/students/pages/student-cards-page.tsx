@@ -5,6 +5,7 @@ import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 import { supabase } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/database.types";
+import { localDateInputValue } from "@/lib/date-only";
 
 type CardType = "student_id" | "access";
 type CardStatus = "active" | "suspended" | "lost" | "returned" | "expired" | "revoked";
@@ -32,6 +33,7 @@ const statusStyles: Record<CardStatus, string> = {
 const fieldClass = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const labelClass = "mb-1 block text-xs font-medium text-muted-foreground";
 const defaultLayout = { accent: "#243b53", heading: "STUDENT IDENTITY", subtitle: "Student identification card", showPhoto: true };
+const effectiveCardStatus = (card: StudentCard): CardStatus => card.status === "active" && card.expires_at && card.expires_at < localDateInputValue() ? "expired" : card.status;
 
 export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
   const permissions = useSchoolPermissions(schoolId);
@@ -102,10 +104,10 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
       const matchesSearch = !term || [student?.student_code, student?.first_name, student?.last_name, card.card_number]
         .some((value) => value?.toLowerCase().includes(term));
       return matchesSearch && (typeFilter === "all" || card.card_type === typeFilter)
-        && (statusFilter === "all" || card.status === statusFilter);
+        && (statusFilter === "all" || effectiveCardStatus(card) === statusFilter);
     });
   }, [cards, studentById, search, typeFilter, statusFilter]);
-  const activeCount = cards.filter((card) => card.status === "active").length;
+  const activeCount = cards.filter((card) => effectiveCardStatus(card) === "active").length;
   const selectedCards = cards.filter((card) => selectedForPrint.includes(card.id));
 
   async function issueCard(event: FormEvent<HTMLFormElement>) {
@@ -199,7 +201,7 @@ export default function StudentCardsPage({ schoolId }: { schoolId: string }) {
             <tbody className="divide-y">
               {filteredCards.map((card) => {
                 const student = studentById.get(card.student_id);
-                return <tr key={card.id} className="hover:bg-muted/30"><td className="px-4 py-3"><input aria-label={"Select " + card.card_number} type="checkbox" checked={selectedForPrint.includes(card.id)} onChange={(event) => setSelectedForPrint((current) => event.target.checked ? [...current, card.id] : current.filter((id) => id !== card.id))} /></td><td className="px-4 py-3"><p className="font-medium">{student ? [student.first_name, student.last_name].filter(Boolean).join(" ") : "Student unavailable"}</p><p className="text-xs text-muted-foreground">{student?.student_code ?? card.student_id}</p></td><td className="px-4 py-3 font-mono text-xs">{card.card_number}</td><td className="px-4 py-3">{cardLabels[card.card_type]}</td><td className="px-4 py-3 text-xs"><p>{new Date(card.issued_at).toLocaleDateString()}</p><p className="text-muted-foreground">{card.expires_at ? "Expires " + new Date(card.expires_at).toLocaleDateString() : "No expiry"}</p></td><td className="px-4 py-3"><span className={"inline-flex rounded-full border px-2 py-1 text-xs " + statusStyles[card.status]}>{statusLabels[card.status]}</span></td><td className="px-4 py-3 text-right">{canChangeStatus && card.status === "active" && <select aria-label={"Change status for " + card.card_number} disabled={saving} defaultValue="" onChange={(event) => { if (event.target.value) void updateStatus(card, event.target.value as CardStatus); }} className="rounded-md border bg-background px-2 py-1.5 text-xs"><option value="" disabled>Change status</option><option value="suspended">Suspend</option><option value="lost">Mark lost</option><option value="returned">Mark returned</option><option value="revoked">Revoke</option></select>}</td></tr>;
+                return <tr key={card.id} className="hover:bg-muted/30"><td className="px-4 py-3"><input aria-label={"Select " + card.card_number} type="checkbox" checked={selectedForPrint.includes(card.id)} onChange={(event) => setSelectedForPrint((current) => event.target.checked ? [...current, card.id] : current.filter((id) => id !== card.id))} /></td><td className="px-4 py-3"><p className="font-medium">{student ? [student.first_name, student.last_name].filter(Boolean).join(" ") : "Student unavailable"}</p><p className="text-xs text-muted-foreground">{student?.student_code ?? card.student_id}</p></td><td className="px-4 py-3 font-mono text-xs">{card.card_number}</td><td className="px-4 py-3">{cardLabels[card.card_type]}</td><td className="px-4 py-3 text-xs"><p>{new Date(card.issued_at).toLocaleDateString()}</p><p className="text-muted-foreground">{card.expires_at ? "Expires " + new Date(card.expires_at).toLocaleDateString() : "No expiry"}</p></td><td className="px-4 py-3"><span className={"inline-flex rounded-full border px-2 py-1 text-xs " + statusStyles[card.status]}>{statusLabels[card.status]}</span></td><td className="px-4 py-3 text-right">{canChangeStatus && effectiveCardStatus(card) === "active" && <select aria-label={"Change status for " + card.card_number} disabled={saving} defaultValue="" onChange={(event) => { if (event.target.value) void updateStatus(card, event.target.value as CardStatus); }} className="rounded-md border bg-background px-2 py-1.5 text-xs"><option value="" disabled>Change status</option><option value="suspended">Suspend</option><option value="lost">Mark lost</option><option value="returned">Mark returned</option><option value="revoked">Revoke</option></select>}</td></tr>;
               })}
               {!filteredCards.length && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground"><ShieldCheck className="mx-auto mb-2 size-6" />No cards found. Issue a card to get started.</td></tr>}
             </tbody>
