@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, BookOpen, CalendarCheck, CheckCircle2, CircleDollarSign, Receipt, RefreshCw, Wallet } from "lucide-react";
+import { AlertCircle, BookOpen, CalendarCheck, CheckCircle2, CircleDollarSign, Receipt, RefreshCw, Wallet, Search } from "lucide-react";
 import {
   createFeeCategory, createFeeInvoice, createFeeStructure, createSchoolExpense,
   listAttendance, listFeeCategories, listFeeInvoices, listFeePayments, listFeeStructures,
@@ -31,6 +31,9 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const [allocations, setAllocations] = useState<FeeAllocation[]>([]);
   const [expenses, setExpenses] = useState<SchoolExpense[]>([]);
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({});
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
+  const [studentSearch, setStudentSearch] = useState("");
   const [date, setDate] = useState(today());
   const [sessionId, setSessionId] = useState("");
   const [classId, setClassId] = useState("");
@@ -61,6 +64,23 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
   const categoryMap = useMemo(() => new Map(categories.map((item) => [item.id, item.name])), [categories]);
   const enrollmentRows = useMemo(() => enrollments.filter((item) => item.session_id === sessionId && item.class_id === classId && (!sectionId || item.section_id === sectionId)), [enrollments, sessionId, classId, sectionId]);
+  const visibleEnrollmentRows = useMemo(() => {
+    const term = studentSearch.trim().toLowerCase();
+    if (!term) return enrollmentRows;
+    return enrollmentRows.filter((item) => {
+      const student = studentMap.get(item.student_id);
+      return [student?.first_name, student?.last_name, student?.student_code, item.roll_number]
+        .some((value) => String(value ?? "").toLowerCase().includes(term));
+    });
+  }, [enrollmentRows, studentSearch, studentMap]);
+  const attendanceCounts = useMemo(() => ({
+    present: enrollmentRows.filter((item) => attendance[item.student_id] === "present").length,
+    absent: enrollmentRows.filter((item) => attendance[item.student_id] === "absent").length,
+    late: enrollmentRows.filter((item) => attendance[item.student_id] === "late").length,
+    leave: enrollmentRows.filter((item) => attendance[item.student_id] === "leave").length,
+    unmarked: enrollmentRows.filter((item) => !attendance[item.student_id]).length,
+  }), [enrollmentRows, attendance]);
+  const attendanceOnly = initialTab === "attendance";
   const selectedInvoice = invoices.find((item) => item.id === paymentInvoiceId);
   const invoiceBalance = (invoice: FeeInvoice) => Math.max(0, Number(invoice.total_amount) - allocations.filter((item) => item.invoice_id === invoice.id).reduce((sum, item) => sum + Number(item.amount), 0));
   const paymentBalance = selectedInvoice ? invoiceBalance(selectedInvoice) : 0;
@@ -71,35 +91,40 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   const loadAll = useCallback(async () => {
     if (!schoolId) return;
     try {
-      const [sessionRows, classRows, sectionRows, studentRows, enrollmentRowsResult, categoryRows, structureRows, invoiceRows, paymentRows, allocationRows, expenseRows] = await Promise.all([
+      const [sessionRows, classRows, sectionRows, studentRows, enrollmentRowsResult] = await Promise.all([
         listAcademicSessions(schoolId), listAcademicClasses(schoolId), listAcademicSections(schoolId),
-        listOperationsStudents(schoolId), listOperationsEnrollments(schoolId), listFeeCategories(schoolId),
-        listFeeStructures(schoolId), listFeeInvoices(schoolId), listFeePayments(schoolId), listPaymentAllocations(schoolId), listSchoolExpenses(schoolId),
+        listOperationsStudents(schoolId), listOperationsEnrollments(schoolId),
       ]);
       setSessions(sessionRows);
       setClasses(classRows);
       setSections(sectionRows);
       setStudents(studentRows);
       setEnrollments(enrollmentRowsResult);
-      setCategories(categoryRows);
-      setStructures(structureRows);
-      setInvoices(invoiceRows);
-      setPayments(paymentRows);
-      setAllocations(allocationRows);
-      setExpenses(expenseRows);
       const currentSession = sessionRows.find((item) => item.is_active) ?? sessionRows[0];
-      setSessionId(currentSession?.id ?? "");
-      setClassId(classRows[0]?.id ?? "");
-      setFeeCategoryId(categoryRows[0]?.id ?? "");
-      setFeeClassId(classRows[0]?.id ?? "");
-      setInvoiceStudentId(studentRows[0]?.id ?? "");
-      setPaymentInvoiceId((current) => invoiceRows.some((item) => item.id === current && item.status !== "paid") ? current : invoiceRows.find((item) => item.status !== "paid")?.id ?? "");
+      setSessionId((current) => sessionRows.some((item) => item.id === current) ? current : currentSession?.id ?? "");
+      setClassId((current) => classRows.some((item) => item.id === current) ? current : classRows[0]?.id ?? "");
+      if (!attendanceOnly) {
+        const [categoryRows, structureRows, invoiceRows, paymentRows, allocationRows, expenseRows] = await Promise.all([
+          listFeeCategories(schoolId), listFeeStructures(schoolId), listFeeInvoices(schoolId),
+          listFeePayments(schoolId), listPaymentAllocations(schoolId), listSchoolExpenses(schoolId),
+        ]);
+        setCategories(categoryRows);
+        setStructures(structureRows);
+        setInvoices(invoiceRows);
+        setPayments(paymentRows);
+        setAllocations(allocationRows);
+        setExpenses(expenseRows);
+        setFeeCategoryId((current) => categoryRows.some((item) => item.id === current) ? current : categoryRows[0]?.id ?? "");
+        setFeeClassId((current) => classRows.some((item) => item.id === current) ? current : classRows[0]?.id ?? "");
+        setInvoiceStudentId((current) => studentRows.some((item) => item.id === current) ? current : studentRows[0]?.id ?? "");
+        setPaymentInvoiceId((current) => invoiceRows.some((item) => item.id === current && item.status !== "paid") ? current : invoiceRows.find((item) => item.status !== "paid")?.id ?? "");
+      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load school operations.");
     } finally {
       setLoading(false);
     }
-  }, [schoolId]);
+  }, [schoolId, attendanceOnly]);
 
   // This effect synchronizes the workspace with remote school-operation data.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -107,18 +132,32 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
 
   useEffect(() => {
     let cancelled = false;
+    if (!schoolId || !sessionId || !date) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear marks when the selected session/date is unavailable.
+      setAttendance({});
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- stop the prior date loading state.
+      setAttendanceLoading(false);
+      return () => { cancelled = true; };
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- avoid displaying marks from the previously selected date.
+    setAttendance({});
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- show the date-specific loading state immediately.
+    setAttendanceLoading(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear a prior date lookup error before fetching the new date.
+    setError("");
     async function loadDay() {
-      if (!schoolId || !sessionId) return;
       try {
         const records = await listAttendance(schoolId, sessionId, date);
         if (!cancelled) setAttendance(Object.fromEntries(records.map((record) => [record.student_id, record.status])));
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load attendance.");
+      } finally {
+        if (!cancelled) setAttendanceLoading(false);
       }
     }
     void loadDay();
     return () => { cancelled = true; };
-  }, [schoolId, sessionId, date]);
+  }, [schoolId, sessionId, date, attendanceRefreshKey]);
 
   async function runSave(action: () => Promise<void>, successMessage: string) {
     setSaving(true);
@@ -127,7 +166,12 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
     try {
       await action();
       setNotice(successMessage);
-      await loadAll();
+      if (attendanceOnly) {
+        const records = await listAttendance(schoolId, sessionId, date);
+        setAttendance(Object.fromEntries(records.map((record) => [record.student_id, record.status])));
+      } else {
+        await loadAll();
+      }
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "The operation could not be completed.");
     } finally {
@@ -136,21 +180,21 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
   }
 
   function setAllAttendance(status: AttendanceStatus) {
-    setAttendance((current) => ({ ...current, ...Object.fromEntries(enrollmentRows.map((item) => [item.student_id, status])) }));
+    setAttendance((current) => ({ ...current, ...Object.fromEntries(visibleEnrollmentRows.map((item) => [item.student_id, status])) }));
   }
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">School operations</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight">Attendance & Finance</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Manage daily attendance, student fees, collections and expenses.</p>
+          <p className="text-sm text-muted-foreground">{attendanceOnly ? "Students / Daily register" : "School operations"}</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight">{attendanceOnly ? "Take attendance" : "Attendance & Finance"}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{attendanceOnly ? "Record and review daily attendance by academic session, class and section." : "Manage daily attendance, student fees, collections and expenses."}</p>
         </div>
-        <button type="button" className={secondaryButtonClass} onClick={() => { setLoading(true); void loadAll(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
+        <button type="button" className={secondaryButtonClass} onClick={() => { setLoading(true); void (async () => { await loadAll(); if (attendanceOnly) setAttendanceRefreshKey((current) => current + 1); })(); }} disabled={loading || saving}><RefreshCw className="size-4" />Refresh</button>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {!attendanceOnly && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { label: "Fee invoices", value: invoices.length.toLocaleString(), icon: Receipt },
           { label: "Collected", value: money(collectedTotal), icon: Wallet },
@@ -160,13 +204,13 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
           const Icon = item.icon;
           return <article key={item.label} className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs font-medium text-muted-foreground">{item.label}</p><Icon className="size-4 text-muted-foreground" /></div><p className="mt-3 text-xl font-semibold tabular-nums">{item.value}</p></article>;
         })}
-      </section>
+      </section>}
 
-      <div className="flex gap-1 overflow-x-auto border-b pb-1">
+      {!attendanceOnly && <div className="flex gap-1 overflow-x-auto border-b pb-1">
         {([
           ["accounts", "Accounts"], ["attendance", "Attendance"], ["fees", "Fee setup"], ["invoices", "Invoices"], ["payments", "Payments"], ["expenses", "Expenses"],
         ] as [OperationsTab, string][]).map(([value, label]) => <button key={value} type="button" onClick={() => setTab(value)} className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{label}</button>)}
-      </div>
+      </div>}
 
       {error && <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</p>}
       {notice && <p role="status" className="flex items-center gap-2 rounded-md border border-emerald-600/20 bg-emerald-600/5 p-3 text-sm text-emerald-700"><CheckCircle2 className="size-4" />{notice}</p>}
@@ -175,16 +219,44 @@ export default function SchoolOperationsPage({ schoolId, initialTab = "attendanc
           {tab === "accounts" && <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5"><div><h3 className="font-semibold">Accounts overview</h3><p className="mt-1 text-sm text-muted-foreground">Current fee collection and expense position for this school.</p></div><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-md bg-muted/50 p-4"><p className="text-xs text-muted-foreground">Payments recorded</p><p className="mt-2 text-xl font-semibold tabular-nums">{money(collectedTotal)}</p></div><div className="rounded-md bg-muted/50 p-4"><p className="text-xs text-muted-foreground">Outstanding invoices</p><p className="mt-2 text-xl font-semibold tabular-nums">{money(outstandingTotal)}</p></div><div className="rounded-md bg-muted/50 p-4"><p className="text-xs text-muted-foreground">Expenses recorded</p><p className="mt-2 text-xl font-semibold tabular-nums">{money(expenseTotal)}</p></div></div><div className="overflow-x-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-3">Invoice</th><th className="px-3 py-3">Student</th><th className="px-3 py-3 text-right">Invoice total</th><th className="px-3 py-3 text-right">Balance due</th><th className="px-3 py-3">Status</th></tr></thead><tbody className="divide-y">{invoices.map((item) => { const student = studentMap.get(item.student_id); const balance = invoiceBalance(item); return <tr key={item.id}><td className="px-3 py-3 font-medium">{item.invoice_number}</td><td className="px-3 py-3">{student ? student.first_name + " " + (student.last_name ?? "") : "—"}</td><td className="px-3 py-3 text-right tabular-nums">{money(Number(item.total_amount))}</td><td className="px-3 py-3 text-right tabular-nums">{money(balance)}</td><td className="px-3 py-3 capitalize">{balance === 0 ? "Paid" : balance < Number(item.total_amount) ? "Partial" : item.status}</td></tr>; })}{invoices.length === 0 && <tr><td colSpan={5} className="p-5 text-center text-muted-foreground">No invoices available.</td></tr>}</tbody></table></div></section>}
 
           {tab === "attendance" && <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-            <div><h3 className="font-semibold">Daily attendance register</h3><p className="mt-1 text-sm text-muted-foreground">Select an active academic session, class and date to mark attendance.</p></div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">Academic session<select className={fieldClass} value={sessionId} onChange={(event) => setSessionId(event.target.value)}>{sessions.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_active ? " (Active)" : ""}</option>)}</select></label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">Class<select className={fieldClass} value={classId} onChange={(event) => { setClassId(event.target.value); setSectionId(""); }}>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">Section<select className={fieldClass} value={sectionId} onChange={(event) => setSectionId(event.target.value)}><option value="">All sections</option>{classSections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">Attendance date<input className={fieldClass} type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h3 className="font-semibold">Daily attendance register</h3><p className="mt-1 text-sm text-muted-foreground">Choose a session, class and date, then mark each student's status.</p></div>
+              <span className="rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium">{enrollmentRows.length} students</span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted-foreground">{enrollmentRows.length} enrolled student(s) in selected class</p><div className="flex flex-wrap gap-2"><button type="button" className={secondaryButtonClass} onClick={() => setAllAttendance("present")}>Mark all present</button><button type="button" className={secondaryButtonClass} onClick={() => setAllAttendance("absent")}>Mark all absent</button></div></div>
-            {enrollmentRows.length === 0 ? <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">No active enrollments found for this session and class.</p> : <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-3">Student</th><th className="px-3 py-3">Roll</th><th className="px-3 py-3">Attendance status</th></tr></thead><tbody className="divide-y">{enrollmentRows.map((enrollment) => { const student = studentMap.get(enrollment.student_id); return <tr key={enrollment.id}><td className="px-3 py-3"><p className="font-medium">{student ? [student.first_name, student.last_name].filter(Boolean).join(" ") : "Student record"}</p><p className="text-xs text-muted-foreground">{student?.student_code ?? "—"}</p></td><td className="px-3 py-3 tabular-nums">{enrollment.roll_number ?? "—"}</td><td className="px-3 py-3"><select aria-label={`Attendance for ${student?.first_name ?? "student"}`} className="rounded-md border bg-background px-2 py-1.5" value={attendance[enrollment.student_id] ?? "present"} onChange={(event) => setAttendance((current) => ({ ...current, [enrollment.student_id]: event.target.value as AttendanceStatus }))}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>; })}</tbody></table></div>}
-            <div className="flex justify-end"><button type="button" className={buttonClass} disabled={saving || !sessionId || enrollmentRows.length === 0} onClick={() => void runSave(() => saveAttendance({ schoolId, sessionId, date, records: enrollmentRows.map((item) => ({ studentId: item.student_id, status: attendance[item.student_id] ?? "present" })) }), "Attendance saved successfully.")}><CalendarCheck className="size-4" />{saving ? "Saving..." : "Save attendance"}</button></div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">Academic session<select className={fieldClass} value={sessionId} onChange={(event) => setSessionId(event.target.value)} disabled={!sessions.length}><option value="">Select session</option>{sessions.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_active ? " · Active" : ""}</option>)}</select></label>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">Class<select className={fieldClass} value={classId} onChange={(event) => { setClassId(event.target.value); setSectionId(""); }} disabled={!classes.length}><option value="">Select class</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">Section<select className={fieldClass} value={sectionId} onChange={(event) => setSectionId(event.target.value)}><option value="">All sections</option>{classSections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">Attendance date<input className={fieldClass} type="date" value={date} max={today()} onChange={(event) => setDate(event.target.value)} /></label>
+            </div>
+
+            <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+              {([
+                ["Present", attendanceCounts.present, "text-emerald-700"],
+                ["Absent", attendanceCounts.absent, "text-destructive"],
+                ["Late", attendanceCounts.late, "text-amber-700"],
+                ["On leave", attendanceCounts.leave, "text-sky-700"],
+              ] as [string, number, string][]).map(([label, value, color]) => <div key={label} className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${color}`}>{value}</p></div>)}
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div><p className="text-sm font-medium">{attendanceCounts.unmarked} not marked</p><p className="text-xs text-muted-foreground">Bulk actions apply to the currently visible student list.</p></div>
+              <div className="flex flex-wrap gap-2">
+                {(["present","absent","late","leave"] as AttendanceStatus[]).map((status) => <button key={status} type="button" className={secondaryButtonClass} onClick={() => setAllAttendance(status)} disabled={attendanceLoading || visibleEnrollmentRows.length === 0}>All {statusLabels[status].toLowerCase()}</button>)}
+              </div>
+            </div>
+
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input className={`${fieldClass} pl-9`} value={studentSearch} onChange={(event) => setStudentSearch(event.target.value)} placeholder="Search by student name, ID or roll..." aria-label="Search students" />
+            </label>
+
+            {attendanceLoading ? <div className="rounded-md border bg-muted/20 p-8 text-center text-sm text-muted-foreground">Loading attendance for selected date...</div> : enrollmentRows.length === 0 ? <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">{!sessionId || !classId ? "Select an academic session and class to view students." : "No active enrollments found for this session and class."}</p> : visibleEnrollmentRows.length === 0 ? <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">No students match your search.</p> : <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-3">Student</th><th className="px-3 py-3">Roll</th><th className="px-3 py-3">Attendance status</th></tr></thead><tbody className="divide-y">{visibleEnrollmentRows.map((enrollment) => { const student = studentMap.get(enrollment.student_id); return <tr key={enrollment.id} className="hover:bg-muted/30"><td className="px-3 py-3"><p className="font-medium">{student ? [student.first_name, student.last_name].filter(Boolean).join(" ") : "Student record"}</p><p className="text-xs text-muted-foreground">{student?.student_code ?? "—"}</p></td><td className="px-3 py-3 tabular-nums">{enrollment.roll_number ?? "—"}</td><td className="px-3 py-3"><select aria-label={`Attendance for ${student?.first_name ?? "student"}`} className={`${fieldClass} min-w-36 max-w-48`} value={attendance[enrollment.student_id] ?? ""} disabled={attendanceLoading || saving} onChange={(event) => setAttendance((current) => ({ ...current, [enrollment.student_id]: event.target.value as AttendanceStatus }))}><option value="">Not marked</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>; })}</tbody></table></div>}
+
+            <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground">Review all statuses before saving. Unmarked students will not be submitted.</p>
+              <button type="button" className={buttonClass} disabled={saving || attendanceLoading || !sessionId || !classId || enrollmentRows.length === 0 || attendanceCounts.unmarked > 0} onClick={() => void runSave(() => saveAttendance({ schoolId, sessionId, date, records: enrollmentRows.map((item) => ({ studentId: item.student_id, status: attendance[item.student_id] as AttendanceStatus })) }), "Attendance saved successfully.")}><CalendarCheck className="size-4" />{saving ? "Saving..." : "Save attendance"}</button>
+            </div>
           </section>}
 
           {tab === "fees" && <div className="grid gap-4 xl:grid-cols-2">
