@@ -100,10 +100,11 @@ const resources: Record<string, Record<string, Resource>> = {
 
 
 const INTERNAL_FIELD_PATTERN = /(^id$|_id$|^school_id$|^created_at$|^updated_at$|^deleted_at$)/i;
+const ACTOR_ATTRIBUTION_FIELDS = new Set(["created_by", "uploaded_by", "requested_by", "approved_by", "reviewed_by", "assigned_by", "collected_by", "actor_id", "decided_by", "reported_by", "issued_by", "returned_by", "published_by"]);
 const UUID_VALUE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isInternalField(key: string) {
-  return INTERNAL_FIELD_PATTERN.test(key);
+  return INTERNAL_FIELD_PATTERN.test(key) || ACTOR_ATTRIBUTION_FIELDS.has(key);
 }
 
 function isUuidValue(value: unknown): boolean {
@@ -303,7 +304,7 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
       try {
         payload = JSON.parse(json) as Record<string, unknown>;
         if (!payload || Array.isArray(payload) || typeof payload !== "object") throw new Error("Enter a JSON object.");
-        delete payload.id; delete payload.school_id; delete payload.created_at; delete payload.updated_at; delete payload.created_by;
+        for (const key of Object.keys(payload)) if (isInternalField(key)) delete payload[key];
       } catch (parseError) {
         setError(parseError instanceof Error ? parseError.message : "Invalid JSON.");
         return;
