@@ -34,19 +34,36 @@ function SchoolDirectory() {
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    async function fetchSchools() {
-      try {
-        const { data, error: queryError } = await supabase.from("school_directory").select("id,school_name,slug,logo_url,address,phone,description").eq("is_published", true).order("created_at", { ascending: false });
-        if (queryError) throw queryError;
-        setSchools(data ?? []);
-        setError(null);
-      } catch (fetchError) {
-        setError(fetchError instanceof Error ? fetchError.message : "Something went wrong while loading schools.");
-      } finally {
-        setLoading(false);
+    let active = true;
+    const controller = new AbortController();
+    const retryDelayMs = retryCount === 0 ? 0 : Math.min(1000 * 2 ** (retryCount - 1), 8000);
+    const timeoutId = window.setTimeout(() => {
+      async function fetchSchools() {
+        try {
+          const { data, error: queryError } = await supabase.from("school_directory")
+            .select("id,school_name,slug,logo_url,address,phone,description")
+            .eq("is_published", true)
+            .order("created_at", { ascending: false })
+            .abortSignal(controller.signal);
+          if (queryError) throw queryError;
+          if (!active) return;
+          setSchools(data ?? []);
+          setError(null);
+        } catch (fetchError) {
+          if (!active || controller.signal.aborted) return;
+          setError(fetchError instanceof Error ? fetchError.message : "Something went wrong while loading schools.");
+        } finally {
+          if (active) setLoading(false);
+        }
       }
-    }
-    void fetchSchools();
+      void fetchSchools();
+    }, retryDelayMs);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [retryCount]);
 
   const filteredSchools = useMemo(() => {
@@ -56,9 +73,10 @@ function SchoolDirectory() {
   }, [schools, searchQuery]);
 
   function retryLoading() {
+    if (loading || retryCount >= 3) return;
     setLoading(true);
     setError(null);
-    setRetryCount((count) => count + 1);
+    setRetryCount((count) => Math.min(count + 1, 3));
   }
 
   const featuredSchool = filteredSchools[0];
@@ -114,7 +132,7 @@ function SchoolDirectory() {
         {loading ? (
           <div className="mt-8 space-y-4"><div className="h-56 animate-pulse rounded-2xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /></div>
         ) : error ? (
-          <div role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-950/20"><p className="font-semibold text-red-800 dark:text-red-300">We couldn’t load the school directory.</p><p className="mt-2 text-sm text-red-700/80 dark:text-red-300/80">{error}</p><button type="button" onClick={retryLoading} className="mt-5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">Try again</button></div>
+          <div role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-950/20"><p className="font-semibold text-red-800 dark:text-red-300">We couldn’t load the school directory.</p><p className="mt-2 text-sm text-red-700/80 dark:text-red-300/80">{error}</p><button type="button" disabled={loading || retryCount >= 3} onClick={retryLoading} className="mt-5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{retryCount >= 3 ? "Retry limit reached" : "Try again"}</button></div>
         ) : schools.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed bg-card px-6 py-16 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><SchoolIcon className="size-7" /></span><h3 className="mt-5 text-lg font-semibold">Our school community is growing</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">There are no public school profiles yet. Check back soon to discover schools joining EduNex.</p><Link to="/signup" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Bring your school to EduNex <ArrowUpRight className="size-4" /></Link></div>
         ) : filteredSchools.length === 0 ? (
