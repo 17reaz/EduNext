@@ -4,7 +4,7 @@
 -- #211: linked alumni records always use the authoritative student name.
 alter table alumni.records
   add constraint alumni_records_full_name_nonblank
-  check (char_length(btrim(full_name)) between 2 and 150) not valid;
+  check (char_length(btrim(full_name)) between 2 and 240) not valid;
 
 create or replace function alumni.sync_record_student_name()
 returns trigger
@@ -27,7 +27,7 @@ begin
   else
     new.full_name := btrim(coalesce(new.full_name, ''));
     if char_length(new.full_name) not between 2 and 150 then
-      raise exception 'Alumni name must contain 2–150 characters' using errcode = '22023';
+      raise exception 'Alumni name must contain 2–240 characters' using errcode = '22023';
     end if;
   end if;
   return new;
