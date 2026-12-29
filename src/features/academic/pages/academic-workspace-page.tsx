@@ -167,6 +167,7 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
         const overlaps=(leftStart:string,leftEnd:string,rightStart:string,rightEnd:string)=>leftStart<rightEnd&&rightStart<leftEnd;
         if(sameDay.some(row=>row.class_id===payload.class_id&&(!row.section_id||!payload.section_id||row.section_id===payload.section_id)&&overlaps(payload.starts_at,payload.ends_at,row.starts_at,row.ends_at)))throw new Error("This class or section already has a routine during the selected time.");
         if(payload.staff_id&&sameDay.some(row=>row.staff_id===payload.staff_id&&overlaps(payload.starts_at,payload.ends_at,row.starts_at,row.ends_at)))throw new Error("This teacher already has a routine during the selected time.");
+        if(payload.room?.trim()&&sameDay.some(row=>row.room?.trim().toLowerCase()===payload.room.trim().toLowerCase()&&overlaps(payload.starts_at,payload.ends_at,row.starts_at,row.ends_at)))throw new Error("This room is already booked during the selected time.");
       }
       const query=editingId?table(config.table).update(payload).eq("school_id",schoolId).eq("id",editingId):table(config.table).insert(payload);
       const {error:saveError}=await query;
