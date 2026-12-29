@@ -104,6 +104,20 @@ drop trigger if exists transport_settings_touch_updated_at on transport.transpor
 create trigger transport_settings_touch_updated_at before update on transport.transport_settings
 for each row execute function transport.touch_updated_at();
 
+create or replace function transport.set_settings_actor()
+returns trigger language plpgsql set search_path = ''
+as $function$
+begin
+  new.updated_by := auth.uid();
+  if tg_op = 'UPDATE' then new.updated_at := now(); end if;
+  return new;
+end;
+$function$;
+revoke all on function transport.set_settings_actor() from public, anon, authenticated;
+drop trigger if exists transport_settings_set_actor on transport.transport_settings;
+create trigger transport_settings_set_actor before insert or update on transport.transport_settings
+for each row execute function transport.set_settings_actor();
+
 -- Keep relationships within the same school even when a client submits forged foreign IDs.
 create or replace function transport.validate_school_relationships()
 returns trigger language plpgsql security definer set search_path = ''
