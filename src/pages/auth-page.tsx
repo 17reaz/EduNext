@@ -31,6 +31,16 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
         if (!normalizedFullName || normalizedFullName.length > 120) {
           throw new Error("Full name must contain 1 to 120 characters.");
         }
+        if (
+          password.length < 12 ||
+          password.length > 72 ||
+          !/[a-z]/.test(password) ||
+          !/[A-Z]/.test(password) ||
+          !/[0-9]/.test(password) ||
+          !/[!@#$%^&*()_+\-=\[\]{};':"\\|<>?,./`~]/.test(password)
+        ) {
+          throw new Error("Password must be 12–72 characters and include lowercase, uppercase, a number, and a symbol.");
+        }
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -82,7 +92,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
             Password
-            <input required minLength={6} type="password" autoComplete={isSignup ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="At least 6 characters" />
+            <input required minLength={12} maxLength={72} type="password" autoComplete={isSignup ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="12+ chars with upper, lower, number & symbol" />
           </label>
 
           {error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
