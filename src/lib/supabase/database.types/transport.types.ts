@@ -110,7 +110,10 @@ export type TransportSchema = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_transport_students: {
+        Args: { p_school_id: string }
+        Returns: { id: string; student_code: string; first_name: string; last_name: string | null }[]
+      }
     }
     Enums: {
       [_ in never]: never
