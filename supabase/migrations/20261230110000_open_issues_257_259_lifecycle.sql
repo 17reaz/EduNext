@@ -46,6 +46,23 @@ using (
   and private.can_delete_unlinked_admission_paper_upload(name, owner_id)
 );
 
+create or replace function private.school_local_date(p_school_id uuid)
+returns date
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select (now() at time zone coalesce(nullif(ss.timezone, ''), 'Asia/Dhaka'))::date
+  from core.school_settings ss
+  where ss.school_id = p_school_id
+  union all
+  select (now() at time zone 'Asia/Dhaka')::date
+  where not exists (select 1 from core.school_settings ss where ss.school_id = p_school_id)
+  limit 1;
+$function$;
+revoke all on function private.school_local_date(uuid) from public, anon, authenticated;
+
 -- #259: expire old cards before issuing/reactivating a replacement, and also
 -- run a daily database cleanup so status is not dependent on a new issue request.
 create or replace function people.expire_student_cards_before_issue()
@@ -70,9 +87,9 @@ begin
       and id is distinct from new.id
       and status = 'active'
       and expires_at is not null
-      and expires_at < current_date;
+      and expires_at < private.school_local_date(school_id);
 
-    if new.expires_at is not null and new.expires_at < current_date then
+    if new.expires_at is not null and new.expires_at < private.school_local_date(new.school_id) then
       new.status := 'expired';
     end if;
   end if;
