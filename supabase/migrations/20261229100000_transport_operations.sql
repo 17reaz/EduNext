@@ -162,7 +162,7 @@ declare
   v_action text;
 begin
   for v_table, v_page in select * from (values
-    ('route_stops','routes_stops'),
+    ('route_stops','transport_requests'),
     ('passenger_assignments','student_assignments'),
     ('fuel_logs','fuel'),
     ('maintenance_records','maintenance')
@@ -196,7 +196,7 @@ using (private.has_school_permission(school_id,'transport.settings.update'))
 with check (private.has_school_permission(school_id,'transport.settings.update'));
 
 with pages(page_key,page_title) as (values
-  ('routes_stops','Routes & stops'),
+  ('transport_requests','Routes & stops'),
   ('student_assignments','Student passenger assignments'),
   ('fuel','Fuel logs'),
   ('maintenance','Vehicle maintenance'),
@@ -213,7 +213,7 @@ on conflict(permission_key) do update set description=excluded.description;
 insert into identity.role_permissions(role_id,permission_id)
 select r.id,p.id from identity.roles r
 join identity.permissions p on p.permission_key like any(array[
-  'transport.routes_stops.%','transport.student_assignments.%','transport.fuel.%',
+  'transport.transport_requests.%','transport.student_assignments.%','transport.fuel.%',
   'transport.maintenance.%','transport.reports.%','transport.settings.%'
 ])
 where r.name='Admin'
