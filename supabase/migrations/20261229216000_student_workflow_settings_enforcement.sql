@@ -461,3 +461,114 @@ update people.student_module_settings set settings = settings - 'require_enrollm
 revoke all on function public.save_school_student(uuid,uuid,jsonb,jsonb) from public, anon;
 grant execute on function public.save_school_student(uuid,uuid,jsonb,jsonb) to authenticated;
 revoke all on function private.guard_student_workflow_state() from public, anon, authenticated;
+
+
+-- Enforce required guardian links at transaction commit so the atomic student+guardian RPC can succeed.
+create or replace function private.enforce_required_student_guardian()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+declare
+  v_school_id uuid;
+  v_student_id uuid;
+  v_required boolean;
+begin
+  if tg_table_name = 'students' then
+    if tg_op = 'DELETE' then v_school_id := old.school_id; v_student_id := old.id;
+    else v_school_id := new.school_id; v_student_id := new.id; end if;
+  else
+    if tg_op = 'DELETE' then v_school_id := old.school_id; v_student_id := old.student_id;
+    else v_school_id := new.school_id; v_student_id := new.student_id; end if;
+  end if;
+
+  if not exists (select 1 from people.students where school_id = v_school_id and id = v_student_id) then
+    return null;
+  end if;
+  select coalesce((settings->>'require_guardian')::boolean, false) into v_required
+  from people.student_module_settings where school_id = v_school_id;
+  if v_required and not exists (
+    select 1 from people.student_guardians
+    where school_id = v_school_id and student_id = v_student_id
+  ) then
+    raise exception 'At least one guardian is required by this school student setting' using errcode = '23514';
+  end if;
+  return null;
+end
+$function$;
+
+drop trigger if exists students_require_guardian_deferred on people.students;
+create constraint trigger students_require_guardian_deferred
+after insert or update on people.students
+deferrable initially deferred
+for each row execute function private.enforce_required_student_guardian();
+
+drop trigger if exists student_guardians_require_guardian_deferred on people.student_guardians;
+create constraint trigger student_guardians_require_guardian_deferred
+after insert or update or delete on people.student_guardians
+deferrable initially deferred
+for each row execute function private.enforce_required_student_guardian();
+
+create or replace function private.validate_student_module_settings()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if coalesce((new.settings->>'require_guardian')::boolean, false) and exists (
+    select 1 from people.students s
+    where s.school_id = new.school_id
+      and not exists (
+        select 1 from people.student_guardians sg
+        where sg.school_id = s.school_id and sg.student_id = s.id
+      )
+  ) then
+    raise exception 'Cannot require guardians until every existing student has at least one guardian' using errcode = '23514';
+  end if;
+  if new.settings ? 'default_diary_visibility'
+    and new.settings->>'default_diary_visibility' not in ('staff','student','parent') then
+    raise exception 'Default diary visibility must be staff, student or parent' using errcode = '22023';
+  end if;
+  return new;
+end
+$function$;
+
+drop trigger if exists student_module_settings_validate on people.student_module_settings;
+create trigger student_module_settings_validate
+before insert or update of settings on people.student_module_settings
+for each row execute function private.validate_student_module_settings();
+
+create or replace function private.apply_student_code_prefix()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+declare
+  v_prefix text;
+begin
+  select upper(regexp_replace(btrim(coalesce(settings->>'student_code_prefix','STU')), '[^A-Z0-9-]', '', 'g'))
+  into v_prefix
+  from people.student_module_settings where school_id = new.school_id;
+  v_prefix := regexp_replace(coalesce(v_prefix, 'STU'), '-+$', '');
+  if v_prefix = '' then v_prefix := 'STU'; end if;
+  if nullif(btrim(coalesce(new.student_code,'')), '') is null then
+    new.student_code := to_char(current_date,'YYYYMM') || '-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
+  end if;
+  if left(upper(new.student_code), char_length(v_prefix) + 1) <> v_prefix || '-' then
+    new.student_code := v_prefix || '-' || upper(btrim(new.student_code));
+  end if;
+  if char_length(new.student_code) > 50 then
+    raise exception 'Student ID exceeds the 50-character limit after applying the school prefix' using errcode = '22023';
+  end if;
+  return new;
+end
+$function$;
+
+drop trigger if exists students_apply_school_code_prefix on people.students;
+create trigger students_apply_school_code_prefix
+before insert on people.students
+for each row execute function private.apply_student_code_prefix();
+
+revoke all on function private.enforce_required_student_guardian() from public, anon, authenticated;
+revoke all on function private.validate_student_module_settings() from public, anon, authenticated;
+revoke all on function private.apply_student_code_prefix() from public, anon, authenticated;
