@@ -12,6 +12,7 @@ type DocumentRow = {
   updated_at: string; folder_id: string | null; file_name: string | null; mime_type: string | null;
   file_size: number | null; version_no: number; archived_at: string | null; retention_until: string | null;
 };
+type EventRow = { id: string; event_type: string; details: Json; created_at: string; actor_id: string | null };
 type VersionRow = { id: string; document_id: string; version_no: number; storage_path: string; file_name: string; mime_type: string | null; file_size: number; change_note: string | null; created_at: string };
 type ResourceSettings = {
   max_file_size_mb: number; allowed_mime_types: string[]; default_visibility: string;
@@ -38,6 +39,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
   const [documents,setDocuments] = useState<DocumentRow[]>([]);
   const [folders,setFolders] = useState<FolderRow[]>([]);
   const [versions,setVersions] = useState<VersionRow[]>([]);
+  const [events,setEvents] = useState<EventRow[]>([]);
   const [settings,setSettings] = useState<ResourceSettings>(DEFAULT_SETTINGS);
   const [settingsDraft,setSettingsDraft] = useState<ResourceSettings>(DEFAULT_SETTINGS);
   const [selectedFolder,setSelectedFolder] = useState<string>("all");
@@ -69,18 +71,20 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
         setSettings(saved); setSettingsDraft(saved);
       }
     } else {
-      const [folderResult,documentResult,settingsResult] = await Promise.all([
+      const [folderResult,documentResult,settingsResult,eventResult] = await Promise.all([
         supabase.schema("resources").from("folders").select("id,name,parent_id,created_at").eq("school_id",schoolId).is("archived_at",null).order("name"),
         supabase.schema("resources").from("documents").select("*").eq("school_id",schoolId).order("updated_at",{ascending:false}).limit(500),
         supabase.schema("operations").from("module_workspace_settings").select("settings").eq("school_id",schoolId).eq("module_key","resources").eq("page_key","settings").maybeSingle(),
+        supabase.schema("resources").from("document_events").select("id,event_type,details,created_at,actor_id").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(12),
       ]);
-      const failure = folderResult.error ?? documentResult.error ?? settingsResult.error;
+      const failure = folderResult.error ?? documentResult.error ?? settingsResult.error ?? eventResult.error;
       if (failure) setError(failure.message);
       else {
         const saved = { ...DEFAULT_SETTINGS, ...((settingsResult.data?.settings ?? {}) as Partial<ResourceSettings>) };
         setSettings(saved); setSettingsDraft(saved); setVisibility(saved.default_visibility);
         setCategory(saved.default_category);
         setFolders((folderResult.data ?? []) as FolderRow[]); setDocuments((documentResult.data ?? []) as DocumentRow[]);
+        setEvents((eventResult.data ?? []) as EventRow[]);
       }
     }
     setLoading(false);
@@ -114,6 +118,22 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     });
     if (createError) setError(createError.message);
     else { setNotice("Folder created."); await load(); }
+  }
+
+  async function renameFolder(folder: FolderRow) {
+    if (!canUpdate) return;
+    const name = window.prompt("Rename folder",folder.name);
+    if (!name?.trim() || name.trim() === folder.name) return;
+    const { error: renameError } = await supabase.schema("resources").from("folders").update({name:name.trim(),updated_at:new Date().toISOString()}).eq("school_id",schoolId).eq("id",folder.id);
+    if (renameError) setError(renameError.message);
+    else { await logEvent("folder_renamed",undefined,folder.id,{name:name.trim()}); setNotice("Folder renamed."); await load(); }
+  }
+
+  async function deleteFolder(folder: FolderRow) {
+    if (!canDelete || !window.confirm("Delete this empty folder?")) return;
+    const { error: deleteError } = await supabase.schema("resources").from("folders").delete().eq("school_id",schoolId).eq("id",folder.id);
+    if (deleteError) setError(deleteError.message);
+    else { setNotice("Folder deleted."); if(selectedFolder===folder.id)setSelectedFolder("all"); await load(); }
   }
 
   async function uploadDocument(event: FormEvent<HTMLFormElement>) {
@@ -242,7 +262,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
     <section className="grid gap-3 sm:grid-cols-3"><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Active documents</p><p className="mt-1 text-2xl font-semibold">{documents.filter((doc) => !doc.archived_at).length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Folders</p><p className="mt-1 text-2xl font-semibold">{folders.length}</p></article><article className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Stored file size</p><p className="mt-1 text-2xl font-semibold">{formatSize(documents.reduce((sum,doc) => sum + (doc.file_size ?? 0),0))}</p></article></section>
     <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="rounded-lg border bg-card p-3"><h3 className="px-2 pb-2 text-sm font-semibold">Folders</h3><button type="button" onClick={() => setSelectedFolder("all")} className={"flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm " + (selectedFolder === "all" ? "bg-muted font-medium" : "hover:bg-muted")}><Folder className="size-4" />All documents</button><button type="button" onClick={() => setSelectedFolder("root")} className={"flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm " + (selectedFolder === "root" ? "bg-muted font-medium" : "hover:bg-muted")}><Folder className="size-4" />Unfiled</button>{folders.map((folder) => <button key={folder.id} type="button" onClick={() => setSelectedFolder(folder.id)} className={"flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm " + (selectedFolder === folder.id ? "bg-muted font-medium" : "hover:bg-muted")}><Folder className="size-4" />{folder.name}</button>)}</aside>
+      <aside className="rounded-lg border bg-card p-3"><h3 className="px-2 pb-2 text-sm font-semibold">Folders</h3><button type="button" onClick={() => setSelectedFolder("all")} className={"flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm " + (selectedFolder === "all" ? "bg-muted font-medium" : "hover:bg-muted")}><Folder className="size-4" />All documents</button><button type="button" onClick={() => setSelectedFolder("root")} className={"flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm " + (selectedFolder === "root" ? "bg-muted font-medium" : "hover:bg-muted")}><Folder className="size-4" />Unfiled</button>{folders.map((folder) => <div key={folder.id} className={"flex items-center gap-1 rounded-md px-1 " + (selectedFolder === folder.id ? "bg-muted" : "hover:bg-muted")}><button type="button" onClick={() => setSelectedFolder(folder.id)} className="flex min-w-0 flex-1 items-center gap-2 px-1 py-2 text-left text-sm"><Folder className="size-4 shrink-0" /><span className="truncate">{folder.name}</span></button>{canUpdate && <button type="button" onClick={() => void renameFolder(folder)} className="rounded p-1 text-xs text-muted-foreground hover:text-foreground" aria-label="Rename folder">✎</button>}{canDelete && <button type="button" onClick={() => void deleteFolder(folder)} className="rounded p-1 text-xs text-muted-foreground hover:text-destructive" aria-label="Delete folder">×</button>}</div>)}</aside>
       <div className="min-w-0 space-y-4">
         <form onSubmit={(event) => void uploadDocument(event)} className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
           <div className="md:col-span-2"><h3 className="text-sm font-semibold">{versionTarget ? "Upload new version" : "Upload document"}</h3><p className="mt-1 text-xs text-muted-foreground">Private school storage · maximum {settings.max_file_size_mb} MB per file.</p></div>
@@ -255,6 +275,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
         </form>
         <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-[200px] flex-1"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search documents..." className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm" /></div><button type="button" onClick={() => setShowArchived((value) => !value)} className="inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm"><Archive className="size-4" />{showArchived ? "Show active" : "Archived"}</button></div>
         <section className="overflow-hidden rounded-lg border bg-card"><div className="divide-y">{loading ? <p className="p-8 text-center text-sm text-muted-foreground">Loading documents...</p> : visibleDocuments.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No documents found in this view.</p> : visibleDocuments.map((doc) => <article key={doc.id} className="flex flex-wrap items-start justify-between gap-3 p-4"><div className="flex min-w-0 flex-1 items-start gap-3"><FileText className="mt-1 size-5 shrink-0 text-muted-foreground" /><div className="min-w-0"><h4 className="truncate text-sm font-semibold">{doc.title}</h4><p className="mt-1 text-xs text-muted-foreground">{doc.file_name ?? "Metadata only"} · {formatSize(doc.file_size)} · v{doc.version_no} · {doc.category ?? "Uncategorized"}</p>{doc.description && <p className="mt-1 text-xs text-muted-foreground">{doc.description}</p>}<p className="mt-1 text-[11px] text-muted-foreground">Updated {new Date(doc.updated_at).toLocaleString()} · {doc.visibility}</p></div></div><div className="flex flex-wrap gap-1">{doc.storage_path && <button type="button" onClick={() => void downloadDocument(doc)} className="rounded-md border p-2" aria-label="Download"><Download className="size-4" /></button>}<button type="button" onClick={() => void loadHistory(doc)} className="rounded-md border p-2" aria-label="Version history"><History className="size-4" /></button>{!doc.archived_at && canCreate && canUpdate && <button type="button" onClick={() => {setVersionTarget(doc);setTitle(doc.title);setDescription(doc.description ?? "");setSelectedFile(null);}} className="rounded-md border px-2 py-1.5 text-xs">New version</button>}{canUpdate && <button type="button" onClick={() => void archiveDocument(doc,Boolean(doc.archived_at))} className="rounded-md border p-2" aria-label={doc.archived_at ? "Restore" : "Archive"}><Archive className="size-4" /></button>}{canDelete && <button type="button" onClick={() => void deleteDocument(doc)} className="rounded-md border p-2 text-destructive" aria-label="Delete"><Trash2 className="size-4" /></button>}</div></article>)}</div></section>
+        <section className="rounded-lg border bg-card p-4"><h3 className="mb-3 text-sm font-semibold">Recent activity</h3>{events.length ? <div className="divide-y">{events.map((event) => <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><span className="font-medium">{readable(event.event_type)}</span><span className="text-muted-foreground">{String((event.details as Record<string,unknown>)?.file_name ?? (event.details as Record<string,unknown>)?.name ?? "Resource record")} · {new Date(event.created_at).toLocaleString()}</span></div>)}</div> : <p className="text-xs text-muted-foreground">No activity recorded yet.</p>}</section>
       </div>
     </div>
     {historyTarget && <div className="rounded-lg border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Version history · {historyTarget.title}</h3><button type="button" onClick={() => setHistoryTarget(null)} className="rounded-md border p-1.5"><X className="size-4" /></button></div><div className="space-y-2">{[{id:"current",version_no:historyTarget.version_no,file_name:historyTarget.file_name ?? historyTarget.title,storage_path:historyTarget.storage_path,created_at:historyTarget.updated_at,change_note:"Current version"},...versions].map((version) => <div key={version.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3"><span className="text-sm">v{version.version_no} · {version.file_name} <span className="text-xs text-muted-foreground">· {version.change_note ?? ""}</span></span><button type="button" onClick={() => void downloadDocument(historyTarget,version.storage_path)} className="rounded-md border p-2"><Download className="size-4" /></button></div>)}</div></div>}
