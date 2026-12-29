@@ -196,7 +196,7 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
   const routeName = (id:string) => routes.find(r=>r.id===id)?.name ?? "Route";
   const stopName = (id:string|null) => stops.find(s=>s.id===id)?.stop_name ?? "—";
   const exportCsv = (rows:Row[],filename:string) => {
-    const values=rows.map(({id,school_id,created_at,updated_at,...rest})=>{ const safe={...rest}; if(typeof safe.vehicle_id==="string")safe.vehicle=vehicleName(safe.vehicle_id); if(typeof safe.route_id==="string")safe.route=routeName(safe.route_id); if(typeof safe.stop_id==="string")safe.stop=stopName(safe.stop_id); if(typeof safe.student_id==="string")safe.student=studentName(safe.student_id); delete safe.vehicle_id;delete safe.route_id;delete safe.stop_id;delete safe.student_id;return safe; });
+    const values=rows.map((row)=>{ const safe=Object.fromEntries(Object.entries(row).filter(([key])=>!["id","school_id","created_at","updated_at"].includes(key))); if(typeof safe.vehicle_id==="string")safe.vehicle=vehicleName(safe.vehicle_id); if(typeof safe.route_id==="string")safe.route=routeName(safe.route_id); if(typeof safe.stop_id==="string")safe.stop=stopName(safe.stop_id); if(typeof safe.student_id==="string")safe.student=studentName(safe.student_id); delete safe.vehicle_id;delete safe.route_id;delete safe.stop_id;delete safe.student_id;return safe; });
     const keys=[...new Set(values.flatMap(row=>Object.keys(row)))];
     const csv=[keys.join(","),...values.map(row=>keys.map(key=>JSON.stringify(row[key]??"")).join(","))].join("\n");
     const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
