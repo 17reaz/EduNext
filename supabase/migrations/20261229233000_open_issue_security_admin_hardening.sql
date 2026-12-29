@@ -114,8 +114,11 @@ begin
  return new;
 end $$;
 drop trigger if exists admin_service_request_completion_guard on admin_service.requests;
-create trigger admin_service_request_completion_guard
-before insert or update of status on admin_service.requests
+create trigger admin_service_request_completion_insert_guard
+before insert on admin_service.requests
+for each row execute function admin_service.guard_request_completion();
+create trigger admin_service_request_completion_update_guard
+before update of status on admin_service.requests
 for each row execute function admin_service.guard_request_completion();
 
 -- #273: no collections against cancelled/rejected requests.
@@ -138,8 +141,11 @@ begin
  return new;
 end $$;
 drop trigger if exists admin_service_collection_amount_guard on admin_service.collections;
-create trigger admin_service_collection_amount_guard
-before insert or update of request_id,amount,status on admin_service.collections
+create trigger admin_service_collection_amount_insert_guard
+before insert on admin_service.collections
+for each row execute function admin_service.guard_collection_amount();
+create trigger admin_service_collection_amount_update_guard
+before update of request_id,amount,status on admin_service.collections
 for each row execute function admin_service.guard_collection_amount();
 
 -- #277: receipt numbers are always allocated by the database, never caller supplied.
