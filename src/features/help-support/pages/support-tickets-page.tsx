@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { supabase } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FormSurface } from "@/components/ui/form-surface";
 import { createTicket, getTicket, listMessages, listTickets, sendReply, setTicketStatus, type Ticket, type TicketMessage, type TicketStatus } from "../api/support-api";
@@ -13,11 +14,21 @@ const message = (cause: unknown) => (cause instanceof Error ? cause.message : "S
 
 function Conversation({ schoolId, ticket, canManage, onChange }: { schoolId: string; ticket: Ticket; canManage: boolean; onChange: () => Promise<void> }) {
   const [messages, setMessages] = useState<TicketMessage[]>();
+  const [currentUserId, setCurrentUserId] = useState("");
+  const [replyAsRequester, setReplyAsRequester] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) setCurrentUserId(data.user?.id ?? "");
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -76,7 +87,7 @@ function Conversation({ schoolId, ticket, canManage, onChange }: { schoolId: str
     setError("");
     void (async () => {
       try {
-        await sendReply(schoolId, ticket.id, parsed.data);
+        await sendReply(schoolId, ticket.id, parsed.data, replyAsRequester);
         setReply("");
         await refreshConversationTail();
         await onChange();
@@ -112,6 +123,12 @@ function Conversation({ schoolId, ticket, canManage, onChange }: { schoolId: str
         <Button variant="outline" disabled={busy} onClick={() => void run(() => setTicketStatus(schoolId, ticket.id, ticket.status === "closed" ? "open" : "closed"))}>
           {ticket.status === "closed" ? "Reopen ticket" : "Close ticket"}
         </Button>
+      )}
+      {canManage && currentUserId && currentUserId === ticket.requester_id && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input type="checkbox" checked={replyAsRequester} onChange={(event) => setReplyAsRequester(event.target.checked)} />
+          Reply as requester (reopen ticket instead of waiting for requester)
+        </label>
       )}
       {ticket.status !== "closed" && (
         <form onSubmit={submit} className="space-y-2">
