@@ -230,7 +230,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
   }
 
   if (access.loading) return <p className="p-8 text-sm text-muted-foreground">Checking resource permissions...</p>;
-  if (!canView) return <section className="rounded-lg border bg-card p-8 text-center"><h2 className="font-semibold">Access restricted</h2><p className="mt-1 text-sm text-muted-foreground">Your school role does not grant access to Resources.</p></section>;
+  if (!(pageSlug === "settings" ? can("resources.settings.view") : canView)) return <section className="rounded-lg border bg-card p-8 text-center"><h2 className="font-semibold">Access restricted</h2><p className="mt-1 text-sm text-muted-foreground">Your school role does not grant access to Resources.</p></section>;
 
   if (pageSlug === "settings") return <div className="mx-auto max-w-3xl space-y-5">
     <header><p className="text-xs text-muted-foreground">Resources / Settings</p><h2 className="text-2xl font-semibold">Resource library settings</h2><p className="mt-1 text-sm text-muted-foreground">Configure file limits, allowed types, visibility and retention defaults for this school.</p></header>
