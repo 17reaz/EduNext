@@ -40,13 +40,23 @@ export default function SchoolOnboardingPage() {
     setError("");
 
     try {
+      const normalizedEmail = email.trim().toLowerCase();
+      const normalizedPhone = phone.trim();
+      const normalizedAddress = address.trim();
+      if (normalizedEmail && (normalizedEmail.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail))) {
+        throw new Error("Enter a valid school email address (maximum 254 characters).");
+      }
+      if (normalizedPhone && (normalizedPhone.length > 32 || !/^\\+?[0-9][0-9 .()/-]*$/.test(normalizedPhone) || normalizedPhone.replace(/\\D/g, "").length < 7 || normalizedPhone.replace(/\\D/g, "").length > 15)) {
+        throw new Error("Enter a valid phone number containing 7 to 15 digits.");
+      }
+      if (normalizedAddress.length > 500) throw new Error("School address must not exceed 500 characters.");
       const { data, error: rpcError } = await supabase.rpc("create_school_for_current_user", {
         p_school_name: schoolName.trim(),
         p_slug: slug.trim(),
         p_admin_full_name: adminName.trim(),
-        p_email: email.trim() || undefined,
-        p_phone: phone.trim() || undefined,
-        p_address: address.trim() || undefined,
+        p_email: normalizedEmail || undefined,
+        p_phone: normalizedPhone || undefined,
+        p_address: normalizedAddress || undefined,
       });
 
       if (rpcError) throw rpcError;
@@ -87,15 +97,15 @@ export default function SchoolOnboardingPage() {
             </label>
             <label className="block space-y-1.5 text-sm font-medium">
               School email
-              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="office@school.edu" />
+              <input type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="office@school.edu" />
             </label>
             <label className="block space-y-1.5 text-sm font-medium">
               Phone number
-              <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="+880..." />
+              <input type="tel" maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="+880..." />
             </label>
             <label className="block space-y-1.5 text-sm font-medium">
               School address
-              <textarea rows={3} value={address} onChange={(event) => setAddress(event.target.value)} className="w-full resize-y rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="Full school address" />
+              <textarea rows={3} maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} className="w-full resize-y rounded-md border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="Full school address" />
             </label>
           </div>
 
