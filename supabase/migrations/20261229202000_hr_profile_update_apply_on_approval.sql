@@ -103,7 +103,7 @@ create or replace function public.review_hr_request(
   p_request_id uuid,
   p_request_type text,
   p_status text,
-  p_review_note text default null
+  p_review_note text
 ) returns void
 language plpgsql
 security definer
