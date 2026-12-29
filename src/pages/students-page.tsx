@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useState, useRef, type ChangeEvent, type FormEvent } from "react";
 import { FormSurface } from "@/components/ui/form-surface";
 import { ArrowLeft, Search, Plus, GraduationCap, UserRound, Phone, Mail, MapPin, Pencil, X, Upload, FileText, Users, BookOpen, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -20,6 +20,7 @@ const emptyDraft: StudentDraft = {
 const emptyGuardian: StudentGuardian = { full_name: "", phone: "", email: "", occupation: "", relationship: "Father", is_primary: true };
 const fieldClass = "w-full rounded-md border bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 const labelClass = "mb-1.5 block text-xs font-medium text-muted-foreground";
+const STUDENT_PAGE_SIZE = 50;
 
 export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = false }: { schoolId?: string; embedded?: boolean }) {
   const navigate = useNavigate();
@@ -38,6 +39,9 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   const [photoUrl, setPhotoUrl] = useState("");
   const [documentUrls, setDocumentUrls] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -54,10 +58,17 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   const loadStudents = useCallback(async () => {
     if (!schoolId || !canView) return;
     const requestId = ++directoryRequest.current;
-    const requestedSchoolId = schoolId;
-    const rows = await listSchoolStudents(requestedSchoolId);
-    if (requestId === directoryRequest.current) setStudents(rows);
-  }, [schoolId, canView]);
+    setDirectoryLoading(true);
+    try {
+      const rows = await listSchoolStudents(schoolId, search, STUDENT_PAGE_SIZE, page * STUDENT_PAGE_SIZE);
+      if (requestId === directoryRequest.current) {
+        setStudents(rows);
+        setHasMore(rows.length === STUDENT_PAGE_SIZE);
+      }
+    } finally {
+      if (requestId === directoryRequest.current) setDirectoryLoading(false);
+    }
+  }, [schoolId, canView, search, page]);
 
   useEffect(() => {
     let active = true;
@@ -82,11 +93,17 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
   useEffect(() => {
     if (!schoolId || access.loading || access.error || !canView) return;
     let active = true;
-    void loadStudents().catch((err: unknown) => {
-      if (active) setError(err instanceof Error ? err.message : "Unable to load students.");
-    });
-    return () => { active = false; directoryRequest.current += 1; };
-  }, [schoolId, access.loading, access.error, canView, loadStudents]);
+    const timeoutId = window.setTimeout(() => {
+      void loadStudents().catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load students.");
+      });
+    }, search.trim() ? 250 : 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      directoryRequest.current += 1;
+    };
+  }, [schoolId, access.loading, access.error, canView, loadStudents, search]);
 
   useEffect(() => {
     if (!schoolId || !selectedId) return;
@@ -113,11 +130,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
     return () => { active = false; };
   }, [schoolId, selectedId]);
 
-  const visibleStudents = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return students;
-    return students.filter((s) => [s.student_code, s.first_name, s.last_name, s.guardian_name, s.phone, s.class_name].some((v) => v?.toLowerCase().includes(term)));
-  }, [students, search]);
+  const visibleStudents = students;
 
   function startCreate() {
     setSelectedId(""); setProfile(null); setDraft({ ...emptyDraft }); setGuardians([{ ...emptyGuardian }]);
@@ -271,7 +284,7 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         </form></FormSurface>}
 
         {!routeStudentId ?           <section className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">Student directory</h3><p className="text-xs text-muted-foreground">{students.length} registered students</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, ID, guardian..." className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" /></div></div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-semibold">Student directory</h3><p className="text-xs text-muted-foreground">{students.length} students on this page · Page {page + 1}</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder="Search name, ID, guardian..." className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" /></div></div>
             {!canView ? <p className="p-6 text-sm text-muted-foreground">You do not have permission to view student records.</p> : visibleStudents.length === 0 ? <div className="p-10 text-center"><GraduationCap className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 text-sm font-medium">No students found</p><p className="mt-1 text-xs text-muted-foreground">Add a student to get started.</p></div> :
               <>
                 <div className="hidden overflow-x-auto md:block">
@@ -318,6 +331,13 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
                   ))}
                 </div>
               </>}
+            {visibleStudents.length > 0 && <div className="flex items-center justify-between border-t p-4">
+              <span className="text-xs text-muted-foreground">Page {page + 1} · {students.length} records</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={page === 0 || directoryLoading} onClick={() => setPage((current) => Math.max(0, current - 1))} className="rounded-md border px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-50">Previous</button>
+                <button type="button" disabled={!hasMore || directoryLoading} onClick={() => setPage((current) => current + 1)} className="rounded-md border px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+              </div>
+            </div>}
           </section>
         : <div className="space-y-4">
             <Link to="/app/students" className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm transition hover:bg-muted"><ArrowLeft className="size-4" />Back to students</Link>
