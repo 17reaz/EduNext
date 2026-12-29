@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDownToLine, Bus, CheckCircle2, Fuel, Gauge, Pencil, Plus, RefreshCw, Search, Settings2, Trash2, Wrench, X } from "lucide-react";
+import { ArrowDownToLine, Bus, CheckCircle2, Fuel, Gauge, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { FormSurface } from "@/components/ui/form-surface";
 import { supabase } from "@/lib/supabase/client";
 
@@ -11,7 +11,7 @@ const db = () => (supabase as any).schema("transport");
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (value: unknown) => new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", maximumFractionDigits: 2 }).format(Number(value ?? 0));
 const dateLabel = (value?: string | null) => value ? new Date(value + "T00:00:00").toLocaleDateString() : "—";
-const blank = (fields: Field[]) => Object.fromEntries(fields.map(field => [field.key, field.type === "date" ? today() : ""]));
+const blank = (fields: Field[]) => Object.fromEntries(fields.map(field => [field.key, field.type === "date" && field.required ? today() : ""]));
 
 function FieldInput({ field, value, onChange }: { field: Field; value: unknown; onChange: (value: string) => void }) {
   const common = "h-10 w-full rounded-md border bg-background px-3 text-sm";
@@ -194,7 +194,7 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
   const routeName = (id:string) => routes.find(r=>r.id===id)?.name ?? "Route";
   const stopName = (id:string|null) => stops.find(s=>s.id===id)?.stop_name ?? "—";
   const exportCsv = (rows:Row[],filename:string) => {
-    const values=rows.map(({id,school_id,created_at,updated_at,...rest})=>rest);
+    const values=rows.map(({id,school_id,created_at,updated_at,...rest})=>{ const safe={...rest}; if(typeof safe.vehicle_id==="string")safe.vehicle=vehicleName(safe.vehicle_id); if(typeof safe.route_id==="string")safe.route=routeName(safe.route_id); if(typeof safe.stop_id==="string")safe.stop=stopName(safe.stop_id); if(typeof safe.student_id==="string")safe.student=studentName(safe.student_id); delete safe.vehicle_id;delete safe.route_id;delete safe.stop_id;delete safe.student_id;return safe; });
     const keys=[...new Set(values.flatMap(row=>Object.keys(row)))];
     const csv=[keys.join(","),...values.map(row=>keys.map(key=>JSON.stringify(row[key]??"")).join(","))].join("\n");
     const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
