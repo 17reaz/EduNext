@@ -229,6 +229,8 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     if (!can("resources.settings.update")) { setError("You do not have permission to update resource settings."); return; }
     if (settingsDraft.max_file_size_mb < 1 || settingsDraft.max_file_size_mb > 20) { setError("Maximum file size must be between 1 and 20 MB."); return; }
     if (!settingsDraft.allowed_mime_types.length) { setError("Allow at least one file type."); return; }
+    const unsupportedTypes = settingsDraft.allowed_mime_types.filter((mime) => !DEFAULT_MIME.includes(mime));
+    if (unsupportedTypes.length) { setError("Unsupported MIME types: " + unsupportedTypes.join(", ")); return; }
     setSaving(true); setError(""); setNotice("");
     const { error: saveError } = await supabase.schema("operations").from("module_workspace_settings").upsert({
       school_id: schoolId, module_key: "resources", page_key: "settings", settings: settingsDraft as unknown as Json,
@@ -247,7 +249,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
     <form onSubmit={(event) => void saveSettings(event)} className="space-y-4 rounded-lg border bg-card p-5">
       <label className="block space-y-1.5 text-sm">Maximum file size (MB)<input type="number" min="1" max="20" value={settingsDraft.max_file_size_mb} onChange={(event) => setSettingsDraft((current) => ({...current,max_file_size_mb:Number(event.target.value)}))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-      <label className="block space-y-1.5 text-sm">Allowed MIME types (one per line)<textarea rows={7} value={settingsDraft.allowed_mime_types.join("\n")} onChange={(event) => setSettingsDraft((current) => ({...current,allowed_mime_types:event.target.value.split("\n").map((value) => value.trim()).filter(Boolean)}))} className="w-full rounded-md border bg-background p-3 font-mono text-xs" /></label>
+      <label className="block space-y-1.5 text-sm">Allowed MIME types (one per line; supported types only)<textarea rows={7} value={settingsDraft.allowed_mime_types.join("\n")} onChange={(event) => setSettingsDraft((current) => ({...current,allowed_mime_types:event.target.value.split("\n").map((value) => value.trim()).filter(Boolean)}))} className="w-full rounded-md border bg-background p-3 font-mono text-xs" /></label>
       <label className="block space-y-1.5 text-sm">Default visibility<select value={settingsDraft.default_visibility} onChange={(event) => setSettingsDraft((current) => ({...current,default_visibility:event.target.value}))} className="h-10 w-full rounded-md border bg-background px-3"><option value="school">School members</option><option value="staff">Staff only</option><option value="restricted">Restricted</option></select></label>
       <label className="block space-y-1.5 text-sm">Default category<input value={settingsDraft.default_category} onChange={(event) => setSettingsDraft((current) => ({...current,default_category:event.target.value}))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
       <label className="block space-y-1.5 text-sm">Retention period (days, 0 = keep indefinitely)<input type="number" min="0" value={settingsDraft.retention_days} onChange={(event) => setSettingsDraft((current) => ({...current,retention_days:Number(event.target.value)}))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
