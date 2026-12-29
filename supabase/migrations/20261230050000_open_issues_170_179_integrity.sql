@@ -20,7 +20,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$
 DECLARE v_balance integer; v_log_id uuid; v_recipient text; v_message text;
 BEGIN
-  IF (auth.jwt()->>'role') <> 'service_role' THEN RAISE EXCEPTION 'service role required'; END IF;
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN RAISE EXCEPTION 'service role required'; END IF;
   v_recipient := btrim(coalesce(p_recipient,''));
   v_message := btrim(coalesce(p_message,''));
   IF length(v_recipient) NOT BETWEEN 1 AND 32 THEN RAISE EXCEPTION 'Recipient must contain 1 to 32 characters'; END IF;
@@ -109,7 +109,7 @@ CREATE OR REPLACE FUNCTION public.sms_mark_send_review(p_log_id uuid,p_provider_
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$
 BEGIN
-  IF (auth.jwt()->>'role') <> 'service_role' THEN RAISE EXCEPTION 'service role required'; END IF;
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN RAISE EXCEPTION 'service role required'; END IF;
   UPDATE public.sms_delivery_logs
     SET status='review', provider_response=left(coalesce(p_provider_response,'Gateway outcome uncertain'),500)
     WHERE id=p_log_id AND status='processing';
@@ -125,6 +125,7 @@ BEGIN
   IF auth.uid() IS NULL OR NOT public.is_edunext_platform_admin() THEN
     RAISE EXCEPTION 'Platform administrator access required';
   END IF;
+  IF p_delivered IS NULL THEN RAISE EXCEPTION 'A delivery outcome is required'; END IF;
   SELECT * INTO v_log FROM public.sms_delivery_logs WHERE id=p_log_id FOR UPDATE;
   IF NOT FOUND OR v_log.status<>'review' THEN RAISE EXCEPTION 'SMS log is no longer awaiting review'; END IF;
   UPDATE public.sms_delivery_logs
