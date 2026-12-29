@@ -105,10 +105,10 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
     const name = window.prompt("Folder name");
     if (!name?.trim()) return;
     const { data: userData } = await supabase.auth.getUser();
-    const { data: created,error: createError } = await supabase.schema("resources").from("folders").insert({
+    const { error: createError } = await supabase.schema("resources").from("folders").insert({
       school_id: schoolId, name: name.trim(), parent_id: selectedFolder === "all" || selectedFolder === "root" ? null : selectedFolder,
       created_by: userData.user?.id ?? null,
-    }).select("id").single();
+    });
     if (createError) setError(createError.message);
     else { setNotice("Folder created."); await load(); }
   }
@@ -162,13 +162,13 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
       if (updateError) { await supabase.storage.from("school-resources").remove([path]); setError(updateError.message); setSaving(false); return; }
       setNotice("New document version uploaded.");
     } else {
-      const { data: created,error: createError } = await supabase.schema("resources").from("documents").insert({
+      const { error: createError } = await supabase.schema("resources").from("documents").insert({
         school_id: schoolId, title: title.trim() || selectedFile.name, description: description.trim() || null,
         storage_path: path, category: category.trim() || settings.default_category,
         visibility, uploaded_by: userData.user.id, folder_id: folderId || null,
         file_name: selectedFile.name, mime_type: selectedFile.type, file_size: selectedFile.size,
         version_no: 1, retention_until: retentionUntil,
-      }).select("id").single();
+      });
       if (createError) { await supabase.storage.from("school-resources").remove([path]); setError(createError.message); setSaving(false); return; }
       setNotice("Document uploaded.");
     }
