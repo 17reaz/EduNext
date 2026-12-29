@@ -164,19 +164,24 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
       let id = selectedId || null;
       const previousPhotoPath = profile?.student.photo_path ?? null;
       const payload = { ...draft };
-      id = await saveSchoolStudent(schoolId, id, payload, guardians.filter((g) => g.full_name.trim()));
+      let newPhotoPath: string | null = null;
       if (photo) {
-        const newPhotoPath = await uploadPhoto(id, photo);
-        try {
-          await setSchoolStudentPhoto(schoolId, id, newPhotoPath);
-        } catch (photoError) {
-          await supabase.storage.from("student-files").remove([newPhotoPath]);
-          throw photoError;
+        if (!id) id = crypto.randomUUID();
+        newPhotoPath = await uploadPhoto(id, photo);
+        payload.photo_path = newPhotoPath;
+      }
+      try {
+        id = await saveSchoolStudent(schoolId, id, payload, guardians.filter((g) => g.full_name.trim()));
+      } catch (saveError) {
+        if (newPhotoPath) {
+          const { error: cleanupError } = await supabase.storage.from("student-files").remove([newPhotoPath]);
+          if (cleanupError) console.warn("Uncommitted student photo cleanup failed:", cleanupError.message);
         }
-        if (previousPhotoPath && previousPhotoPath !== newPhotoPath) {
-          const { error: cleanupError } = await supabase.storage.from("student-files").remove([previousPhotoPath]);
-          if (cleanupError) console.warn("Previous student photo cleanup failed:", cleanupError.message);
-        }
+        throw saveError;
+      }
+      if (newPhotoPath && previousPhotoPath && previousPhotoPath !== newPhotoPath) {
+        const { error: cleanupError } = await supabase.storage.from("student-files").remove([previousPhotoPath]);
+        if (cleanupError) console.warn("Previous student photo cleanup failed:", cleanupError.message);
       }
       for (const file of documents) {
         if (file.size > 10 * 1024 * 1024) throw new Error(file.name + " exceeds the 10 MB file limit.");
