@@ -51,15 +51,24 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
     if (!schoolId) return;
     setLoading(true); setError("");
     try {
+      const needsRoutes = ["transport-requests","passenger-assignments","student-assignments","reports"].includes(pageSlug);
+      const needsVehicles = pageSlug !== "settings";
+      const needsStops = ["transport-requests","student-assignments","reports"].includes(pageSlug);
+      const needsAssignments = ["passenger-assignments","student-assignments","reports"].includes(pageSlug);
+      const needsFuel = ["fuel","reports"].includes(pageSlug);
+      const needsMaintenance = ["maintenance","reports"].includes(pageSlug);
+      const needsSettings = pageSlug === "settings";
+      const needsStudents = pageSlug === "student-assignments";
+      const empty = {data:[],error:null};
       const [r,v,s,a,f,m,st,studentRows] = await Promise.all([
-        db().from("routes").select("*").eq("school_id",schoolId).order("name"),
-        db().from("vehicles").select("*").eq("school_id",schoolId).order("registration_no"),
-        db().from("route_stops").select("*").eq("school_id",schoolId).order("stop_order"),
-        db().from("passenger_assignments").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}),
-        db().from("fuel_logs").select("*").eq("school_id",schoolId).order("fuel_date",{ascending:false}).limit(500),
-        db().from("maintenance_records").select("*").eq("school_id",schoolId).order("service_date",{ascending:false}).limit(500),
-        db().from("transport_settings").select("settings").eq("school_id",schoolId).maybeSingle(),
-        db().rpc("get_transport_students",{p_school_id:schoolId}),
+        needsRoutes ? db().from("routes").select("*").eq("school_id",schoolId).order("name") : Promise.resolve(empty),
+        needsVehicles ? db().from("vehicles").select("*").eq("school_id",schoolId).order("registration_no") : Promise.resolve(empty),
+        needsStops ? db().from("route_stops").select("*").eq("school_id",schoolId).order("stop_order") : Promise.resolve(empty),
+        needsAssignments ? db().from("passenger_assignments").select("*").eq("school_id",schoolId).order("created_at",{ascending:false}) : Promise.resolve(empty),
+        needsFuel ? db().from("fuel_logs").select("*").eq("school_id",schoolId).order("fuel_date",{ascending:false}).limit(500) : Promise.resolve(empty),
+        needsMaintenance ? db().from("maintenance_records").select("*").eq("school_id",schoolId).order("service_date",{ascending:false}).limit(500) : Promise.resolve(empty),
+        needsSettings ? db().from("transport_settings").select("settings").eq("school_id",schoolId).maybeSingle() : Promise.resolve({data:null,error:null}),
+        needsStudents ? db().rpc("get_transport_students",{p_school_id:schoolId}) : Promise.resolve(empty),
       ]);
       for (const result of [r,v,s,a,f,m,st,studentRows]) if (result.error) throw result.error;
       setRoutes(r.data ?? []); setVehicles(v.data ?? []); setStops(s.data ?? []); setAssignments(a.data ?? []);
