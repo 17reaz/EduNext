@@ -14,7 +14,7 @@ const limitLabel = (value?: number) => !value ? "Unlimited" : value.toLocaleStri
 export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
   const [plans, setPlans] = useState<BillingPlan[]>([]);
   const [entitlements, setEntitlements] = useState<SchoolEntitlements | null>(null);
-  const [usage, setUsage] = useState<SchoolUsage>({ students: 0, staff: 0 });
+  const [usage, setUsage] = useState<SchoolUsage>({ students: 0, staff: 0, storage_mb: 0, storage_bytes: 0 });
   const [transactions, setTransactions] = useState<BillingTransaction[]>([]);
   const [transactionsPage, setTransactionsPage] = useState(0);
   const [transactionsHasMore, setTransactionsHasMore] = useState(false);
@@ -118,8 +118,8 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
             {[
               { label: "Students", used: usage.students, max: limits?.students },
               { label: "Staff", used: usage.staff, max: limits?.staff },
-              { label: "Storage", used: null as number | null, max: limits?.storage_mb, unit: "MB" },
-            ].map((item) => <div key={item.label} className="rounded-md border p-4"><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-2 text-lg font-semibold tabular-nums">{item.used === null ? "Usage tracking pending" : item.used.toLocaleString()}<span className="text-sm font-normal text-muted-foreground"> / {limitLabel(item.max)}{item.unit ? ` ${item.unit}` : ""}</span></p>{item.used !== null && item.max ? <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (item.used / item.max) * 100)}%` }} /></div> : null}</div>)}
+              { label: "Storage", used: usage.storage_mb, max: limits?.storage_mb, unit: "MB" },
+            ].map((item) => <div key={item.label} className="rounded-md border p-4"><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-2 text-lg font-semibold tabular-nums">{item.used === null ? "Usage unavailable" : item.label === "Storage" ? item.used.toLocaleString(undefined, { maximumFractionDigits: 2 }) : item.used.toLocaleString()}<span className="text-sm font-normal text-muted-foreground"> / {limitLabel(item.max)}{item.unit ? ` ${item.unit}` : ""}</span></p>{item.used !== null && item.max ? <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (item.used / item.max) * 100)}%` }} /></div> : null}</div>)}
           </div>
         </section>
         <section className="grid gap-4 xl:grid-cols-[1fr_1.2fr]">
