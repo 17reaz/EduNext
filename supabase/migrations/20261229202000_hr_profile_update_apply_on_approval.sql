@@ -112,6 +112,9 @@ as $function$
 declare
   v_actor uuid := auth.uid();
   v_updated integer;
+  v_leave record;
+  v_balance public.hr_leave_balances%rowtype;
+  v_year integer;
 begin
   if v_actor is null then raise exception 'Authentication is required.' using errcode = '28000'; end if;
   if p_status not in ('approved', 'rejected') then raise exception 'Review status must be approved or rejected.' using errcode = '22023'; end if;
@@ -121,6 +124,41 @@ begin
 
   case p_request_type
     when 'hr_leave_applications' then
+      select l.*, t.annual_quota into v_leave
+      from public.hr_leave_applications l
+      join public.hr_leave_types t on t.id = l.leave_type_id and t.school_id = l.school_id
+      where l.id = p_request_id and l.school_id = p_school_id and l.status = 'pending'
+      for update of l;
+      if not found then raise exception 'Leave request not found or already reviewed.' using errcode = 'P0002'; end if;
+      if p_status = 'approved' then
+        if extract(year from v_leave.start_date) <> extract(year from v_leave.end_date) then
+          raise exception 'A leave request cannot cross calendar years. Split it into separate requests.' using errcode = '22023';
+        end if;
+        v_year := extract(year from v_leave.start_date)::integer;
+        insert into public.hr_leave_balances(school_id, staff_id, leave_type_id, balance_year, allocated_days)
+        values (p_school_id, v_leave.staff_id, v_leave.leave_type_id, v_year, v_leave.annual_quota)
+        on conflict (school_id, staff_id, leave_type_id, balance_year) do nothing;
+        select * into v_balance
+        from public.hr_leave_balances
+        where school_id = p_school_id and staff_id = v_leave.staff_id
+          and leave_type_id = v_leave.leave_type_id and balance_year = v_year
+        for update;
+        if v_balance.used_days + v_leave.days > v_balance.allocated_days + v_balance.carried_forward_days then
+          raise exception 'Insufficient leave balance. Available: % days.',
+            (v_balance.allocated_days + v_balance.carried_forward_days - v_balance.used_days)
+            using errcode = '23514';
+        end if;
+        update public.hr_leave_balances
+        set used_days = used_days + v_leave.days, updated_at = now()
+        where id = v_balance.id;
+        insert into public.hr_leave_transactions(
+          school_id, staff_id, leave_type_id, leave_application_id, balance_year,
+          transaction_type, days, note
+        ) values (
+          p_school_id, v_leave.staff_id, v_leave.leave_type_id, p_request_id, v_year,
+          'usage', v_leave.days, 'Approved leave application'
+        );
+      end if;
       update public.hr_leave_applications
       set status = p_status, reviewed_by = v_actor, reviewed_at = now(),
           review_note = nullif(btrim(p_review_note), '')
