@@ -164,7 +164,10 @@ alter table transport.passenger_assignments enable row level security;
 alter table transport.fuel_logs enable row level security;
 alter table transport.maintenance_records enable row level security;
 alter table transport.transport_settings enable row level security;
+revoke all on schema transport from anon;
 grant usage on schema transport to authenticated;
+revoke all on table transport.route_stops, transport.passenger_assignments, transport.fuel_logs,
+  transport.maintenance_records, transport.transport_settings from anon, authenticated;
 grant select, insert, update, delete on transport.route_stops, transport.passenger_assignments,
   transport.fuel_logs, transport.maintenance_records to authenticated;
 grant select, insert, update on transport.transport_settings to authenticated;
