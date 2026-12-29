@@ -31,7 +31,7 @@ Replace the generic Transport prototype pages with a dedicated school-scoped tra
 - [ ] Typecheck, lint, production build, focused tests and browser acceptance pass.
 
 ## Database changes
-Forward-only migration: `20261229100000_transport_operations.sql`.
+Forward-only migration: `20261229120000_transport_operations.sql`.
 Existing routes/vehicles are not dropped or rewritten. New operational tables use `school_id`, authenticated grants, RLS, page-specific permissions and same-school relationship validation triggers.
 
 ## Verification
