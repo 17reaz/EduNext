@@ -101,7 +101,15 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
    let table="hr_employee_profiles";let payload:Record<string,any>={school_id:schoolId};
    if(pageSlug==="employees"){
     const staffId=form.staff_id;if(!staffId)throw new Error("Select an employee.");
-    payload={...payload,staff_id:staffId,email:form.email||null,department:form.department||null,employment_type:form.employment_type||"permanent",employment_status:form.employment_status||"active",date_of_birth:form.date_of_birth||null,gender:form.gender||null,emergency_contact_name:form.emergency_contact_name||null,emergency_contact_phone:form.emergency_contact_phone||null,confirmation_date:form.confirmation_date||null,contract_end_date:form.contract_end_date||null,national_id:form.national_id||null,present_address:form.present_address||null,permanent_address:form.permanent_address||null,bank_name:form.bank_name||null,bank_account_name:form.bank_account_name||null,bank_account_number:form.bank_account_number||null};
+    const email=String(form.email??"").trim();
+    const nationalId=String(form.national_id??"").trim();
+    const bankAccount=String(form.bank_account_number??"").trim();
+    const emergencyPhone=String(form.emergency_contact_phone??"").trim();
+    if(email&&(email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)))throw new Error("Enter a valid employee email address.");
+    if(nationalId&&!/^[A-Za-z0-9/-]{5,32}$/.test(nationalId))throw new Error("National ID must be 5–32 letters, digits, slash or hyphen characters.");
+    if(bankAccount&&!/^[A-Za-z0-9-]{4,34}$/.test(bankAccount))throw new Error("Bank account number must be 4–34 letters, digits or hyphens.");
+    if(emergencyPhone&&!/^[+0-9() .-]{7,20}$/.test(emergencyPhone))throw new Error("Emergency contact phone must be 7–20 valid phone characters.");
+    payload={...payload,staff_id:staffId,email:email||null,department:form.department?.trim()||null,employment_type:form.employment_type||"permanent",employment_status:form.employment_status||"active",date_of_birth:form.date_of_birth||null,gender:form.gender||null,emergency_contact_name:form.emergency_contact_name?.trim()||null,emergency_contact_phone:emergencyPhone||null,confirmation_date:form.confirmation_date||null,contract_end_date:form.contract_end_date||null,national_id:nationalId||null,present_address:form.present_address||null,permanent_address:form.permanent_address||null,bank_name:form.bank_name||null,bank_account_name:form.bank_account_name||null,bank_account_number:bankAccount||null};
    }else if(pageSlug==="employee-documents"){
     if(!form.staff_id||!form.title?.trim()||!form.document_type||!uploadFile)throw new Error("Select an employee, document type, title and file.");
     if(!["application/pdf","image/jpeg","image/png"].includes(uploadFile.type)||uploadFile.size>10*1024*1024)throw new Error("Upload a PDF, JPG or PNG file up to 10 MB.");
@@ -120,7 +128,10 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
     payload={...payload,staff_id:form.staff_id,leave_type_id:form.leave_type_id,start_date:start,end_date:end,days,reason:form.reason.trim()};
    }else if(pageSlug==="payroll"){
     if(form.mode==="period"){
-     table="hr_payroll_periods";payload={...payload,period_name:form.period_name,period_start:form.period_start,period_end:form.period_end,payment_date:form.payment_date||null,status:"draft"};
+     const periodName=String(form.period_name??"").trim();
+     if(!periodName||periodName.length>120)throw new Error("Payroll period name must contain 1–120 characters.");
+     if(!form.period_start||!form.period_end||form.period_end<form.period_start)throw new Error("Enter a valid payroll period date range.");
+     table="hr_payroll_periods";payload={...payload,period_name:periodName,period_start:form.period_start,period_end:form.period_end,payment_date:form.payment_date||null,status:"draft"};
     }else{
      const basic=Number(form.basic_salary||0),allowances=Number(form.allowances||0),bonus=Number(form.bonus||0),deductions=Number(form.deductions||0);
      if(![basic,allowances,bonus,deductions].every(Number.isFinite)||[basic,allowances,bonus,deductions].some(value=>value<0)){
@@ -133,7 +144,9 @@ export default function HRPage({schoolId,pageSlug}:{schoolId:string;pageSlug:str
      table="hr_payroll_entries";payload={...payload,payroll_period_id:form.payroll_period_id,staff_id:form.staff_id,basic_salary:basic,allowances,deductions,bonus,net_salary:basic+allowances+bonus-deductions};
     }
    }else if(pageSlug==="schedule-override"){
-    table="hr_schedule_overrides";payload={...payload,staff_id:form.staff_id,override_date:form.override_date,starts_at:form.starts_at||null,ends_at:form.ends_at||null,reason:form.reason,status:"pending"};
+    if(!form.staff_id||!form.override_date||!form.reason?.trim())throw new Error("Select an employee, date and a non-empty reason for the schedule override.");
+    if(form.starts_at&&form.ends_at&&form.ends_at<=form.starts_at)throw new Error("Override end time must be after its start time.");
+    table="hr_schedule_overrides";payload={...payload,staff_id:form.staff_id,override_date:form.override_date,starts_at:form.starts_at||null,ends_at:form.ends_at||null,reason:form.reason.trim(),status:"pending"};
    }else if(pageSlug==="work-schedules"){
     table="hr_work_schedules";
     const starts=form.starts_at,ends=form.ends_at;
