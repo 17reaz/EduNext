@@ -43,7 +43,7 @@ function SchoolDirectory() {
     const timeoutId = window.setTimeout(() => {
       async function fetchSchools() {
         try {
-          const query = searchQuery.trim().replace(/[%,()]/g, " ").replace(/\s+/g, " ").slice(0, 100);
+          const query = searchQuery.trim().replace(/[%,()_]/g, " ").replace(/\s+/g, " ").slice(0, 100);
           let request = supabase.from("school_directory")
             .select("id,school_name,slug,logo_url,address,phone,description", { count: "exact" })
             .eq("is_published", true);
@@ -141,9 +141,9 @@ function SchoolDirectory() {
           <div className="mt-8 space-y-4"><div className="h-56 animate-pulse rounded-2xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /><div className="h-28 animate-pulse rounded-xl bg-muted" /></div>
         ) : error ? (
           <div role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-950/20"><p className="font-semibold text-red-800 dark:text-red-300">We couldn’t load the school directory.</p><p className="mt-2 text-sm text-red-700/80 dark:text-red-300/80">{error}</p><button type="button" disabled={loading || retryCount >= 3} onClick={retryLoading} className="mt-5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{retryCount >= 3 ? "Retry limit reached" : "Try again"}</button></div>
-        ) : schools.length === 0 ? (
+        ) : directoryTotal === 0 && !searchQuery.trim() ? (
           <div className="mt-8 rounded-2xl border border-dashed bg-card px-6 py-16 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><SchoolIcon className="size-7" /></span><h3 className="mt-5 text-lg font-semibold">Our school community is growing</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">There are no public school profiles yet. Check back soon to discover schools joining EduNex.</p><Link to="/signup" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Bring your school to EduNex <ArrowUpRight className="size-4" /></Link></div>
-        ) : filteredSchools.length === 0 ? (
+        ) : directoryTotal === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed bg-card px-6 py-14 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><Search className="size-6" /></span><h3 className="mt-5 text-lg font-semibold">No schools found</h3><p className="mt-2 text-sm text-muted-foreground">We couldn’t find a school matching “{searchQuery}”. Try another name or location.</p><button type="button" onClick={() => setSearchQuery("")} className="mt-4 text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400">Clear search</button></div>
         ) : (
           <div className="mt-8">
