@@ -58,6 +58,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
     require_collection_before_completion: false,
   });
   const [requestDraft, setRequestDraft] = useState(emptyRequest);
+  const [priorityTouched, setPriorityTouched] = useState(false);
   const [collectionDraft, setCollectionDraft] = useState({
     request_id: "", amount: "", payment_method: "cash", transaction_reference: "", notes: "",
   });
@@ -141,6 +142,9 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   }, [schoolId, canView, db]);
 
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+  useEffect(() => {
+    if (!priorityTouched) setRequestDraft((current) => ({ ...current, priority: settings.default_priority || "normal" }));
+  }, [settings.default_priority, priorityTouched]);
 
   const serviceById = useMemo(() => new Map(services.map((service) => [service.id, service])), [services]);
   const requestById = useMemo(() => new Map(
@@ -208,7 +212,8 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
       fee_amount: Number(service.default_fee) || 0,
       status: service.requires_approval ? "waiting" : "open",
     }), "Service request created.");
-    setRequestDraft(emptyRequest);
+    setRequestDraft({ ...emptyRequest, priority: settings.default_priority || "normal" });
+    setPriorityTouched(false);
   }
 
   async function assignToMe(request: ServiceRequest) {
@@ -385,7 +390,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
         <label className="space-y-1 text-sm"><span className="font-medium">Requester name *</span><input required value={requestDraft.requester_name} onChange={(event) => setRequestDraft((current) => ({ ...current, requester_name: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Contact</span><input value={requestDraft.requester_contact} onChange={(event) => setRequestDraft((current) => ({ ...current, requester_contact: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Requested for</span><select value={requestDraft.requested_for} onChange={(event) => setRequestDraft((current) => ({ ...current, requested_for: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["student","parent","staff",...(settings.allow_external_requesters ? ["visitor","other"] : [])].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
-        <label className="space-y-1 text-sm"><span className="font-medium">Priority</span><select value={requestDraft.priority} onChange={(event) => setRequestDraft((current) => ({ ...current, priority: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3">{["low","normal","high","urgent"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
+        <label className="space-y-1 text-sm"><span className="font-medium">Priority</span><select value={requestDraft.priority} onChange={(event) => { setPriorityTouched(true); setRequestDraft((current) => ({ ...current, priority: event.target.value })); }} className="h-10 w-full rounded-md border bg-background px-3">{["low","normal","high","urgent"].map((value) => <option key={value} value={value}>{readable(value)}</option>)}</select></label>
         <label className="space-y-1 text-sm"><span className="font-medium">Due date</span><input type="date" value={requestDraft.due_date} onChange={(event) => setRequestDraft((current) => ({ ...current, due_date: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3" /></label>
         <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Request details</span><textarea rows={2} value={requestDraft.description} onChange={(event) => setRequestDraft((current) => ({ ...current, description: event.target.value }))} className="w-full rounded-md border bg-background px-3 py-2" /></label>
         <div className="flex items-end"><button disabled={saving || services.every((service) => !service.is_active)} className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{saving ? "Saving..." : "Create request"}</button></div>
