@@ -49,7 +49,7 @@ async function createRow(name: AcademicTable, schoolId: string, values: Record<s
 export const createAcademicSession = (schoolId: string, values: Pick<AcademicSession, "name" | "start_date" | "end_date">) => createRow("academic_sessions", schoolId, { ...values, is_active: false });
 export const createAcademicClass = (schoolId: string, values: Pick<AcademicClass, "name" | "numeric_level">) => createRow("classes", schoolId, values);
 export const createAcademicSection = (schoolId: string, values: Pick<AcademicSection, "class_id" | "name">) => createRow("sections", schoolId, values);
-export const createAcademicSubject = (schoolId: string, values: Pick<AcademicSubject, "name" | "code">) => createRow("subjects", schoolId, values);
+export const createAcademicSubject = (schoolId: string, values: Pick<AcademicSubject, "name" | "code">) => createRow("subjects", schoolId, { name: values.name.trim(), code: values.code?.trim().toUpperCase() || null });
 export async function setActiveAcademicSession(schoolId: string, sessionId: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).schema("academics").rpc("activate_academic_session", {
