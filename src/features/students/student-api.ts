@@ -20,10 +20,10 @@ export interface StudentRecord {
   guardian_phone: string | null;
   class_name: string | null;
   section_name: string | null;
-  emergency_contact_name: string | null;
-  emergency_contact_phone: string | null;
-  previous_school: string | null;
-  notes: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  previous_school?: string | null;
+  notes?: string | null;
 }
 export interface StudentGuardian {
   full_name: string; phone?: string; email?: string; occupation?: string;
@@ -53,7 +53,7 @@ export async function listSchoolStudents(
     p_school_id: schoolId, p_search: search.trim(), p_limit: limit, p_offset: offset,
   });
   if (error) throw error;
-  return (data ?? []) as StudentRecord[];
+  return data;
 }
 export async function getSchoolStudentProfile(schoolId: string, studentId: string): Promise<StudentProfile> {
   const { data, error } = await supabase.rpc("get_school_student_profile", {
