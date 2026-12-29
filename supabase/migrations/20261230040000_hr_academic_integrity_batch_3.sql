@@ -185,14 +185,14 @@ for each row execute function private.prevent_overlapping_hr_payroll_periods();
 update academics.curriculum_plans cp
 set framework_id = canonical.id
 from (
-  select distinct on (school_id,lower(name)) school_id,lower(name),id
+  select distinct on (school_id,lower(name)) school_id,lower(name) as name_key,id
   from academics.curriculum_frameworks
   where version is null
   order by school_id,lower(name),created_at,id
 ) canonical
 join academics.curriculum_frameworks duplicate
   on duplicate.school_id=canonical.school_id
- and lower(duplicate.name)=canonical.lower
+ and lower(duplicate.name)=canonical.name_key
  and duplicate.version is null
 where cp.school_id=duplicate.school_id
   and cp.framework_id=duplicate.id
