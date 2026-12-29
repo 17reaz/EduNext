@@ -162,8 +162,10 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   }, [schoolId, canView, db, requestPage, collectionPage, eventPage, selectedRequest]);
 
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the activity pagination when the selected request changes.
   useEffect(() => { setEventPage(0); }, [selectedRequest]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronize the default priority after remote settings load.
     if (!priorityTouched) setRequestDraft((current) => ({ ...current, priority: settings.default_priority || "normal" }));
   }, [settings.default_priority, priorityTouched]);
 
