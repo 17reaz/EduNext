@@ -9,7 +9,7 @@ import OperationalWorkspacePage from "@/features/module-workspace/pages/operatio
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 
-type ResourceField = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; lookup?: "bookCopies" | "students" | "vehicles" | "items" | "bankAccounts" | "distributions" | "requests"; options?: string[] };
+type ResourceField = { key: string; label: string; type?: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; lookup?: "bookCopies" | "students" | "vehicles" | "routes" | "items" | "bankAccounts" | "distributions" | "requests"; options?: string[] };
 type Resource = { schema: string; table: string; label: string; fields?: ResourceField[]; immutable?: boolean };
 type RowData = Record<string, unknown> & { id: string };
 
@@ -82,7 +82,7 @@ const resources: Record<string, Record<string, Resource>> = {
   hr: { attendance: { schema: "operations", table: "attendance_records", label: "Attendance records" } },
   transport: {
     "transport-requests": { schema: "transport", table: "routes", label: "Routes & stops", fields: [{ key: "name", label: "Route name", required: true }, { key: "start_point", label: "Starting point" }, { key: "end_point", label: "Destination" }, { key: "monthly_fee", label: "Monthly fee", type: "number", required: true }, { key: "vehicle_id", label: "Assigned vehicle", type: "select", lookup: "vehicles" }, { key: "status", label: "Status", type: "select", options: ["active", "inactive", "suspended"] }] },
-    "passenger-assignments": { schema: "transport", table: "vehicles", label: "Fleet vehicles", fields: [{ key: "registration_no", label: "Registration number", required: true }, { key: "vehicle_type", label: "Vehicle type" }, { key: "capacity", label: "Passenger capacity", type: "number" }, { key: "status", label: "Status", type: "select", options: ["active", "maintenance", "inactive"] }] },
+    "passenger-assignments": { schema: "transport", table: "passenger_assignments", label: "Passenger assignments", fields: [{ key: "student_id", label: "Student", type: "select", lookup: "students", required: true }, { key: "route_id", label: "Route", type: "select", lookup: "routes", required: true }, { key: "vehicle_id", label: "Vehicle", type: "select", lookup: "vehicles", required: true }, { key: "pickup_point", label: "Pickup point" }, { key: "dropoff_point", label: "Drop-off point" }, { key: "status", label: "Assignment status", type: "select", options: ["active", "completed", "cancelled"], required: true }, { key: "notes", label: "Notes", type: "textarea" }] },
   },
   "material-distribution": {
     "approval-history": { schema: "inventory", table: "material_request_approval_history", label: "Request approval history", immutable: true },
@@ -229,6 +229,10 @@ function GenericModulePageView({ module, page, schoolId }: { module: ModuleConfi
         const { data: values, error } = await supabase.schema("transport").from("vehicles").select("id,registration_no,vehicle_type").eq("school_id", schoolId).eq("status", "active").limit(300);
         if (error) setError(error.message);
         next.vehicles = (values ?? []).map((v) => ({ value: v.id, label: v.registration_no + (v.vehicle_type ? " · " + v.vehicle_type : "") }));
+      } else if (key === "routes") {
+        const { data: values, error } = await supabase.schema("transport").from("routes").select("id,name,vehicle_id").eq("school_id", schoolId).eq("status", "active").limit(300);
+        if (error) setError(error.message);
+        next.routes = (values ?? []).map((v) => ({ value: v.id, label: v.name }));
       } else if (key === "items") {
         const { data: values, error } = await supabase.schema("inventory").from("items").select("id,sku,name,unit").eq("school_id", schoolId).eq("is_active", true).limit(1000);
         if (error) setError(error.message);
