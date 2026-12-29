@@ -11,6 +11,7 @@ type Inspection = { id: string; student_id: string; inspection_date: string; bag
 type ParentContact = { id: string; student_id: string; incident_id: string | null; contacted_at: string; contact_method: string; contact_person: string; outcome: string; notes: string | null; follow_up_date: string | null };
 type Draft = Record<string, string>;
 const today = () => new Date().toLocaleDateString("en-CA");
+const DISCIPLINE_PAGE_SIZE = 50;
 const emptyDraft: Draft = { student_id: "", incident_date: today(), category: "Disruptive behaviour", severity: "medium", location: "", witnesses: "", description: "", action_taken: "", status: "open", bag_status: "pass", uniform_status: "pass", id_card_status: "pass", grooming_status: "pass", findings: "", follow_up_date: "", inspection_date: today(), contact_method: "phone", contact_person: "", outcome: "contacted", notes: "", incident_id: "", contacted_at: new Date().toISOString().slice(0,16) };
 const statusStyle: Record<string,string> = { open: "bg-amber-500/10 text-amber-700 dark:text-amber-300", under_review: "bg-blue-500/10 text-blue-700 dark:text-blue-300", resolved: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300", closed: "bg-muted text-muted-foreground", follow_up: "bg-amber-500/10 text-amber-700 dark:text-amber-300", completed: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" };
 const inputClass = "mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
@@ -34,6 +35,13 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [contacts, setContacts] = useState<ParentContact[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [incidentTotal, setIncidentTotal] = useState(0);
+  const [inspectionTotal, setInspectionTotal] = useState(0);
+  const [contactTotal, setContactTotal] = useState(0);
+  const [unresolvedTotal, setUnresolvedTotal] = useState(0);
+  const [followUpsTotal, setFollowUpsTotal] = useState(0);
+  const [overdueFollowUpsTotal, setOverdueFollowUpsTotal] = useState(0);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -45,33 +53,62 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
   const load = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true); setError("");
-    const [studentResult, incidentResult, inspectionResult, contactResult] = await Promise.all([
+    const from = pageIndex * DISCIPLINE_PAGE_SIZE;
+    const asOf = today();
+    const [
+      activeStudentsResult, incidentResult, inspectionResult, contactResult,
+      unresolvedResult, pendingInspectionResult, pendingContactResult,
+      overdueInspectionResult, overdueContactResult,
+    ] = await Promise.all([
       schema("people").from("students").select("id,student_code,first_name,last_name").eq("school_id",schoolId).eq("status","active").order("first_name").limit(2000),
-      schema("discipline").from("incidents").select("id,student_id,incident_date,category,severity,description,action_taken,status,location,resolution_notes,created_at").eq("school_id",schoolId).order("incident_date",{ascending:false}).limit(500),
-      schema("discipline").from("student_inspections").select("*").eq("school_id",schoolId).order("inspection_date",{ascending:false}).limit(500),
-      schema("discipline").from("parent_contacts").select("*").eq("school_id",schoolId).order("contacted_at",{ascending:false}).limit(500),
+      schema("discipline").from("incidents").select("id,student_id,incident_date,category,severity,description,action_taken,status,location,witnesses,resolution_notes,created_at",{count:"exact"}).eq("school_id",schoolId).order("incident_date",{ascending:false}).order("id",{ascending:false}).range(from,from+DISCIPLINE_PAGE_SIZE-1),
+      schema("discipline").from("student_inspections").select("*",{count:"exact"}).eq("school_id",schoolId).order("inspection_date",{ascending:false}).order("id",{ascending:false}).range(from,from+DISCIPLINE_PAGE_SIZE-1),
+      schema("discipline").from("parent_contacts").select("*",{count:"exact"}).eq("school_id",schoolId).order("contacted_at",{ascending:false}).order("id",{ascending:false}).range(from,from+DISCIPLINE_PAGE_SIZE-1),
+      schema("discipline").from("incidents").select("id",{count:"exact",head:true}).eq("school_id",schoolId).in("status",["open","under_review"]),
+      schema("discipline").from("student_inspections").select("id",{count:"exact",head:true}).eq("school_id",schoolId).eq("status","follow_up"),
+      schema("discipline").from("parent_contacts").select("id",{count:"exact",head:true}).eq("school_id",schoolId).or("outcome.eq.follow_up_required,follow_up_date.not.is.null"),
+      schema("discipline").from("student_inspections").select("id",{count:"exact",head:true}).eq("school_id",schoolId).eq("status","follow_up").lt("follow_up_date",asOf),
+      schema("discipline").from("parent_contacts").select("id",{count:"exact",head:true}).eq("school_id",schoolId).or("outcome.eq.follow_up_required,follow_up_date.not.is.null").lt("follow_up_date",asOf),
     ]);
-    const failure = studentResult.error || incidentResult.error || inspectionResult.error || contactResult.error;
+    const failure = activeStudentsResult.error || incidentResult.error || inspectionResult.error || contactResult.error
+      || unresolvedResult.error || pendingInspectionResult.error || pendingContactResult.error
+      || overdueInspectionResult.error || overdueContactResult.error;
     if (failure) setError(failure.message);
     else {
-      setStudents((studentResult.data ?? []) as Student[]);
-      setIncidents((incidentResult.data ?? []) as Incident[]);
-      setInspections((inspectionResult.data ?? []) as Inspection[]);
-      setContacts((contactResult.data ?? []) as ParentContact[]);
+      const nextIncidents = (incidentResult.data ?? []) as Incident[];
+      const nextInspections = (inspectionResult.data ?? []) as Inspection[];
+      const nextContacts = (contactResult.data ?? []) as ParentContact[];
+      const referencedIds = Array.from(new Set([...nextIncidents, ...nextInspections, ...nextContacts].map((item) => item.student_id)));
+      const referencedResult = referencedIds.length
+        ? await schema("people").from("students").select("id,student_code,first_name,last_name").eq("school_id",schoolId).in("id",referencedIds)
+        : { data: [], error: null };
+      if (referencedResult.error) setError(referencedResult.error.message);
+      else {
+        const studentMap = new Map<string, Student>();
+        for (const student of [...(activeStudentsResult.data ?? []), ...(referencedResult.data ?? [])] as Student[]) studentMap.set(student.id, student);
+        setStudents(Array.from(studentMap.values()));
+        setIncidents(nextIncidents);
+        setInspections(nextInspections);
+        setContacts(nextContacts);
+        setIncidentTotal(incidentResult.count ?? 0);
+        setInspectionTotal(inspectionResult.count ?? 0);
+        setContactTotal(contactResult.count ?? 0);
+        setUnresolvedTotal(unresolvedResult.count ?? 0);
+        setFollowUpsTotal((pendingInspectionResult.count ?? 0) + (pendingContactResult.count ?? 0));
+        setOverdueFollowUpsTotal((overdueInspectionResult.count ?? 0) + (overdueContactResult.count ?? 0));
+      }
     }
     setLoading(false);
-  }, [schoolId]);
+  }, [schoolId, pageIndex]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load synchronizes the component with remote Supabase records.
   useEffect(() => { void load(); }, [load]);
 
   const studentNames = useMemo(() => new Map(students.map((student) => [student.id, `${student.first_name} ${student.last_name ?? ""} · ${student.student_code}`] )), [students]);
-  const unresolved = incidents.filter((item) => item.status === "open" || item.status === "under_review").length;
-  const pendingInspections = inspections.filter((item) => item.status === "follow_up");
-  const pendingContacts = contacts.filter((item) => item.outcome === "follow_up_required" || Boolean(item.follow_up_date));
-  const followUps = pendingInspections.length + pendingContacts.length;
-  const overdueFollowUps = pendingInspections.filter((item) => Boolean(item.follow_up_date) && item.follow_up_date! < today()).length
-    + pendingContacts.filter((item) => Boolean(item.follow_up_date) && item.follow_up_date! < today()).length;
+  const unresolved = unresolvedTotal;
+  const followUps = followUpsTotal;
+  const overdueFollowUps = overdueFollowUpsTotal;
+  const totalCount = page.slug === "incident-reports" ? incidentTotal : page.slug === "weekly-bag-uniform-check" ? inspectionTotal : contactTotal;
   const rows = page.slug === "incident-reports" ? incidents : page.slug === "weekly-bag-uniform-check" ? inspections : contacts;
   const filtered = rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()) || (studentNames.get(row.student_id) ?? "").toLowerCase().includes(search.toLowerCase()));
 
@@ -158,7 +195,14 @@ export default function DisciplinePage({ schoolId, module, page }: { schoolId: s
         if (isInspection) { const item=row as Inspection; return <article key={item.id} className="p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{studentNames.get(item.student_id)??"Student record"}</p><p className="mt-1 text-xs text-muted-foreground">{item.inspection_date} · Bag: {item.bag_status} · Uniform: {item.uniform_status} · ID: {item.id_card_status} · Grooming: {item.grooming_status}</p></div><Badge value={item.status}/></div>{item.findings&&<p className="mt-2 text-sm">{item.findings}</p>}{item.follow_up_date&&<p className="mt-1 text-xs text-muted-foreground">Follow-up: {item.follow_up_date}</p>}</article>; }
         const item=row as ParentContact; return <article key={item.id} className="p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{studentNames.get(item.student_id)??"Student record"} · {item.contact_person}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(item.contacted_at).toLocaleString()} · {item.contact_method.replaceAll("_"," ")}</p></div><Badge value={item.outcome}/></div>{item.notes&&<p className="mt-2 text-sm">{item.notes}</p>}{item.follow_up_date&&<p className="mt-1 text-xs text-muted-foreground">Follow-up: {item.follow_up_date}</p>}</article>;
       })}</div>}
-    </section>}
+    <div className="flex items-center justify-between border-t p-3">
+        <span className="text-xs text-muted-foreground">Page {pageIndex + 1} · {rows.length} shown · {totalCount} total</span>
+        <div className="flex gap-2">
+          <button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={pageIndex === 0 || loading} onClick={() => setPageIndex((current) => Math.max(0, current - 1))}>Previous</button>
+          <button type="button" className="rounded-md border px-3 py-1.5 text-xs disabled:opacity-50" disabled={(pageIndex + 1) * DISCIPLINE_PAGE_SIZE >= totalCount || loading} onClick={() => setPageIndex((current) => current + 1)}>Next</button>
+        </div>
+      </div>
+      </section>}
     <FormSurface open={open} onOpenChange={setOpen} size="wide">
       <form onSubmit={(event)=>void save(event)} className="space-y-4 p-5">
         <div><h2 className="text-lg font-semibold">{isIncidents?"Report a student incident":isInspection?"Record weekly inspection":"Log parent communication"}</h2><p className="mt-1 text-xs text-muted-foreground">The record will be saved under the selected school.</p></div>
