@@ -96,10 +96,10 @@ const moduleProgress: Record<string, {
     next: "Apply and verify the new transport migration in the target Supabase project, run TypeScript/lint/build and database RLS/capacity tests, complete real-school browser acceptance, and scope any live GPS tracking or route optimization integration separately.",
   },
   "material-distribution": {
-    progress: 78, status: "In progress", batch: 4,
+    progress: 85, status: "In progress", batch: 4,
     summary: "Material Distribution now supports tenant-scoped student requests, audited approve/reject decisions, partial fulfilment, stock-posted issue slips, good/damaged/lost returns, disposition decisions, live operational reports and school-specific settings.",
     delivered: ["School-scoped requests, distributions and returns with composite tenant foreign keys and RLS", "Database-enforced approval/rejection lifecycle with immutable decision history and reviewer metadata", "Partial fulfilment with approved-quantity enforcement and automatic stock-out ledger posting", "Good-condition returns post stock-in; damaged/lost returns create pending disposition cases without inflating available stock", "Disposition decisions for repair, write-off, confirmed loss and vendor return with immutable resolution audit", "Dedicated approval-history and disposition screens with permission-checked actions", "Printable material issue and return slips", "Live reports sourced from request, issue, return and disposition ledgers, with CSV export", "School-specific distribution settings persisted in the module workspace"],
-    next: "Run browser acceptance with two real school accounts to verify cross-tenant isolation, approval permissions, stock balances and print output; refine report filters and configurable issue approval enforcement.",
+    next: "Run browser acceptance with two real school accounts to verify cross-tenant isolation, approval permissions, stock balances and print output; add date-range report filters after acceptance feedback.",
   },
   alumni: {
     progress: 85, status: "In progress", batch: 5,
