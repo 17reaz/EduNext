@@ -46,14 +46,14 @@ export default function AcceptInvitationPage() {
     if (password !== confirmation) { setError("Passwords do not match."); return; }
     setBusy(true);
     try {
-      const { error: updateError } = await supabase.auth.updateUser({ password });
-      if (updateError) throw updateError;
       const { data: acceptedStatus, error: acceptError } = await supabase.rpc("accept_my_school_invitation");
       if (acceptError) throw acceptError;
       if (acceptedStatus !== "accepted") {
         setInvitationStatus(String(acceptedStatus ?? "not_found"));
         throw new Error("This invitation has expired or was revoked. Ask your school administrator to send a new invitation.");
       }
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) throw updateError;
       navigate("/app", { replace: true });
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to accept this invitation.");
