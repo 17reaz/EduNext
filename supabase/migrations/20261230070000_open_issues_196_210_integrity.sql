@@ -74,7 +74,7 @@ alter table communications.email_logs
 -- #202: payment dates are only valid after approval and cannot predate the payroll period.
 alter table public.hr_payroll_periods
   add constraint hr_payroll_payment_date_status_and_range
-  check (payment_date is null or (status in ('approved','locked','paid') and payment_date >= period_start)) not valid;
+  check (payment_date is null or (status in ('approved','paid') and payment_date >= period_start)) not valid;
 
 -- #204: reject future or implausibly old applicant birth dates for school admission.
 create or replace function admission.guard_applicant_birth_date()
