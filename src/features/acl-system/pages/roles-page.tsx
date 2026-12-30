@@ -1,9 +1,11 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Plus,Save,Trash2,ShieldCheck,RefreshCw,LockKeyhole} from "lucide-react";
 import {useSchoolPermissions} from "@/hooks/use-school-permissions";
+import {useConfirmDialog} from "@/components/ui/confirm-dialog-provider";
 import {listManagedSchoolRoles,listSchoolPermissionCatalog,saveSchoolRole,deleteSchoolRole,type ManagedSchoolRole,type SchoolPermission} from "@/features/staff/staff-api";
 
 export default function RolesPage({schoolId}:{schoolId:string}){
+ const confirmDialog=useConfirmDialog();
  const access=useSchoolPermissions(schoolId);
  const [roles,setRoles]=useState<ManagedSchoolRole[]>([]),[catalog,setCatalog]=useState<SchoolPermission[]>([]),[selected,setSelected]=useState(""),[name,setName]=useState(""),[description,setDescription]=useState(""),[keys,setKeys]=useState<string[]>([]),[creating,setCreating]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const canManage=access.can("roles.manage" as never);
@@ -16,7 +18,7 @@ export default function RolesPage({schoolId}:{schoolId:string}){
  function toggle(key:string){setKeys(v=>v.includes(key)?v.filter(x=>x!==key):[...v,key])}
  function newRole(){setCreating(true);setSelected("");setName("");setDescription("");setKeys([]);setError("");setNotice("")}
  async function save(){setSaving(true);setError("");try{await saveSchoolRole({schoolId,roleId:creating?null:selected,name,description,permissionKeys:keys});setNotice("Role configuration saved.");await load()}catch(e){setError(e instanceof Error?e.message:"Unable to save role")}finally{setSaving(false)}}
- async function remove(){if(!selected||!window.confirm("Delete this custom role? This cannot be undone."))return;setSaving(true);setError("");try{await deleteSchoolRole(schoolId,selected);setNotice("Role deleted.");setSelected("");await load()}catch(e){setError(e instanceof Error?e.message:"Unable to delete role")}finally{setSaving(false)}}
+ async function remove(){if(!selected||!(await confirmDialog({title:"Delete custom role?",message:"This role will be deleted and this action cannot be undone.",confirmLabel:"Delete role",destructive:true})))return;setSaving(true);setError("");try{await deleteSchoolRole(schoolId,selected);setNotice("Role deleted.");setSelected("");await load()}catch(e){setError(e instanceof Error?e.message:"Unable to delete role")}finally{setSaving(false)}}
  if(access.loading||loading)return <p className="p-8 text-sm text-muted-foreground">Loading access control...</p>;
  if(!canViewRoles)return <div className="rounded-lg border p-8 text-center"><ShieldCheck className="mx-auto size-8"/><h2 className="mt-3 font-semibold">Access restricted</h2><p className="mt-1 text-sm text-muted-foreground">You cannot view role configuration.</p></div>;
  const current=roles.find(r=>r.role_id===selected);
