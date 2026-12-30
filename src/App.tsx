@@ -7,11 +7,11 @@ import { supabase } from "@/lib/supabase/client";
 import { AuthProvider } from "@/contexts/auth-context";
 import ProtectedRoute from "@/components/auth/protected-route";
 import AuthPage from "@/pages/auth-page";
+import FaqPage from "@/pages/faq-page";
 import PasswordRecoveryPage from "@/pages/password-recovery-page";
 import DashboardPage from "@/pages/dashboard-page";
 import DevelopmentPage from "@/pages/development-page";
 import SchoolOnboardingPage from "@/pages/school-onboarding-page";
-import StaffPage from "@/pages/staff-page";
 import LandingPage from "@/pages/landing-page";
 import PlatformBillingPage from "@/features/billing/pages/platform-billing-page";
 import SmsRechargeAdminPage from "@/features/sms/pages/sms-recharge-admin-page";
@@ -191,11 +191,16 @@ function PortalComingSoon({ title, description }: { title: string; description: 
   </main>;
 }
 
+function NotFoundPage() {
+  return <main className="grid min-h-screen place-items-center bg-muted/30 px-4 py-12"><section className="w-full max-w-lg rounded-xl border bg-background p-8 text-center shadow-sm"><p className="text-sm font-semibold tracking-wide text-primary">EDUNEX</p><p className="mt-5 text-6xl font-bold tracking-tight text-primary">404</p><h1 className="mt-3 text-2xl font-semibold">Page not found</h1><p className="mt-2 text-sm text-muted-foreground">The page you are looking for does not exist or may have moved.</p><div className="mt-6 flex flex-wrap justify-center gap-2"><Link to="/" className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted">Go home</Link><Link to="/app" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">Open workspace</Link></div></section></main>;
+}
+
 function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/schools" element={<SchoolDirectory />} />
+      <Route path="/faq" element={<FaqPage />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="/forgot-password" element={<PasswordRecoveryPage mode="request" />} />
@@ -213,14 +218,14 @@ function AppRoutes() {
         <Route path="/development" element={<DevelopmentPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/app/onboarding" element={<SchoolOnboardingPage />} />
-        <Route path="/app/staff" element={<StaffPage />} />
+        <Route path="/app/staff" element={<Navigate to="/app?module=teaching-self-care&page=employee-directory" replace />} />
         <Route path="/app/students" element={<Navigate to="/app?module=students&page=records" replace />} />
         <Route path="/app/students/:studentId" element={<DashboardPage />} />
       </Route>
       <Route path="/onboarding" element={<Navigate to="/app/onboarding" replace />} />
       <Route path="/staff" element={<Navigate to="/app/staff" replace />} />
       <Route path="/students" element={<Navigate to="/app/students" replace />} />
-      <Route path="*" element={<Navigate to="/app" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
