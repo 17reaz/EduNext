@@ -37,6 +37,14 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!pendingPrompt) return;
+    promptInputRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") settlePrompt(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingPrompt, settlePrompt]);
+
+  useEffect(() => {
     if (!pending) return;
     cancelRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
