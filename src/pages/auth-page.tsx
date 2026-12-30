@@ -5,6 +5,15 @@ import { useAuth } from "@/contexts/auth-context";
 
 const AUTH_REDIRECT = `${window.location.origin}/auth/callback`;
 
+function hasControlCharacters(value: string) {
+  return Array.from(value).some((character) => character.charCodeAt(0) <= 0x1f);
+}
+
+function hasPasswordSymbol(value: string) {
+  const symbols = "!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~";
+  return Array.from(value).some((character) => symbols.includes(character));
+}
+
 export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
   const { user } = useAuth();
@@ -15,7 +24,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const destination = (() => {
     if (typeof requestedDestination !== "string" || !requestedDestination.startsWith("/") ||
       requestedDestination.startsWith("//") || requestedDestination.includes("\\") ||
-      /[\u0000-\u001f]/.test(requestedDestination)) return "/app";
+      hasControlCharacters(requestedDestination)) return "/app";
     try {
       const target = new URL(requestedDestination, window.location.origin);
       if (target.origin !== window.location.origin ||
@@ -59,7 +68,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
       if (isSignup) {
         const normalizedFullName = fullName.trim();
         if (!normalizedFullName || normalizedFullName.length > 120) throw new Error("Full name must contain 1 to 120 characters.");
-        if (password.length < 12 || password.length > 72 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[!@#$%^&*()_+\-=\[\]{};':"\\\\|<>?,./`~]/.test(password)) {
+        if (password.length < 12 || password.length > 72 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !hasPasswordSymbol(password)) {
           throw new Error("Password must be 12–72 characters and include lowercase, uppercase, a number, and a symbol.");
         }
         const { data, error: authError } = await supabase.auth.signUp({
