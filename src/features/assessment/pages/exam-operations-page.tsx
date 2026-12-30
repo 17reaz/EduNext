@@ -94,6 +94,7 @@ function RemarksPage({ schoolId }: { schoolId: string }) {
 }
 
 function DocumentsPage({ schoolId }: { schoolId: string }) {
+  const confirmDialog = useConfirmDialog();
   const { exams, loading, error: loadError, load } = useExamData(schoolId);
   const [rows, setRows] = useState<DocumentRecord[]>([]);
   const [form, setForm] = useState({ exam_id: "", document_type: "other", title: "", document_url: "", notes: "" });
@@ -239,7 +240,6 @@ function DataChecksPage({ schoolId }: { schoolId: string }) {
 }
 
 export default function ExamOperationsPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
-  const confirmDialog = useConfirmDialog();
   if (pageSlug === "junior-assessments") return <JuniorAssessmentsPage schoolId={schoolId} />;
   if (pageSlug === "remarks-comments") return <RemarksPage schoolId={schoolId} />;
   if (pageSlug === "reports") return <ReportsPage schoolId={schoolId} />;
