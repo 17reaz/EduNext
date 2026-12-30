@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import AppErrorBoundary from "@/components/layout/app-error-boundary";
+import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog-provider";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { ArrowUpRight, Building2, GraduationCap, Globe2, MapPin, Phone, School as SchoolIcon, Search, Sparkles, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
@@ -227,7 +229,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <ConfirmDialogProvider>
+          <AppErrorBoundary><AppRoutes /></AppErrorBoundary>
+        </ConfirmDialogProvider>
       </AuthProvider>
     </BrowserRouter>
   );
