@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase/client";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
 
@@ -63,6 +64,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
+  const confirmDialog = useConfirmDialog();
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [floors, setFloors] = useState<Floor[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -210,7 +212,7 @@ export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: 
   }
 
   async function removeRoom(room: Room) {
-    if (!window.confirm(`Delete room ${room.room_number}? Its room allocations will also be removed.`)) return;
+    if (!(await confirmDialog({title:"Delete room?",message:`Delete room ${room.room_number}? Its room allocations will also be removed.`,confirmLabel:"Delete room",destructive:true}))) return;
     const { error: deleteError } = await db("operations", "rooms").delete().eq("school_id", schoolId).eq("id", room.id);
     if (deleteError) setError(deleteError.message); else { setSelectedRoomId(""); setNotice("Room deleted."); await load(); }
   }
@@ -225,7 +227,7 @@ export default function FloorOperationsPage({ schoolId, pageSlug }: { schoolId: 
   }
 
   async function removeAllocation(allocation: Allocation) {
-    if (!window.confirm("Remove this room allocation?")) return;
+    if (!(await confirmDialog({title:"Remove room allocation?",message:"This room will no longer be assigned to the selected class routine.",confirmLabel:"Remove allocation",destructive:true}))) return;
     const { error: deleteError } = await db("operations", "room_allocations").delete().eq("school_id", schoolId).eq("id", allocation.id);
     if (deleteError) setError(deleteError.message); else { setNotice("Room allocation removed."); await load(); }
   }
