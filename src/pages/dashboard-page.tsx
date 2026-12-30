@@ -236,7 +236,7 @@ export default function DashboardPage() {
             <School className="size-5" />
           </span>
           <div className={sidebarCollapsed ? "lg:hidden" : ""}>
-            <p className="font-semibold tracking-tight">EduNext</p>
+            <p className="font-semibold tracking-tight">EduNex</p>
             <p className="text-[11px] text-muted-foreground">School management</p>
           </div>
         </div>
@@ -379,8 +379,8 @@ export default function DashboardPage() {
               {[
                 { name: "Student management", detail: "Admissions and student records", icon: GraduationCap, path: "/app/students" },
                 { name: "Staff management", detail: "Teachers and employee records", icon: Users, path: "/app/staff" },
-                { name: "Academic setup", detail: "Classes, sections and sessions", icon: BookOpen, path: undefined },
-                { name: "Finance", detail: "Fees, invoices and payments", icon: Wallet, path: undefined },
+                { name: "Academic setup", detail: "Classes, sections and sessions", icon: BookOpen, path: "/app?module=academic&page=overview" },
+                { name: "Finance", detail: "Fees, invoices and payments", icon: Wallet, path: "/app?module=accounts&page=overview" },
               ].map((module) => {
                 const Icon = module.icon;
                 return (
