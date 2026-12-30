@@ -171,6 +171,8 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
     event.preventDefault();
     if (!schoolId) return;
     if (selectedId ? !canUpdate : !canCreate) { setError("You do not have permission to save student details."); return; }
+    const oversizedDocument = documents.find((file) => file.size > 10 * 1024 * 1024);
+    if (oversizedDocument) { setError(oversizedDocument.name + " exceeds the 10 MB file limit."); return; }
     setSaving(true); setError(""); setNotice("");
     try {
       let id = selectedId || null;
@@ -194,6 +196,9 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
       }
       try {
         id = await saveSchoolStudent(schoolId, id, payload, saveGuardians);
+        // Keep the persisted record identity so a document-upload retry updates this student instead of creating a duplicate.
+        setSelectedId(id);
+        setPhoto(null);
       } catch (saveError) {
         if (newPhotoPath) {
           const { error: cleanupError } = await supabase.storage.from("student-files").remove([newPhotoPath]);
@@ -206,7 +211,6 @@ export default function StudentsPage({ schoolId: workspaceSchoolId, embedded = f
         if (cleanupError) console.warn("Previous student photo cleanup failed:", cleanupError.message);
       }
       for (const file of documents) {
-        if (file.size > 10 * 1024 * 1024) throw new Error(file.name + " exceeds the 10 MB file limit.");
         const path = schoolId + "/" + id + "/documents/" + crypto.randomUUID() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const { error: uploadError } = await supabase.storage.from("student-files").upload(path, file, { upsert: false, contentType: file.type || "application/octet-stream" });
         if (uploadError) throw uploadError;

@@ -92,13 +92,13 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const voucherCreditTotal=voucher.lines.reduce((sum,line)=>sum+Number(line.credit||0),0);
   const voucherBalanced=voucher.lines.length>=2&&voucherDebitTotal>0&&Math.round(voucherDebitTotal*100)===Math.round(voucherCreditTotal*100)&&voucher.lines.every(line=>line.accountId&&((Number(line.debit||0)>0)!==(Number(line.credit||0)>0)));
 
-  async function run(action:()=>Promise<unknown>,message:string){
+  async function run(action:()=>Promise<unknown>,message:string):Promise<boolean>{
     setSaving(true);setError("");setNotice("");
-    try{await action();setNotice(message);await load();}
-    catch(e){setError(e instanceof Error?e.message:"The accounting action could not be completed.");}
+    try{await action();setNotice(message);await load();return true;}
+    catch(e){setError(e instanceof Error?e.message:"The accounting action could not be completed.");return false;}
     finally{setSaving(false);}
   }
-  async function submitAccount(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>saveAccount({schoolId,...accountDraft}),"Account created.");setAccountDraft({code:"",name:"",accountType:"expense",normalBalance:"debit",description:""});}
+  async function submitAccount(e:FormEvent<HTMLFormElement>){e.preventDefault();const saved=await run(()=>saveAccount({schoolId,...accountDraft}),"Account created.");if(saved)setAccountDraft({code:"",name:"",accountType:"expense",normalBalance:"debit",description:""});}
   async function submitVoucher(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     await run(()=>createVoucher({schoolId,date:voucher.date,type:voucher.type,reference:voucher.reference,description:voucher.description,lines:voucher.lines.map(line=>({accountId:line.accountId,description:line.description,debit:Number(line.debit||0),credit:Number(line.credit||0)}))}),"Balanced draft voucher created. Review and post it when ready.");
