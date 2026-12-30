@@ -169,9 +169,11 @@ export async function reconcileBankLine(schoolId: string, statementLineId: strin
 export interface AccountStudent { id: string; student_code: string; first_name: string; last_name: string | null; status: string; }
 export interface AccountInvoice { id: string; invoice_number: string; student_id: string; total_amount: number; discount: number; status: string; }
 export interface FeeConcession { id: string; invoice_id: string; student_id: string; requested_amount: number; approved_amount: number | null; reason: string; status: string; review_note: string | null; created_at: string; }
-export async function listAccountStudents(schoolId: string): Promise<AccountStudent[]> {
-  const { data, error } = await db().rpc("list_billing_students", { p_school_id: schoolId });
-  if(error) throw error;
+export async function listAccountStudents(schoolId: string, offset = 0, limit = 500): Promise<AccountStudent[]> {
+  const { data, error } = await db().rpc("list_billing_students", {
+    p_school_id: schoolId, p_limit: limit, p_offset: offset,
+  });
+  if (error) throw error;
   return (data ?? []) as AccountStudent[];
 }
 export async function listAccountInvoices(schoolId: string): Promise<AccountInvoice[]> {
