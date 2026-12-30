@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase/client";
 import { AuthProvider } from "@/contexts/auth-context";
 import ProtectedRoute from "@/components/auth/protected-route";
 import AuthPage from "@/pages/auth-page";
+import PasswordRecoveryPage from "@/pages/password-recovery-page";
 import DashboardPage from "@/pages/dashboard-page";
 import DevelopmentPage from "@/pages/development-page";
 import SchoolOnboardingPage from "@/pages/school-onboarding-page";
@@ -195,6 +196,9 @@ function AppRoutes() {
       <Route path="/schools" element={<SchoolDirectory />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
+      <Route path="/forgot-password" element={<PasswordRecoveryPage mode="request" />} />
+      <Route path="/reset-password" element={<PasswordRecoveryPage mode="update" />} />
+      <Route path="/auth/callback" element={<Navigate to="/app" replace />} />
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
       <Route path="/apply/:schoolSlug/:type?" element={<PublicApplicationPage />} />
       <Route path="/application-status/:schoolSlug" element={<PublicApplicationStatusPage />} />
