@@ -31,7 +31,13 @@ export default function AuditTrailPage({ schoolId }: { schoolId: string }) {
       db.schema("platform").from("audit_logs").select("id,action,entity_type,actor_id,metadata,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
       db.schema("operations").from("module_workspace_events").select("id,module_key,page_key,operation,actor_id,created_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(500),
     ]);
-    if (platformResult.error && workspaceResult.error) setError(platformResult.error.message);
+    if (platformResult.error || workspaceResult.error) {
+      const failures = [platformResult.error, workspaceResult.error].filter(Boolean).map((failure: { message: string }) => failure.message);
+      setError("Audit trail is incomplete because one or more event sources failed to load: " + failures.join("; "));
+      setRows([]);
+      setLoading(false);
+      return;
+    }
     const platformRows: AuditRow[] = (platformResult.data ?? []).map((row: Record<string, unknown>) => {
       const summary = toSummary(row, "platform");
       return { id: "platform-" + String(row.id), source: "System", action: String(row.action ?? "event"), entity: String(row.entity_type ?? "System"), actor: row.actor_id ? "Authenticated user" : "System", created_at: String(row.created_at ?? ""), summary, searchable: JSON.stringify(row).toLowerCase() };
