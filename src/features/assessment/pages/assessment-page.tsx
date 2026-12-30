@@ -111,11 +111,12 @@ export default function AssessmentPage({ schoolId, view = "overview" }: { school
   async function handleSaveMarks() {
     if (!selectedExam || selectedExam.status === "published" || !activeSubject) return;
     await runAction(async () => {
-      const records: { student_id: string; obtained_marks: number }[] = [];
+      const records: { student_id: string; obtained_marks: number | null }[] = [];
       for (const student of students) {
         const key = activeSubject.id + ":" + student.id;
         const raw = markDrafts[key];
-        if (raw === undefined || raw.trim() === "") continue;
+        if (raw === undefined) continue;
+        if (raw.trim() === "") { records.push({ student_id: student.id, obtained_marks: null }); continue; }
         const value = Number(raw);
         if (!Number.isFinite(value) || value < 0 || value > Number(activeSubject.total_marks)) {
           throw new Error("Marks must be between 0 and " + activeSubject.total_marks + ".");
