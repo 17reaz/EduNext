@@ -36,7 +36,7 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
     if (selectedPlan?.billing_cycle === "yearly") return price * (Number(months) / 12);
     return price * Number(months);
   }, [selectedPlan, months]);
-  const limits = entitlements?.plan.features?.limits;
+  const limits = entitlements?.plan?.features?.limits;
 
   const load = useCallback(async (page = transactionsPage) => {
     if (!schoolId) return;
@@ -103,7 +103,7 @@ export default function SchoolBillingPage({ schoolId }: { schoolId: string }) {
       {loading ? <div className="rounded-lg border p-10 text-center text-sm text-muted-foreground">Loading subscription...</div> : <>
         <section className="rounded-lg border bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><p className="text-sm text-muted-foreground">Current plan</p><h2 className="mt-1 text-xl font-semibold">{entitlements?.plan.name ?? "No plan assigned"}</h2><p className="mt-1 text-sm text-muted-foreground">{entitlements?.plan.description ?? "Choose a plan to request a subscription."}</p></div>
+            <div><p className="text-sm text-muted-foreground">Current plan</p><h2 className="mt-1 text-xl font-semibold">{entitlements?.plan?.name ?? "No plan assigned"}</h2><p className="mt-1 text-sm text-muted-foreground">{entitlements?.plan?.description ?? "Choose a plan to request a subscription."}</p></div>
             <span className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${statusClass}`}>{status.replace("_", " ")}</span>
           </div>
           <div className="mt-5 grid gap-4 border-t pt-4 sm:grid-cols-3">
