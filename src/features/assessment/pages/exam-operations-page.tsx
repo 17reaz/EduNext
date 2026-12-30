@@ -4,6 +4,7 @@ import ExamConfigurationPanel from "@/features/assessment/pages/exam-configurati
 import { listAcademicClasses, type AcademicClass } from "@/features/academic/api/academic-api";
 import { listExamMarks, listExamStudents, listExamSubjects, listExams, type Exam, type ExamMark, type ExamStudent, type ExamSubject } from "@/features/assessment/api/assessment-api";
 import { supabase } from "@/lib/supabase/client";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 
 type Remark = { id: string; exam_id: string; student_id: string; remark: string; is_published: boolean; created_at: string };
 type DocumentRecord = { id: string; exam_id: string | null; document_type: string; title: string; document_url: string; notes: string | null; created_at: string };
@@ -119,7 +120,7 @@ function DocumentsPage({ schoolId }: { schoolId: string }) {
     finally { setBusy(false); }
   }
   async function remove(id: string) {
-    if (!window.confirm("Remove this exam document reference?")) return;
+    if (!(await confirmDialog({title:"Remove exam document?",message:"This document reference will be removed from the exam.",confirmLabel:"Remove",destructive:true}))) return;
     setBusy(true);
     try { const { error: deleteError } = await db("exam_documents").delete().eq("school_id", schoolId).eq("id", id); if (deleteError) throw deleteError; setNotice("Document reference removed."); await loadRows(); }
     catch (e) { setError(e instanceof Error ? e.message : "Unable to remove document."); }
@@ -238,6 +239,7 @@ function DataChecksPage({ schoolId }: { schoolId: string }) {
 }
 
 export default function ExamOperationsPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
+  const confirmDialog = useConfirmDialog();
   if (pageSlug === "junior-assessments") return <JuniorAssessmentsPage schoolId={schoolId} />;
   if (pageSlug === "remarks-comments") return <RemarksPage schoolId={schoolId} />;
   if (pageSlug === "reports") return <ReportsPage schoolId={schoolId} />;
