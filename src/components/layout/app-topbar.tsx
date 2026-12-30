@@ -3,7 +3,7 @@ import ControlCenter from "@/components/layout/control-center";
 import { Link } from "react-router-dom";
 import { useTheme } from "next-themes";
 import {
-  Bell, BookOpen, ChevronDown, CircleHelp, Expand, Languages, LayoutGrid,
+  BookOpen, ChevronDown, CircleHelp, Expand, LayoutGrid,
   LogOut, Mail, Menu, Moon, PanelLeft, Settings, Sun, UserRound,
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
@@ -24,7 +24,6 @@ export default function AppTopbar({
 }: AppTopbarProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
-  const [language, setLanguage] = useState<"EN" | "BN">("EN");
   const { theme, setTheme } = useTheme();
   const fullName = String(user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "School administrator");
   const email = user?.email ?? "";
@@ -69,12 +68,8 @@ export default function AppTopbar({
         <Link to="/app?module=communications&page=messages" aria-label="Messages" title="Messages" className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
           <Mail className="size-[18px]" />
         </Link>
-        <Link to="/app?module=teaching-self-care&page=inbox" aria-label="Open notifications inbox" title="Notifications inbox" className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-          <Bell className="size-[18px]" />
-          
-        </Link>
-        <Link to="/app?module=help-support&page=knowledge-base" className="hidden items-center gap-1 rounded-md px-2 py-2 text-sm font-medium text-rose-500 hover:bg-muted sm:inline-flex">
-          <CircleHelp className="size-[18px]" /> Help
+        <Link to="/app?module=help-support&page=support-tickets" aria-label="Open help and support tickets" title="Help and support" className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+          <CircleHelp className="size-[18px]" />
         </Link>
         <div ref={profileMenuRef} className="relative ml-1">
           <button type="button" onClick={() => setProfileOpen((open) => !open)} aria-expanded={profileOpen} aria-label="Open account menu" className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted ${profileOpen ? "bg-muted" : ""}`}>
@@ -111,12 +106,6 @@ export default function AppTopbar({
                       const Icon = item.icon;
                       return <button key={item.value} type="button" onClick={() => setTheme(item.value)} aria-label={item.label + " theme"} title={item.label} className={`grid size-8 place-items-center rounded ${theme === item.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}><Icon className="size-4" /></button>;
                     })}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-2 text-xs font-medium"><Languages className="size-4 text-muted-foreground" /> Language</span>
-                  <div className="flex rounded-md bg-muted p-0.5">
-                    {(["EN", "BN"] as const).map((item) => <button key={item} type="button" onClick={() => setLanguage(item)} aria-pressed={language === item} className={`h-8 min-w-10 rounded px-2 text-xs ${language === item ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}>{item}</button>)}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3">
