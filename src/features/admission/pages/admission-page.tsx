@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import ModuleLoadingState from "@/components/modules/module-loading-state";
 import { FormSurface } from "@/components/ui/form-surface";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 import { CalendarDays, CircleDollarSign, ClipboardList, FileText, Plus, RefreshCw, Search, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { localDateInputValue } from "@/lib/date-only";
@@ -29,6 +30,7 @@ const today = () => localDateInputValue();
 const emptyApplicant = { full_name:"", date_of_birth:"", gender:"", father_name:"", mother_name:"", guardian_name:"", guardian_phone:"", applicant_phone:"", applicant_email:"", present_address:"", previous_school:"", applied_class_id:"", applied_session_id:"", application_fee:"", remarks:"" };
 
 export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { schoolId: string; pageSlug?: string }) {
+  const confirmDialog = useConfirmDialog();
   const [tab,setTab]=useState<Tab>(pageSlug as Tab);
   useEffect(() => {
     const nextTab = (["overview", "applicants", "approvals", "assessments", "question-papers", "collections", "settings"] as const).includes(pageSlug as Tab)
@@ -170,7 +172,7 @@ export default function AdmissionPage({ schoolId, pageSlug = "overview" }: { sch
     setSaving(false);if(e2){setError(e2.message);return;}setNewStep({step_name:"",permission_key:"admission.approvals.first_review"});setNotice("Approval stage added.");await load();
   }
   async function removeApprovalStep(step:ApprovalStep){
-    if(!window.confirm("Remove this approval stage? Existing approval history will remain."))return;
+    if(!(await confirmDialog({title:"Remove approval stage?",message:"Remove this approval stage? Existing approval history will remain.",confirmLabel:"Remove stage",destructive:true})))return;
     setSaving(true);setError("");const {error:e}=await admission.from("approval_steps").delete().eq("id",step.id).eq("school_id",schoolId);
     setSaving(false);if(e){setError(e.message);return;}setNotice("Approval stage removed.");await load();
   }

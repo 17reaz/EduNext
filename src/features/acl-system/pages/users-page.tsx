@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FormSurface } from "@/components/ui/form-surface";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 import { MailPlus, RefreshCw, ShieldCheck, XCircle, Users, Save } from "lucide-react";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
@@ -10,6 +11,7 @@ import {
 } from "@/features/staff/staff-api";
 
 export default function UsersPage({ schoolId }: { schoolId: string }) {
+  const confirmDialog = useConfirmDialog();
   const access = useSchoolPermissions(schoolId);
   const canView = access.can("acl-system.users.view" as never) || access.can(SCHOOL_PERMISSIONS.staffInvite) || access.can(SCHOOL_PERMISSIONS.rolesAssign);
   const canInvite = access.can(SCHOOL_PERMISSIONS.staffInvite);
@@ -89,7 +91,7 @@ export default function UsersPage({ schoolId }: { schoolId: string }) {
   }
 
   async function revoke(id: string) {
-    if (!window.confirm("Revoke this pending invitation?")) return;
+    if (!(await confirmDialog({title:"Revoke invitation?",message:"The pending invitation will be revoked and the invitee will no longer be able to accept it.",confirmLabel:"Revoke invitation",destructive:true}))) return;
     setBusy(id); setError("");
     try { await revokeSchoolInvitation(id); setNotice("Invitation revoked."); await load(); }
     catch (actionError) { setError(actionError instanceof Error ? actionError.message : "Revoke failed."); }

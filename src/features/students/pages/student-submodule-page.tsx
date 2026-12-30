@@ -7,6 +7,7 @@ import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { SCHOOL_PERMISSIONS } from "@/lib/rbac/permissions";
 import { supabase } from "@/lib/supabase/client";
 import { SCHOOL_MODULES } from "@/config/school-modules";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 
 // The schema-qualified Supabase client is dynamically typed until generated schema types cover these feature tables.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,6 +34,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
+  const confirmDialog = useConfirmDialog();
   const permissions = useSchoolPermissions(schoolId);
   const canViewStudents = permissions.can(SCHOOL_PERMISSIONS.studentsView);
   const canViewDiary = permissions.permissions.some((permission) => [
@@ -236,7 +238,7 @@ export default function StudentSubmodulePage({ schoolId, pageSlug }: { schoolId:
   }
 
   async function deleteRow(row: Row, tableName: string) {
-    if (!canUpdate || !window.confirm("Delete this record?")) return;
+    if (!canUpdate || !(await confirmDialog({title:"Delete record?",message:"This record will be permanently deleted.",confirmLabel:"Delete",destructive:true}))) return;
     await run(async () => {
       const { error } = await table("people",tableName).delete().eq("school_id",schoolId).eq("id",row.id);
       if (error) throw error;

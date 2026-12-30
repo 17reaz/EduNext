@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDownToLine, Check, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- inventory rows are joined across custom Supabase schemas. */
 type Row = Record<string, any>;
@@ -33,6 +34,7 @@ function Empty({ children = "No records found." }: { children?: string }) {
 }
 
 export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
+  const confirmDialog = useConfirmDialog();
   const [items,setItems]=useState<Row[]>([]);
   const [movements,setMovements]=useState<Row[]>([]);
   const [suppliers,setSuppliers]=useState<Row[]>([]);
@@ -105,7 +107,7 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
     finally{setSaving(false);}
   };
   const remove=async(table:string,id:string)=>{
-    if(!window.confirm("Delete this record?"))return;
+    if(!(await confirmDialog({title:"Delete record?",message:"This inventory record will be permanently deleted.",confirmLabel:"Delete",destructive:true})))return;
     setError("");setNotice("");
     const {error:e}=await db().from(table).delete().eq("school_id",schoolId).eq("id",id);
     if(e)setError(e.message);else{setNotice("Record deleted.");await load();}
@@ -132,12 +134,12 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
     finally{setSaving(false);}
   }
   async function updatePurchaseStatus(id:string,status:"ordered"|"cancelled"){
-    if(status==="cancelled"&&!window.confirm("Cancel this purchase order?"))return;
+    if(status==="cancelled"&&!(await confirmDialog({title:"Cancel purchase order?",message:"The purchase order will be marked as cancelled.",confirmLabel:"Cancel order",destructive:true})))return;
     const {error:e}=await db().from("purchases").update({status}).eq("school_id",schoolId).eq("id",id);
     if(e)setError(e.message);else{setNotice(status==="ordered"?"Purchase marked as ordered.":"Purchase cancelled.");await load();}
   }
   async function receivePurchase(id:string){
-    if(!window.confirm("Receive this purchase and add all lines to stock? This will post stock movements."))return;
+    if(!(await confirmDialog({title:"Receive purchase?",message:"All purchase lines will be added to stock and stock movements will be posted.",confirmLabel:"Receive purchase"})))return;
     const {error:e}=await db().rpc("receive_purchase",{p_school_id:schoolId,p_purchase_id:id});
     if(e)setError(e.message);else{setNotice("Purchase received and stock updated.");await load();}
   }
@@ -176,7 +178,7 @@ export default function InventoryPage({ schoolId, pageSlug }: { schoolId: string
     finally{setSaving(false);}
   }
   async function postDepreciation(id:string){
-    if(!window.confirm("Post this depreciation entry to the fixed-asset register?"))return;
+    if(!(await confirmDialog({title:"Post depreciation?",message:"This depreciation entry will update the fixed-asset register.",confirmLabel:"Post depreciation"})))return;
     const {error:e}=await db().rpc("post_depreciation",{p_school_id:schoolId,p_entry_id:id});
     if(e)setError(e.message);else{setNotice("Depreciation posted to the asset register.");await load();}
   }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowDownToLine, BookOpen, CalendarClock, CheckCircle2, CircleAlert, LibraryBig, Plus, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { useConfirmDialog, usePromptDialog } from "@/components/ui/confirm-dialog-provider";
 import { isActiveOverdueLoan, overdueDays } from "@/features/library/library-domain";
 import { addLocalCalendarDays, localDateInputValue } from "@/lib/date-only";
 
@@ -19,6 +20,8 @@ const plusDays = (days: number) => addLocalCalendarDays(days);
 const csvCell = (value: unknown) => '"' + String(value ?? "").replaceAll('"', '""') + '"';
 
 export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
+  const confirmDialog = useConfirmDialog();
+  const promptDialog = usePromptDialog();
   const [books, setBooks] = useState<Book[]>([]);
   const [copies, setCopies] = useState<Copy[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
@@ -125,7 +128,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     finally { setSaving(false); }
   }
   async function archiveBook(book: Book) {
-    if (!window.confirm("Archive “" + book.title + "”? Existing loan history will be retained.")) return;
+    if (!(await confirmDialog({title:"Archive book?",message:"Archive “" + book.title + "”? Existing loan history will be retained.",confirmLabel:"Archive book",destructive:true}))) return;
     const { error: archiveError } = await supabase.schema("library").from("books").update({ archived_at: new Date().toISOString() }).eq("id", book.id).eq("school_id", schoolId);
     if (archiveError) setError(archiveError.message); else { setNotice("Book archived; loan history retained."); await load(); }
   }
@@ -143,7 +146,7 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     if (returnError) setError(returnError.message); else { setNotice("Book returned. Calculated fine: " + Number(data ?? 0).toFixed(2)); await load(); }
   }
   async function renewLoan(loan: Loan) {
-    const newDue = window.prompt("New due date (YYYY-MM-DD)", plusDays(settings.loan_period_days));
+    const newDue = await promptDialog({title:"Renew book loan",message:"Choose a new due date later than the current due date.",inputType:"date",defaultValue:plusDays(settings.loan_period_days),required:true,confirmLabel:"Renew loan"});
     if (!newDue) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(newDue) || newDue <= loan.due_at) { setError("Enter a valid date later than the current due date."); return; }
     setSaving(true); setError(""); setNotice("");

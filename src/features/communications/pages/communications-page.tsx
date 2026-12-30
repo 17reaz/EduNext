@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { ArrowDownToLine, Mail, MessageSquare, RefreshCw, Send, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 
 type Contact = { name: string; email?: string; phone?: string };
 type Row = Record<string, any> & { id: string };
@@ -15,6 +16,7 @@ const dateTime = (value?: string | null) => value ? new Date(value).toLocaleStri
 const csvCell = (value: unknown) => '"' + String(value ?? "").replaceAll('"', '""') + '"';
 
 export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
+  const confirmDialog = useConfirmDialog();
   const access = useSchoolPermissions(schoolId);
   const [templates, setTemplates] = useState<Row[]>([]);
   const [audiences, setAudiences] = useState<Row[]>([]);
@@ -99,7 +101,7 @@ export default function CommunicationsPage({ schoolId, pageSlug }: Props) {
   }
 
   async function removeRow(table: string, id: string) {
-    if (!canDelete || !window.confirm("Delete this record?")) return;
+    if (!canDelete || !(await confirmDialog({title:"Delete record?",message:"This record will be permanently deleted.",confirmLabel:"Delete",destructive:true}))) return;
     const { error: deleteError } = await db().from(table).delete().eq("school_id", schoolId).eq("id", id);
     if (deleteError) setError(deleteError.message); else { setNotice("Record deleted."); await load(); }
   }

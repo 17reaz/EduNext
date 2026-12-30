@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDownToLine, Bus, CheckCircle2, Fuel, Gauge, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { FormSurface } from "@/components/ui/form-surface";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 import { supabase } from "@/lib/supabase/client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- transport schema rows are dynamically joined across tenant tables. */
@@ -27,6 +28,7 @@ function FieldInput({ field, value, onChange }: { field: Field; value: unknown; 
 const statusTone = (status: string) => status === "active" || status === "completed" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : status === "cancelled" || status === "inactive" || status === "suspended" ? "bg-muted text-muted-foreground" : "bg-amber-500/10 text-amber-700 dark:text-amber-300";
 
 export default function TransportPage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
+  const confirmDialog = useConfirmDialog();
   const [routes, setRoutes] = useState<Row[]>([]);
   const [vehicles, setVehicles] = useState<Row[]>([]);
   const [stops, setStops] = useState<Row[]>([]);
@@ -168,7 +170,7 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
   }
 
   async function remove(table:string,id:string) {
-    if (!window.confirm("Delete this record? This action cannot be undone.")) return;
+    if (!(await confirmDialog({title:"Delete record?",message:"This record will be permanently deleted. This action cannot be undone.",confirmLabel:"Delete record",destructive:true}))) return;
     setError("");setNotice("");
     const {error:e}=await db().from(table).delete().eq("id",id).eq("school_id",schoolId);
     if(e)setError(e.message);else{setNotice("Record deleted.");await load();}

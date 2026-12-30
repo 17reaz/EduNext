@@ -3,6 +3,7 @@ import ModuleLoadingState from "@/components/modules/module-loading-state";
 import { CalendarDays, CheckCircle2, Clock3, Inbox, RefreshCw, Send, UserRound, Wallet, Pencil, Plus, Trash2, LogOut, Printer } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 import { localDateInputValue } from "@/lib/date-only";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
@@ -20,6 +21,7 @@ const tabs = [
 ];
 
 export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId: string; pageSlug: string }) {
+  const confirmDialog = useConfirmDialog();
   const access = useSchoolPermissions(schoolId);
   const canViewDirectory = access.permissions.includes("teaching-self-care.employee_directory.view");
   const [userId, setUserId] = useState("");
@@ -180,7 +182,7 @@ export default function TeachingSelfCarePage({ schoolId, pageSlug }: { schoolId:
   };
 
   const deleteLesson = async (lesson: Row) => {
-    if (!window.confirm("Delete this draft lesson plan?")) return;
+    if (!(await confirmDialog({title:"Delete draft lesson plan?",message:"This draft lesson plan will be permanently deleted.",confirmLabel:"Delete draft",destructive:true}))) return;
     setSaving(true); setError(""); setNotice("");
     try {
       const { error: deleteError } = await db.rpc("delete_teacher_lesson_plan", { p_school_id: schoolId, p_lesson_plan_id: lesson.id });

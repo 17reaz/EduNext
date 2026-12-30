@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import AppErrorBoundary from "@/components/layout/app-error-boundary";
+import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog-provider";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { ArrowUpRight, Building2, GraduationCap, Globe2, MapPin, Phone, School as SchoolIcon, Search, Sparkles, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
@@ -123,7 +125,7 @@ function SchoolDirectory() {
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><Search className="size-5" /></span>
               <input id="school-directory-search" type="search" value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setDirectoryPage(0); }} placeholder="Search by school name, location or keyword..." className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
               {searchQuery && <button type="button" onClick={() => { setSearchQuery(""); setDirectoryPage(0); }} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Clear search"><X className="size-4" /></button>}
-              <span className="hidden rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white sm:inline-flex">Explore</span>
+              <span className="hidden text-sm font-semibold text-blue-600 sm:inline-flex" aria-hidden="true">Explore</span>
             </div>
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-muted-foreground">
@@ -158,7 +160,7 @@ function SchoolDirectory() {
                 </div>
                 <div className="flex h-full flex-col justify-between gap-5 border-t pt-5 md:border-l md:border-t-0 md:pl-7 md:pt-0">
                   <p className="text-sm leading-7 text-muted-foreground">{featuredSchool.description || "Discover this school and learn more about its place in the EduNex community."}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-3">{featuredSchool.phone ? <a href={"tel:" + featuredSchool.phone} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-blue-600"><Phone className="size-4 text-blue-600" />{featuredSchool.phone}</a> : <span className="text-xs text-muted-foreground">Public school profile</span>}<span className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">EduNex Network <ArrowUpRight className="size-4" /></span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">{featuredSchool.phone ? <a href={"tel:" + featuredSchool.phone} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-blue-600"><Phone className="size-4 text-blue-600" />{featuredSchool.phone}</a> : <span className="text-xs text-muted-foreground">Public school profile</span>}<span className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600" aria-hidden="true">EduNex Network <ArrowUpRight className="size-4" /></span></div>
                 </div>
               </div>
             </article>
@@ -227,7 +229,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <ConfirmDialogProvider>
+          <AppErrorBoundary><AppRoutes /></AppErrorBoundary>
+        </ConfirmDialogProvider>
       </AuthProvider>
     </BrowserRouter>
   );
