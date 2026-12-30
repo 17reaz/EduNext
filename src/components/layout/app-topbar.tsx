@@ -69,7 +69,7 @@ export default function AppTopbar({
         <Link to="/app?module=communications&page=messages" aria-label="Messages" title="Messages" className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
           <Mail className="size-[18px]" />
         </Link>
-        <Link to="/app?module=help-support&page=support-tickets" aria-label="Notifications and support" title="Notifications" className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+        <Link to="/app?module=teaching-self-care&page=inbox" aria-label="Open notifications inbox" title="Notifications inbox" className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
           <Bell className="size-[18px]" />
           <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-destructive" />
         </Link>
