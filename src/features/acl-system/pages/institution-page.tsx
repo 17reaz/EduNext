@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Building2, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
 import { supabase } from "@/lib/supabase/client";
@@ -15,20 +15,29 @@ export default function InstitutionPage({ schoolId }: { schoolId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    setInstitution(null); setDraft({ name: "", email: "", phone: "", address: "", logo_url: "" });
     if (!schoolId || access.loading || !canView) { setLoading(false); return; }
-    setLoading(true); setError("");
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- institution RPC is introduced by the ACL migration.
-    const db = supabase as any;
-    const { data, error: queryError } = await db.rpc("get_school_institution", { p_school_id: schoolId });
-    if (queryError) setError(queryError.message);
-    else {
-      const row = ((data ?? []) as unknown as Institution[])[0] ?? null;
-      setInstitution(row);
-      if (row) setDraft({ name: row.name, email: row.email ?? "", phone: row.phone ?? "", address: row.address ?? "", logo_url: row.logo_url ?? "" });
+    setLoading(true); setError(""); setNotice("");
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- institution RPC is introduced by the ACL migration.
+      const db = supabase as any;
+      const { data, error: queryError } = await db.rpc("get_school_institution", { p_school_id: schoolId });
+      if (currentRequest !== requestId.current) return;
+      if (queryError) setError(queryError.message);
+      else {
+        const row = ((data ?? []) as unknown as Institution[])[0] ?? null;
+        setInstitution(row);
+        if (row) setDraft({ name: row.name, email: row.email ?? "", phone: row.phone ?? "", address: row.address ?? "", logo_url: row.logo_url ?? "" });
+      }
+    } catch (cause) {
+      if (currentRequest === requestId.current) setError(cause instanceof Error ? cause.message : "Unable to load institution profile.");
+    } finally {
+      if (currentRequest === requestId.current) setLoading(false);
     }
-    setLoading(false);
   }, [schoolId, access.loading, canView]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
