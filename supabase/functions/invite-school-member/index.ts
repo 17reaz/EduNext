@@ -57,7 +57,7 @@ Deno.serve(async(req:Request)=>{
   const email=String(b.email??"").trim().toLowerCase(),name=String(b.full_name??"").trim(),code=String(b.employee_code??"").trim();
   let roleId=String(b.role_id??"");
   const roleName=String(b.role_name??"Staff").trim().toLowerCase();
-  if(!email||email.length>254||!name||name.length>120||!code||code.length>64||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return reply({error:"Enter a valid email (max 254), full name (max 120), and employee ID (max 64)."},400);
+  if(!email||email.length>254||!name||name.length>120||!code||code.length>64||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"Enter a valid email (max 254), full name (max 120), and employee ID (max 64)."},400);
   const {data:roles,error:re}=await caller.rpc("get_invitable_school_roles",{p_school_id:school});
   if(re)return reply({error:"Unable to load school roles"},400);
   if(!roleId)roleId=(roles??[]).find((r:{role_id:string;role_name:string})=>r.role_name.toLowerCase()===roleName)?.role_id??"";
