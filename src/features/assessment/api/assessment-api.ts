@@ -66,7 +66,7 @@ export async function listExamMarks(schoolId: string, examSubjectIds: string[]):
   if (error) throw error;
   return (data ?? []) as ExamMark[];
 }
-export async function saveExamMarksBatch(input: { school_id: string; exam_subject_id: string; records: { student_id: string; obtained_marks: number }[] }) {
+export async function saveExamMarksBatch(input: { school_id: string; exam_subject_id: string; records: { student_id: string; obtained_marks: number | null }[] }) {
   if (input.records.length === 0) return;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).schema("assessment").rpc("save_exam_marks_batch", {
