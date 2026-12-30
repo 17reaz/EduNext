@@ -50,7 +50,7 @@ export default function SchoolOnboardingPage() {
       if (normalizedEmail && (normalizedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))) {
         throw new Error("Enter a valid school email address (maximum 254 characters).");
       }
-      if (normalizedPhone && (normalizedPhone.length > 32 || !/^\+?[0-9][0-9 .()/-]*$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, "").length < 7 || normalizedPhone.replace(/\\D/g, "").length > 15)) {
+      if (normalizedPhone && (normalizedPhone.length > 32 || !/^\+?[0-9][0-9 .()/-]*$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, "").length < 7 || normalizedPhone.replace(/\D/g, "").length > 15)) {
         throw new Error("Enter a valid phone number containing 7 to 15 digits.");
       }
       if (normalizedAddress.length > 500) throw new Error("School address must not exceed 500 characters.");
