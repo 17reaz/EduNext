@@ -28,6 +28,9 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const [invoices,setInvoices]=useState<AccountInvoice[]>([]);
   const [concessions,setConcessions]=useState<FeeConcession[]>([]);
   const [selectedStudentIds,setSelectedStudentIds]=useState<string[]>([]);
+  const [studentOffset,setStudentOffset]=useState(0);
+  const [hasMoreStudents,setHasMoreStudents]=useState(false);
+  const [loadingMoreStudents,setLoadingMoreStudents]=useState(false);
   const [groupDraft,setGroupDraft]=useState({description:"",amount:"",discount:"0",dueDate:today()});
   const [concessionDraft,setConcessionDraft]=useState({invoiceId:"",amount:"",reason:""});
   const [approvedAmounts,setApprovedAmounts]=useState<Record<string,string>>({});
@@ -59,12 +62,12 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
         wantsEntries?listJournalEntries(schoolId):Promise.resolve([] as JournalEntry[]),
         wantsBanks?listBankAccounts(schoolId):Promise.resolve([] as BankAccount[]),
         wantsStatements?listBankStatementLines(schoolId):Promise.resolve([] as BankStatementLine[]),
-        wantsStudents?listAccountStudents(schoolId):Promise.resolve([] as AccountStudent[]),
+        wantsStudents?listAccountStudents(schoolId,0,500):Promise.resolve([] as AccountStudent[]),
         wantsConcessions?listAccountInvoices(schoolId):Promise.resolve([] as AccountInvoice[]),
         wantsConcessions?listFeeConcessions(schoolId):Promise.resolve([] as FeeConcession[]),
       ]);
       const l=wantsLines?await listJournalLines(schoolId,e.map(entry=>entry.id)):[];
-      setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);setStudents(studentRows);setInvoices(invoiceRows);setConcessions(concessionRows);
+      setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);setStudents(studentRows);setStudentOffset(studentRows.length);setHasMoreStudents(studentRows.length===500);setInvoices(invoiceRows);setConcessions(concessionRows);
       setVoucher(v=>({...v,lines:v.lines.map((line,index)=>({...line,accountId:line.accountId||(index===0?a.find(x=>x.code==="1000")?.id:a.find(x=>x.code==="4000")?.id)||""}))}));
       setBankDraft(v=>({...v,accountId:v.accountId||a.find(x=>x.code==="1010")?.id||""}));
       setStatementDraft(v=>({...v,bankAccountId:v.bankAccountId||b[0]?.id||""}));
@@ -92,6 +95,17 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   const voucherCreditTotal=voucher.lines.reduce((sum,line)=>sum+Number(line.credit||0),0);
   const voucherBalanced=voucher.lines.length>=2&&voucherDebitTotal>0&&Math.round(voucherDebitTotal*100)===Math.round(voucherCreditTotal*100)&&voucher.lines.every(line=>line.accountId&&((Number(line.debit||0)>0)!==(Number(line.credit||0)>0)));
 
+  async function loadMoreStudents(){
+    if(!hasMoreStudents||loadingMoreStudents)return;
+    setLoadingMoreStudents(true);
+    try{
+      const next=await listAccountStudents(schoolId,studentOffset,500);
+      setStudents(current=>[...current,...next]);
+      setStudentOffset(current=>current+next.length);
+      setHasMoreStudents(next.length===500);
+    }catch(e){setError(e instanceof Error?e.message:"Unable to load more students.");}
+    finally{setLoadingMoreStudents(false);}
+  }
   async function run(action:()=>Promise<unknown>,message:string):Promise<boolean>{
     setSaving(true);setError("");setNotice("");
     try{await action();setNotice(message);await load();return true;}
@@ -207,6 +221,7 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
         <section className="overflow-hidden rounded-lg border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h2 className="font-semibold">Select students</h2><p className="text-xs text-muted-foreground">{selectedStudentIds.length} selected · maximum 500 per batch</p></div><div className="flex gap-2"><button type="button" className={secondary} onClick={()=>setSelectedStudentIds(students.map(s=>s.id).slice(0,500))}>Select first 500</button><button type="button" className={secondary} onClick={()=>setSelectedStudentIds([])}>Clear</button></div></div>
           <div className="max-h-[520px] overflow-auto divide-y">{students.map(s=><label key={s.id} className="flex cursor-pointer items-center gap-3 px-4 py-3 text-sm hover:bg-muted/40"><input type="checkbox" checked={selectedStudentIds.includes(s.id)} onChange={e=>setSelectedStudentIds(current=>e.target.checked?(current.length<500?[...current,s.id]:current):current.filter(id=>id!==s.id))}/><span className="min-w-0 flex-1"><span className="block font-medium">{[s.first_name,s.last_name].filter(Boolean).join(" ")}</span><span className="text-xs text-muted-foreground">{s.student_code} · {s.status}</span></span></label>)}{students.length===0&&<p className="p-8 text-center text-sm text-muted-foreground">No student records are available.</p>}</div>
+          {hasMoreStudents&&<div className="flex justify-center border-t p-3"><button type="button" className={secondary} disabled={loadingMoreStudents} onClick={()=>void loadMoreStudents()}>{loadingMoreStudents?"Loading...":"Load more students"}</button></div>}
         </section>
       </>}
       {pageSlug==="fee-concessions"&&<>
