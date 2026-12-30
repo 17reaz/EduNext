@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardList, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase custom-schema rows are dynamically shaped. */
 type Row = Record<string, any>;
@@ -71,6 +72,7 @@ const STATIC_OPTIONS: Record<string, {value:string;label:string}[]> = {
 };
 
 export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:string;pageSlug:string}) {
+  const confirmDialog = useConfirmDialog();
   const config = CONFIG[pageSlug];
   const [rows,setRows]=useState<Row[]>([]);
   const [relatedCounts,setRelatedCounts]=useState({routines:0,assignments:0,lessons:0,substitutions:0,syllabus:0,curriculum:0,books:0,enrollments:0,classSubjects:0,classesWithoutSubjects:0});
@@ -177,7 +179,7 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
     finally{setSaving(false);}
   };
   const handleDelete=async(id:string)=>{
-    if(!config?.table||!window.confirm("Delete this academic record?"))return;
+    if(!config?.table||!(await confirmDialog({title:"Delete academic record?",message:"This record will be permanently deleted.",confirmLabel:"Delete record",destructive:true})))return;
     setSaving(true);setError("");setNotice("");
     try{const {error:deleteError}=await table(config.table).delete().eq("school_id",schoolId).eq("id",id);if(deleteError)throw deleteError;setNotice("Record deleted.");await load();}
     catch(e){setError(e instanceof Error?e.message:"Unable to delete this record.");}
@@ -185,7 +187,7 @@ export default function AcademicWorkspacePage({schoolId,pageSlug}:{schoolId:stri
   };
   const migrate=async()=>{
     if(!fromSession||!toSession||fromSession===toSession){setError("Choose two different academic sessions.");return;}
-    if(!window.confirm("Copy all student enrollments from the source session to the target session? Existing target enrollments will be skipped."))return;
+    if(!(await confirmDialog({title:"Copy student enrollments?",message:"All student enrollments will be copied from the source session to the target session. Existing target enrollments will be skipped.",confirmLabel:"Copy enrollments"})))return;
     setSaving(true);setError("");setNotice("");
     try{
       const {data,error:migrationError}=await (supabase as any).schema("academics").rpc("migrate_student_enrollments",{p_school_id:schoolId,p_from_session_id:fromSession,p_to_session_id:toSession});
