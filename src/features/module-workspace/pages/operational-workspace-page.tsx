@@ -89,7 +89,7 @@ function validateWorkspaceDraft(moduleKey: string, pageKey: string, draft: Recor
   for (const field of fields) {
     const value = asText(draft[field.key]).trim();
     if (field.required && !value) return field.label + " is required.";
-    if (field.type === "email" && value && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) return "Enter a valid " + field.label.toLowerCase() + ".";
+    if (field.type === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Enter a valid " + field.label.toLowerCase() + ".";
     if (field.type === "number" && value && (!Number.isFinite(Number(value)) || Number(value) < 0)) return field.label + " must be a non-negative number.";
     if (field.type === "date" && value && Number.isNaN(Date.parse(value))) return "Enter a valid " + field.label.toLowerCase() + ".";
   }
