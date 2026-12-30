@@ -54,16 +54,16 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
       const wantsStudents=["group-invoices","fee-concessions"].includes(pageSlug);
       const wantsConcessions=pageSlug==="fee-concessions";
       const wantsYears=["overview","settings"].includes(pageSlug);
-      const [y,e,l,b,s,studentRows,invoiceRows,concessionRows]=await Promise.all([
+      const [y,e,b,s,studentRows,invoiceRows,concessionRows]=await Promise.all([
         wantsYears?listFiscalYears(schoolId):Promise.resolve([] as FiscalYear[]),
         wantsEntries?listJournalEntries(schoolId):Promise.resolve([] as JournalEntry[]),
-        wantsLines?listJournalLines(schoolId):Promise.resolve([] as JournalLine[]),
         wantsBanks?listBankAccounts(schoolId):Promise.resolve([] as BankAccount[]),
         wantsStatements?listBankStatementLines(schoolId):Promise.resolve([] as BankStatementLine[]),
         wantsStudents?listAccountStudents(schoolId):Promise.resolve([] as AccountStudent[]),
         wantsConcessions?listAccountInvoices(schoolId):Promise.resolve([] as AccountInvoice[]),
         wantsConcessions?listFeeConcessions(schoolId):Promise.resolve([] as FeeConcession[]),
       ]);
+      const l=wantsLines?await listJournalLines(schoolId,e.map(entry=>entry.id)):[];
       setAccounts(a);setYears(y);setEntries(e);setLines(l);setBankAccounts(b);setStatementLines(s);setStudents(studentRows);setInvoices(invoiceRows);setConcessions(concessionRows);
       setVoucher(v=>({...v,lines:v.lines.map((line,index)=>({...line,accountId:line.accountId||(index===0?a.find(x=>x.code==="1000")?.id:a.find(x=>x.code==="4000")?.id)||""}))}));
       setBankDraft(v=>({...v,accountId:v.accountId||a.find(x=>x.code==="1010")?.id||""}));
@@ -101,16 +101,16 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
   async function submitAccount(e:FormEvent<HTMLFormElement>){e.preventDefault();const saved=await run(()=>saveAccount({schoolId,...accountDraft}),"Account created.");if(saved)setAccountDraft({code:"",name:"",accountType:"expense",normalBalance:"debit",description:""});}
   async function submitVoucher(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
-    await run(()=>createVoucher({schoolId,date:voucher.date,type:voucher.type,reference:voucher.reference,description:voucher.description,lines:voucher.lines.map(line=>({accountId:line.accountId,description:line.description,debit:Number(line.debit||0),credit:Number(line.credit||0)}))}),"Balanced draft voucher created. Review and post it when ready.");
-    setVoucher(v=>({...v,reference:"",description:"",lines:v.lines.map(line=>({...line,debit:"",credit:"",description:""}))}));
+    const saved=await run(()=>createVoucher({schoolId,date:voucher.date,type:voucher.type,reference:voucher.reference,description:voucher.description,lines:voucher.lines.map(line=>({accountId:line.accountId,description:line.description,debit:Number(line.debit||0),credit:Number(line.credit||0)}))}),"Balanced draft voucher created. Review and post it when ready.");
+    if(saved)setVoucher(v=>({...v,reference:"",description:"",lines:v.lines.map(line=>({...line,debit:"",credit:"",description:""}))}));
   }
   function updateVoucherLine(index:number,patch:Partial<{accountId:string;description:string;debit:string;credit:string}>){
     setVoucher(v=>({...v,lines:v.lines.map((line,i)=>i===index?{...line,...patch}:line)}));
   }
   function addVoucherLine(){setVoucher(v=>({...v,lines:[...v.lines,{accountId:"",description:"",debit:"",credit:""}]}));}
   function removeVoucherLine(index:number){setVoucher(v=>({...v,lines:v.lines.length<=2?v.lines:v.lines.filter((_,i)=>i!==index)}));}
-  async function submitBank(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>createBankAccount({schoolId,...bankDraft,openingBalance:Number(bankDraft.openingBalance)}),"Bank account added.");setBankDraft(v=>({...v,name:"",bankName:"",accountNumber:"",branchName:"",openingBalance:"0"}));}
-  async function submitStatement(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>addBankStatementLine({schoolId,...statementDraft,amount:Number(statementDraft.amount)}),"Statement line added.");setStatementDraft(v=>({...v,description:"",reference:"",amount:""}));}
+  async function submitBank(e:FormEvent<HTMLFormElement>){e.preventDefault();const saved=await run(()=>createBankAccount({schoolId,...bankDraft,openingBalance:Number(bankDraft.openingBalance)}),"Bank account added.");if(saved)setBankDraft(v=>({...v,name:"",bankName:"",accountNumber:"",branchName:"",openingBalance:"0"}));}
+  async function submitStatement(e:FormEvent<HTMLFormElement>){e.preventDefault();const saved=await run(()=>addBankStatementLine({schoolId,...statementDraft,amount:Number(statementDraft.amount)}),"Statement line added.");if(saved)setStatementDraft(v=>({...v,description:"",reference:"",amount:""}));}
   async function submitYear(e:FormEvent<HTMLFormElement>){e.preventDefault();await run(()=>createFiscalYear({schoolId,...yearDraft}),"Fiscal year created.");}
   function exportCsv(){
     const rows=balances.map(a=>[a.code,a.name,a.account_type,a.debit,a.credit,a.balance]);
@@ -196,7 +196,7 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
       {pageSlug==="group-invoices"&&<>
         <section className="rounded-lg border bg-card p-4">
           <div><h2 className="font-semibold">Issue invoices to a group</h2><p className="mt-1 text-sm text-muted-foreground">Create one invoice per selected student. The whole batch is committed together and each invoice is journal-posted automatically.</p></div>
-          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={async e=>{e.preventDefault();await run(()=>createGroupInvoices({schoolId,studentIds:selectedStudentIds,...groupDraft,amount:Number(groupDraft.amount),discount:Number(groupDraft.discount)}),"Group invoices created and posted to the ledger.");setSelectedStudentIds([]);}}>
+          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={async e=>{e.preventDefault();const saved=await run(()=>createGroupInvoices({schoolId,studentIds:selectedStudentIds,...groupDraft,amount:Number(groupDraft.amount),discount:Number(groupDraft.discount)}),"Group invoices created and posted to the ledger.");if(saved)setSelectedStudentIds([]);}}>
             <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Invoice description<input required className={field} value={groupDraft.description} onChange={e=>setGroupDraft(v=>({...v,description:e.target.value}))} placeholder="Monthly tuition fee"/></label>
             <label className="space-y-1 text-xs text-muted-foreground">Amount per student<input required type="number" min="0.01" step="0.01" className={field} value={groupDraft.amount} onChange={e=>setGroupDraft(v=>({...v,amount:e.target.value}))}/></label>
             <label className="space-y-1 text-xs text-muted-foreground">Discount per student<input type="number" min="0" step="0.01" className={field} value={groupDraft.discount} onChange={e=>setGroupDraft(v=>({...v,discount:e.target.value}))}/></label>
@@ -211,7 +211,7 @@ export default function AccountsPage({ schoolId, pageSlug }: { schoolId: string;
       </>}
       {pageSlug==="fee-concessions"&&<>
         <section className="rounded-lg border bg-card p-4"><div><h2 className="font-semibold">Request a fee concession</h2><p className="mt-1 text-sm text-muted-foreground">Concessions require approval. Approval reduces the invoice balance and posts an adjusting journal voucher.</p></div>
-          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={async e=>{e.preventDefault();const inv=invoices.find(x=>x.id===concessionDraft.invoiceId);if(!inv)return;await run(()=>requestFeeConcession({schoolId,invoiceId:inv.id,studentId:inv.student_id,amount:Number(concessionDraft.amount),reason:concessionDraft.reason}),"Fee concession submitted for review.");setConcessionDraft({invoiceId:"",amount:"",reason:""});}}>
+          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={async e=>{e.preventDefault();const inv=invoices.find(x=>x.id===concessionDraft.invoiceId);if(!inv)return;const saved=await run(()=>requestFeeConcession({schoolId,invoiceId:inv.id,studentId:inv.student_id,amount:Number(concessionDraft.amount),reason:concessionDraft.reason}),"Fee concession submitted for review.");if(saved)setConcessionDraft({invoiceId:"",amount:"",reason:""});}}>
             <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Invoice<select required className={field} value={concessionDraft.invoiceId} onChange={e=>{const inv=invoices.find(x=>x.id===e.target.value);setConcessionDraft(v=>({...v,invoiceId:e.target.value,amount:inv?String(Math.max(0,Number(inv.total_amount))):v.amount}));}}><option value="">Select unpaid invoice</option>{invoices.filter(i=>i.status!=="paid").map(i=><option key={i.id} value={i.id}>{i.invoice_number} · {students.find(s=>s.id===i.student_id)?.first_name||"Student"} · Due {money(Number(i.total_amount))}</option>)}</select></label>
             <label className="space-y-1 text-xs text-muted-foreground">Requested amount<input required type="number" min="0.01" step="0.01" className={field} value={concessionDraft.amount} onChange={e=>setConcessionDraft(v=>({...v,amount:e.target.value}))}/></label>
             <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2 xl:col-span-4">Reason<textarea required minLength={5} className={field+" min-h-20 py-2"} value={concessionDraft.reason} onChange={e=>setConcessionDraft(v=>({...v,reason:e.target.value}))} placeholder="Explain the reason for this concession."/></label>

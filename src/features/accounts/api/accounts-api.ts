@@ -69,14 +69,43 @@ export async function closeFiscalYear(schoolId: string, fiscalYearId: string) {
   if (error) throw error;
 }
 export async function listJournalEntries(schoolId: string): Promise<JournalEntry[]> {
-  const { data, error } = await db().from("journal_entries").select("id,entry_number,entry_date,voucher_type,reference,description,status,total_debit,total_credit,fiscal_year_id").eq("school_id", schoolId).order("entry_date", { ascending: false }).limit(500);
-  if (error) throw error;
-  return (data ?? []) as JournalEntry[];
+  const pageSize = 500;
+  const rows: JournalEntry[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db().from("journal_entries")
+      .select("id,entry_number,entry_date,voucher_type,reference,description,status,total_debit,total_credit,fiscal_year_id")
+      .eq("school_id", schoolId)
+      .order("entry_date", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data ?? []) as JournalEntry[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
 }
-export async function listJournalLines(schoolId: string): Promise<JournalLine[]> {
-  const { data, error } = await db().from("journal_lines").select("id,journal_entry_id,account_id,line_description,debit,credit").eq("school_id", schoolId).limit(5000);
-  if (error) throw error;
-  return (data ?? []) as JournalLine[];
+export async function listJournalLines(schoolId: string, journalEntryIds: string[]): Promise<JournalLine[]> {
+  if (journalEntryIds.length === 0) return [];
+  const pageSize = 1000;
+  const rows: JournalLine[] = [];
+  // Keep each IN filter small enough for PostgREST URLs and scope lines to the entries loaded above.
+  for (let start = 0; start < journalEntryIds.length; start += 100) {
+    const entryIds = journalEntryIds.slice(start, start + 100);
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await db().from("journal_lines")
+        .select("id,journal_entry_id,account_id,line_description,debit,credit")
+        .eq("school_id", schoolId)
+        .in("journal_entry_id", entryIds)
+        .order("id")
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = (data ?? []) as JournalLine[];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+    }
+  }
+  return rows;
 }
 export async function createVoucher(input: {
   schoolId: string; date: string; type: JournalEntry["voucher_type"]; reference: string; description: string;
