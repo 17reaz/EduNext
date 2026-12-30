@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog-provider";
 import type { Exam, ExamSubject } from "@/features/assessment/api/assessment-api";
 import { listStaffOptions, type StaffOption } from "@/features/academic/api/academic-api";
 
@@ -13,6 +14,7 @@ const primary = "inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 
 const secondary = "inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
 
 export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }: { schoolId: string; exams: Exam[]; examSubjects: ExamSubject[] }) {
+  const confirmDialog = useConfirmDialog();
   const [grades, setGrades] = useState<GradeScale[]>([]);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [staff, setStaff] = useState<StaffOption[]>([]);
@@ -68,7 +70,7 @@ export default function ExamConfigurationPanel({ schoolId, exams, examSubjects }
     finally { setBusy(false); }
   };
   const remove = async (table: "grade_scales" | "exam_routines", id: string) => {
-    if (!window.confirm("Delete this configuration?")) return;
+    if (!(await confirmDialog({title:"Delete configuration?",message:"This exam configuration will be permanently deleted.",confirmLabel:"Delete",destructive:true}))) return;
     setBusy(true); setError(""); setNotice("");
     try { const { error: deleteError } = await client(table).delete().eq("school_id", schoolId).eq("id", id); if (deleteError) throw deleteError; setNotice("Configuration deleted."); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Unable to delete."); } finally { setBusy(false); }
