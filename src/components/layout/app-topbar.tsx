@@ -7,6 +7,7 @@ import {
   LogOut, Mail, Menu, Moon, PanelLeft, Settings, Sun, UserRound,
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
+import type { ModuleConfig } from "@/config/school-modules";
 
 type AppTopbarProps = {
   user: User | null;
@@ -17,10 +18,13 @@ type AppTopbarProps = {
   busy: boolean;
   onWideChange: (wide: boolean) => void;
   wide: boolean;
+  modules: ModuleConfig[];
+  canViewDashboard: boolean;
+  canUseSms: boolean;
 };
 
 export default function AppTopbar({
-  user, roleName, schoolName, onMenuClick, onLogout, busy, onWideChange, wide,
+  user, roleName, schoolName, onMenuClick, onLogout, busy, onWideChange, wide, modules, canViewDashboard, canUseSms,
 }: AppTopbarProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -65,7 +69,7 @@ export default function AppTopbar({
       </div>
 
       <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
-        <div className="mr-1"><ControlCenter /></div>
+        <div className="mr-1"><ControlCenter modules={modules} canViewDashboard={canViewDashboard} canUseSms={canUseSms} /></div>
         <Link to="/app?module=communications&page=messages" aria-label="Messages" title="Messages" className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
           <Mail className="size-[18px]" />
         </Link>

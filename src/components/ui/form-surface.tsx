@@ -6,6 +6,7 @@ type FormSurfaceProps = {
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
   size?: "default" | "wide" | "full";
+  ariaLabel?: string;
 };
 
 const widthClass = {
@@ -24,6 +25,7 @@ export function FormSurface({
   onOpenChange,
   children,
   size = "default",
+  ariaLabel,
 }: FormSurfaceProps) {
   useEffect(() => {
     if (!open) return;
@@ -54,6 +56,7 @@ export function FormSurface({
       <div
         role="dialog"
         aria-modal="true"
+        aria-label={ariaLabel}
         className={`my-auto max-h-[calc(100dvh-1.5rem)] w-full ${widthClass[size]} overflow-y-auto overscroll-contain rounded-lg border bg-background shadow-xl sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-xl`}
       >
         {children}

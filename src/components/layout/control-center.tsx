@@ -2,24 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, CornerDownLeft, LayoutGrid, Search, UserRound, X } from "lucide-react";
-import { SCHOOL_MODULES } from "@/config/school-modules";
+import type { ModuleConfig } from "@/config/school-modules";
 
 type SearchItem = { title: string; section: string; subtitle: string; route: string; icon: "dashboard" | "profile" | "page" };
 
-const items: SearchItem[] = [
-  { title: "Dashboard", section: "Pages", subtitle: "Dashboard", route: "/app", icon: "dashboard" },
-  { title: "My profile", section: "Pages", subtitle: "Teaching & Self-Care  ›  My profile", route: "/app?module=teaching-self-care&page=my-profile", icon: "profile" },
-  ...SCHOOL_MODULES.flatMap((module) => module.pages.map((page) => ({
-    title: page.title,
-    section: "Pages",
-    subtitle: module.title + "  ›  " + page.title,
-    route: page.route,
-    icon: "page" as const,
-  }))),
-];
-
-export default function ControlCenter() {
+export default function ControlCenter({ modules, canViewDashboard, canUseSms }: { modules: ModuleConfig[]; canViewDashboard: boolean; canUseSms: boolean }) {
   const navigate = useNavigate();
+  const items: SearchItem[] = useMemo(() => [
+    ...(canViewDashboard ? [{ title: "Dashboard", section: "Pages", subtitle: "Dashboard", route: "/app", icon: "dashboard" as const }] : []),
+    ...(canUseSms ? [{ title: "SMS", section: "Pages", subtitle: "Communications  ›  SMS", route: "/app?module=sms&page=send", icon: "page" as const }] : []),
+    ...modules.flatMap((module) => module.pages.map((page) => ({ title: page.title, section: "Pages", subtitle: module.title + "  ›  " + page.title, route: page.route, icon: "page" as const }))),
+  ], [modules, canViewDashboard, canUseSms]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
