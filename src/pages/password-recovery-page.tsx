@@ -4,6 +4,11 @@ import { supabase } from "@/lib/supabase/client";
 
 const AUTH_REDIRECT = `${window.location.origin}/reset-password`;
 
+function hasPasswordSymbol(value: string) {
+  const symbols = "!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~";
+  return Array.from(value).some((character) => symbols.includes(character));
+}
+
 export default function PasswordRecoveryPage({ mode }: { mode: "request" | "update" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,7 +40,7 @@ export default function PasswordRecoveryPage({ mode }: { mode: "request" | "upda
         setMessage("If an account exists for this address, a password reset link has been sent. Check your inbox and spam folder.");
       } else {
         if (!recoveryReady) throw new Error("Open the latest password reset link from your email before setting a new password.");
-        if (password.length < 12 || password.length > 72 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[!@#$%^&*()_+\-=\[\]{};':"\\\\|<>?,./`~]/.test(password)) throw new Error("Password must be 12–72 characters and include lowercase, uppercase, a number, and a symbol.");
+        if (password.length < 12 || password.length > 72 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !hasPasswordSymbol(password)) throw new Error("Password must be 12–72 characters and include lowercase, uppercase, a number, and a symbol.");
         if (password !== confirmation) throw new Error("Passwords do not match.");
         const { error: updateError } = await supabase.auth.updateUser({ password });
         if (updateError) throw updateError;
