@@ -41,8 +41,8 @@ export default function LibraryPage({ schoolId, pageSlug }: { schoolId: string; 
     setLoading(true); setError("");
     try {
       const needsCatalogue = pageSlug !== "settings";
-      const needsLoans = ["circulation", "patrons", "overdue", "reports"].includes(pageSlug);
-      const needsStudents = ["circulation", "patrons", "overdue", "reports"].includes(pageSlug);
+      const needsLoans = ["catalogue", "browse-books", "circulation", "patrons", "overdue", "reports"].includes(pageSlug);
+      const needsStudents = needsLoans;
       if (needsCatalogue) {
         const [bookResult, copyResult] = await Promise.all([
           supabase.schema("library").from("books").select("id,isbn,title,author,publisher,category,edition,publication_year,language,shelf_location,description,archived_at").eq("school_id", schoolId).is("archived_at", null).order("title").limit(500),
