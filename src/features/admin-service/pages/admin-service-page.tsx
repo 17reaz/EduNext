@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSchoolPermissions } from "@/hooks/use-school-permissions";
+import { useConfirmDialog, usePromptDialog } from "@/components/ui/confirm-dialog-provider";
 import { supabase } from "@/lib/supabase/client";
 
 type Service = {
@@ -42,6 +43,8 @@ const money = (amount: number) => new Intl.NumberFormat("en-BD", {
 const readable = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 export default function AdminServicePage({ schoolId, pageSlug }: Props) {
+  const confirmDialog = useConfirmDialog();
+  const promptDialog = usePromptDialog();
   // Supabase custom schemas are registered at runtime and are not yet in generated Database types.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = useMemo(() => (supabase as any).schema("admin_service"), []);
@@ -255,7 +258,7 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   async function decideApproval(request: ServiceRequest, decision: "approved" | "rejected") {
     const currentUser = (await supabase.auth.getUser()).data.user?.id;
     if (!canUpdate && request.approver_id !== currentUser) return;
-    const note = window.prompt(decision === "rejected" ? "Enter a reason for rejecting this request:" : "Approval note (optional):");
+    const note = await promptDialog({ title: decision === "rejected" ? "Reason for rejection" : "Approval note", message: decision === "rejected" ? "Enter a reason for rejecting this request." : "Add an optional note for the approval record.", placeholder: "Enter note", required: decision === "rejected", confirmLabel: decision === "rejected" ? "Reject request" : "Approve request" });
     if (note === null) return;
     if (decision === "rejected" && !note.trim()) { setError("A rejection reason is required."); return; }
     await run(async () => { const { error } = await db.rpc("decide_request_approval", { p_school_id: schoolId, p_request_id: request.id, p_decision: decision, p_note: note.trim() || null }); return { error }; }, decision === "approved" ? "Request approved." : "Request rejected.");
@@ -320,8 +323,8 @@ export default function AdminServicePage({ schoolId, pageSlug }: Props) {
   }
 
   async function reverseCollection(item: Collection, status: "void" | "refunded") {
-    if (!canUpdate || !window.confirm("Confirm " + status + " for receipt " + item.receipt_no + "?")) return;
-    const reason = window.prompt("Enter a reason for this action:");
+    if (!canUpdate || !(await confirmDialog({ title: "Confirm receipt " + status + "?", message: "Receipt " + item.receipt_no + " will be " + status + ".", confirmLabel: status === "void" ? "Void receipt" : "Refund receipt", destructive: true }))) return;
+    const reason = await promptDialog({ title: "Reason for " + status, message: "Enter a reason for this receipt action.", placeholder: "Reason", required: true, confirmLabel: "Continue" });
     if (!reason?.trim()) return;
     await run(async () => db.from("collections").update({
       status, reversal_reason: reason.trim(), reversed_at: new Date().toISOString(),
