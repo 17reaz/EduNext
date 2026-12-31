@@ -59,7 +59,7 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
       const needsAssignments = ["passenger-assignments","student-assignments","reports"].includes(pageSlug);
       const needsFuel = ["fuel","reports"].includes(pageSlug);
       const needsMaintenance = ["maintenance","reports"].includes(pageSlug);
-      const needsSettings = pageSlug === "settings";
+      const needsSettings = pageSlug === "settings" || pageSlug === "transport-requests";
       const needsStudents = pageSlug === "student-assignments";
       const empty = {data:[],error:null};
       const [r,v,s,a,f,m,st,studentRows] = await Promise.all([
@@ -135,7 +135,10 @@ export default function TransportPage({ schoolId, pageSlug }: { schoolId: string
   function openForm(table:string,title:string,fields:Field[],row?:Row) {
     setFormTable(table); setFormTitle(title); setFormFields(fields); setEditingId(row?.id ?? null);
     const initial = row ? Object.fromEntries(fields.map(f=>[f.key,row[f.key] ?? ""])) : blank(fields);
-    if (!row && table === "routes") initial.status = "active";
+    if (!row && table === "routes") {
+      initial.status = "active";
+      initial.monthly_fee = settings.default_monthly_fee == null ? "" : String(settings.default_monthly_fee);
+    }
     if (!row && table === "vehicles") { initial.status = "active"; initial.capacity = "40"; }
     if (!row && table === "route_stops") { initial.status = "active"; initial.stop_order = String(stops.length+1); }
     if (!row && table === "passenger_assignments") initial.status = "active";
