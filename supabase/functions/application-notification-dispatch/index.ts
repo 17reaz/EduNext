@@ -31,6 +31,10 @@ Deno.serve(async (request:Request) => {
     const {data,error:contextError}=await contextClient.rpc("get_application_notification_context",{p_submission_id:submissionId,p_upload_token:token});
     if(contextError||!data)return json({error:"Not authorized to queue this application notification."},403);
     const context=data as Context;
+    const {data:schoolSettings,error:settingsError}=await admin.schema("communications").from("school_settings")
+      .select("settings").eq("school_id",context.school_id).maybeSingle();
+    if(settingsError)throw settingsError;
+    const parentNotificationsEnabled=schoolSettings?.settings?.parent_notifications!==false;
     const isNew=event==="application_submitted";
     const status=String(context.status??"submitted").replaceAll("_"," ");
     const subject=isNew?"Application received — "+context.application_no:"Application update — "+context.application_no;
@@ -39,9 +43,9 @@ Deno.serve(async (request:Request) => {
       :"Dear "+context.full_name+",\n\nYour application "+context.application_no+" status is now: "+status+". Please contact "+context.school_name+" if you need help.\n\nThank you.";
     const recipients:{channel:"email"|"sms";recipient:string}[]=[];
     if(context.email)recipients.push({channel:"email",recipient:context.email});
-    if(isNew&&context.notification_email&&context.notification_email.toLowerCase()!==context.email?.toLowerCase())recipients.push({channel:"email",recipient:context.notification_email});
+    if(isNew&&parentNotificationsEnabled&&context.notification_email&&context.notification_email.toLowerCase()!==context.email?.toLowerCase())recipients.push({channel:"email",recipient:context.notification_email});
     if(context.phone)recipients.push({channel:"sms",recipient:context.phone});
-    if(isNew&&context.notification_phone&&context.notification_phone!==context.phone)recipients.push({channel:"sms",recipient:context.notification_phone});
+    if(isNew&&parentNotificationsEnabled&&context.notification_phone&&context.notification_phone!==context.phone)recipients.push({channel:"sms",recipient:context.notification_phone});
     const deduped=recipients.filter((item,index,all)=>all.findIndex(other=>other.channel===item.channel&&other.recipient.toLowerCase()===item.recipient.toLowerCase())===index);
     let queued=0;
     for(const item of deduped){

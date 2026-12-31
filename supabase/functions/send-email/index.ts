@@ -60,6 +60,17 @@ Deno.serve(async (request: Request) => {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
     const payloadHash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
     const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: schoolSettings, error: schoolSettingsError } = await adminClient.schema("communications").from("school_settings")
+      .select("settings").eq("school_id", schoolId).maybeSingle();
+    if (schoolSettingsError) return jsonResponse({ success: false, error: "Could not load this school's email settings." }, 500);
+    const emailSettings = schoolSettings?.settings ?? {};
+    const configuredSenderName = typeof emailSettings.sender_name === "string" ? emailSettings.sender_name.replace(/[\\r\\n<>"]/g, "").trim().slice(0, 100) : "";
+    const configuredReplyTo = typeof emailSettings.reply_to_email === "string" ? emailSettings.reply_to_email.trim() : "";
+    if (configuredReplyTo && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(configuredReplyTo)) {
+      return jsonResponse({ success: false, error: "The school's configured reply-to email is invalid." }, 400);
+    }
+    const senderAddress = sender.match(/<([^>]+)>/)?.[1]?.trim() ?? sender.trim();
+    const schoolSender = configuredSenderName ? configuredSenderName + " <" + senderAddress + ">" : sender;
 
     const { data: inserted, error: insertError } = await adminClient.schema("communications").from("email_logs")
       .insert({
@@ -101,7 +112,7 @@ Deno.serve(async (request: Request) => {
     const providerResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify({ from: sender, to: [recipient], subject, text: message }),
+      body: JSON.stringify({ from: schoolSender, to: [recipient], subject, text: message, ...(configuredReplyTo ? { reply_to: configuredReplyTo } : {}) }),
       signal: AbortSignal.timeout(20000),
     });
     const providerResult = await providerResponse.json().catch(() => ({})) as { id?: string; message?: string };

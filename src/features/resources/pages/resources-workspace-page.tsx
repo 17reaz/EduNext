@@ -41,6 +41,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
   const [versions,setVersions] = useState<VersionRow[]>([]);
   const [events,setEvents] = useState<EventRow[]>([]);
   const [settings,setSettings] = useState<ResourceSettings>(DEFAULT_SETTINGS);
+  const [settingsLoaded,setSettingsLoaded] = useState(false);
   const [settingsDraft,setSettingsDraft] = useState<ResourceSettings>(DEFAULT_SETTINGS);
   const [selectedFolder,setSelectedFolder] = useState<string>("all");
   const [search,setSearch] = useState("");
@@ -61,14 +62,14 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
 
   const load = useCallback(async () => {
     if (!schoolId) return;
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setSettingsLoaded(false);
     if (pageSlug === "settings") {
       const { data,error: queryError } = await supabase.schema("operations").from("module_workspace_settings")
         .select("settings").eq("school_id",schoolId).eq("module_key","resources").eq("page_key","settings").maybeSingle();
       if (queryError) setError(queryError.message);
       else {
         const saved = { ...DEFAULT_SETTINGS, ...((data?.settings ?? {}) as Partial<ResourceSettings>) };
-        setSettings(saved); setSettingsDraft(saved);
+        setSettings(saved); setSettingsDraft(saved); setSettingsLoaded(true);
       }
     } else {
       const [folderResult,documentResult,settingsResult,eventResult] = await Promise.all([
@@ -77,11 +78,11 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
         supabase.schema("operations").from("module_workspace_settings").select("settings").eq("school_id",schoolId).eq("module_key","resources").eq("page_key","settings").maybeSingle(),
         supabase.schema("resources").from("document_events").select("id,event_type,details,created_at,actor_id").eq("school_id",schoolId).order("created_at",{ascending:false}).limit(12),
       ]);
-      const failure = folderResult.error ?? documentResult.error ?? eventResult.error;
+      const failure = folderResult.error ?? documentResult.error ?? settingsResult.error ?? eventResult.error;
       if (failure) setError(failure.message);
       else {
         const saved = { ...DEFAULT_SETTINGS, ...((settingsResult.data?.settings ?? {}) as Partial<ResourceSettings>) };
-        setSettings(saved); setSettingsDraft(saved); setVisibility(saved.default_visibility);
+        setSettings(saved); setSettingsDraft(saved); setSettingsLoaded(true); setVisibility(saved.default_visibility);
         setCategory(saved.default_category);
         setFolders((folderResult.data ?? []) as FolderRow[]); setDocuments((documentResult.data ?? []) as DocumentRow[]);
         setEvents((eventResult.data ?? []) as EventRow[]);
@@ -131,6 +132,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
 
   async function uploadDocument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!settingsLoaded) { setError("School resource settings could not be loaded. Refresh the page before uploading."); return; }
     if (!selectedFile || !canCreate || (versionTarget && !canUpdate)) { setError("Choose a file and make sure you have upload and update permission."); return; }
     if (selectedFile.size > settings.max_file_size_mb * 1024 * 1024) { setError("File exceeds the school upload limit of " + settings.max_file_size_mb + " MB."); return; }
     if (!settings.allowed_mime_types.includes(selectedFile.type)) { setError("This file type is not allowed by school resource settings."); return; }
@@ -159,7 +161,16 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
         version_no: nextVersion, uploaded_by: userData.user.id, updated_at: new Date().toISOString(),
         retention_until: retentionUntil,
       }).eq("school_id",schoolId).eq("id",versionTarget.id);
-      if (updateError) { await supabase.storage.from("school-resources").remove([path]); setError(updateError.message); setSaving(false); return; }
+      if (updateError) {
+        const { error: historyCleanupError } = await supabase.schema("resources").from("document_versions").delete()
+          .eq("school_id",schoolId).eq("document_id",versionTarget.id).eq("version_no",versionTarget.version_no);
+        const { error: storageCleanupError } = await supabase.storage.from("school-resources").remove([path]);
+        const cleanupFailure = historyCleanupError || storageCleanupError;
+        setError(cleanupFailure
+          ? updateError.message + " Cleanup also failed; an administrator must reconcile the uploaded version before retrying."
+          : updateError.message + " The temporary version history and file were removed; you can safely retry.");
+        setSaving(false); return;
+      }
       setNotice("New document version uploaded.");
     } else {
       const { error: createError } = await supabase.schema("resources").from("documents").insert({
@@ -262,7 +273,7 @@ export default function ResourcesWorkspacePage({ schoolId, pageSlug }: { schoolI
           {!versionTarget && <><label className="block space-y-1 text-sm">Category<input value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="block space-y-1 text-sm">Folder<select value={folderId} onChange={(event) => setFolderId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="">Unfiled</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label><label className="block space-y-1 text-sm">Visibility<select value={visibility} onChange={(event) => setVisibility(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="school">School members</option><option value="staff">Staff only</option><option value="restricted">Restricted</option></select></label></>}
           <label className="block space-y-1 text-sm md:col-span-2">Description<textarea rows={2} value={description} onChange={(event) => setDescription(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2" /></label>
           {versionTarget && <label className="block space-y-1 text-sm md:col-span-2">Version note<input value={changeNote} onChange={(event) => setChangeNote(event.target.value)} placeholder="What changed in this version?" className="h-10 w-full rounded-md border bg-background px-3" /></label>}
-          <div className="flex items-center justify-between gap-2 md:col-span-2">{versionTarget && <button type="button" onClick={() => {setVersionTarget(null);setSelectedFile(null);}} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><X className="size-4" />Cancel version</button>}<button type="submit" disabled={saving || !canCreate || (Boolean(versionTarget) && !canUpdate) || !selectedFile} className="ml-auto inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"><Upload className="size-4" />{saving ? "Uploading..." : versionTarget ? "Upload version" : "Upload document"}</button></div>
+          <div className="flex items-center justify-between gap-2 md:col-span-2">{versionTarget && <button type="button" onClick={() => {setVersionTarget(null);setSelectedFile(null);}} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><X className="size-4" />Cancel version</button>}<button type="submit" disabled={saving || !settingsLoaded || !canCreate || (Boolean(versionTarget) && !canUpdate) || !selectedFile} className="ml-auto inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"><Upload className="size-4" />{saving ? "Uploading..." : versionTarget ? "Upload version" : "Upload document"}</button></div>
         </form>
         <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-[200px] flex-1"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search documents..." className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm" /></div><button type="button" onClick={() => setShowArchived((value) => !value)} className="inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm"><Archive className="size-4" />{showArchived ? "Show active" : "Archived"}</button></div>
         <section className="overflow-hidden rounded-lg border bg-card"><div className="divide-y">{loading ? <p className="p-8 text-center text-sm text-muted-foreground">Loading documents...</p> : visibleDocuments.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No documents found in this view.</p> : visibleDocuments.map((doc) => <article key={doc.id} className="flex flex-wrap items-start justify-between gap-3 p-4"><div className="flex min-w-0 flex-1 items-start gap-3"><FileText className="mt-1 size-5 shrink-0 text-muted-foreground" /><div className="min-w-0"><h4 className="truncate text-sm font-semibold">{doc.title}</h4><p className="mt-1 text-xs text-muted-foreground">{doc.file_name ?? "Metadata only"} · {formatSize(doc.file_size)} · v{doc.version_no} · {doc.category ?? "Uncategorized"}</p>{doc.description && <p className="mt-1 text-xs text-muted-foreground">{doc.description}</p>}<p className="mt-1 text-[11px] text-muted-foreground">Updated {new Date(doc.updated_at).toLocaleString()} · {doc.visibility}</p></div></div><div className="flex flex-wrap gap-1">{doc.storage_path && <button type="button" onClick={() => void downloadDocument(doc)} className="rounded-md border p-2" aria-label="Download"><Download className="size-4" /></button>}<button type="button" onClick={() => void loadHistory(doc)} className="rounded-md border p-2" aria-label="Version history"><History className="size-4" /></button>{!doc.archived_at && doc.storage_path && canCreate && canUpdate && <button type="button" onClick={() => {setVersionTarget(doc);setTitle(doc.title);setDescription(doc.description ?? "");setSelectedFile(null);}} className="rounded-md border px-2 py-1.5 text-xs">New version</button>}{canUpdate && <button type="button" onClick={() => void archiveDocument(doc,Boolean(doc.archived_at))} className="rounded-md border p-2" aria-label={doc.archived_at ? "Restore" : "Archive"}><Archive className="size-4" /></button>}{canDelete && <button type="button" onClick={() => void deleteDocument(doc)} className="rounded-md border p-2 text-destructive" aria-label="Delete"><Trash2 className="size-4" /></button>}</div></article>)}</div></section>
